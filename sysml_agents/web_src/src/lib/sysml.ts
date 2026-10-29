@@ -1,0 +1,58 @@
+import { marked } from "marked"
+import DOMPurify from "dompurify"
+
+/** The four pillar agents, in display order. Class names are written out in full so Tailwind can see them. */
+export const PILLARS = [
+  { key: "requirements", name: "Requirements" },
+  { key: "structure", name: "Structure" },
+  { key: "behavior", name: "Behavior" },
+  { key: "packages", name: "Packages" },
+] as const
+
+export const AGENT_STYLE: Record<string, { text: string; bg: string; top: string }> = {
+  requirements: { text: "text-pillar-requirements", bg: "bg-pillar-requirements", top: "border-t-pillar-requirements" },
+  structure: { text: "text-pillar-structure", bg: "bg-pillar-structure", top: "border-t-pillar-structure" },
+  behavior: { text: "text-pillar-behavior", bg: "bg-pillar-behavior", top: "border-t-pillar-behavior" },
+  packages: { text: "text-pillar-packages", bg: "bg-pillar-packages", top: "border-t-pillar-packages" },
+  validator: { text: "text-pillar-validator", bg: "bg-pillar-validator", top: "border-t-pillar-validator" },
+  synth: { text: "text-pillar-synth", bg: "bg-pillar-synth", top: "border-t-pillar-synth" },
+}
+
+export const MAX_UPLOAD = 2 * 1024 * 1024
+export const ALLOWED_EXT = [".sysml", ".kerml", ".txt"]
+
+export const short = (id: string | null | undefined) => String(id ?? "").split("::").pop() ?? ""
+
+export function renderMarkdown(text: string): string {
+  return DOMPurify.sanitize(marked.parse(String(text ?? ""), { async: false }) as string)
+}
+
+export async function api<T>(path: string, init?: RequestInit): Promise<T> {
+  const r = await fetch(path, init)
+  if (!r.ok) {
+    let msg = r.statusText || `HTTP ${r.status}`
+    try {
+      msg = (await r.json()).detail || msg
+    } catch {
+      /* body was not JSON */
+    }
+    throw new Error(msg)
+  }
+  return r.json() as Promise<T>
+}
+
+/** A 0-1 score as a whole percent. Never rounds a score below 100% up to 100%, so a near miss is not shown as perfect. */
+export function pct(x: number): string {
+  const p = Math.round(x * 100)
+  return `${x < 1 && p >= 100 ? 99 : p}%`
+}
+
+export function store(key: string, value?: string): string | null {
+  try {
+    if (value === undefined) return localStorage.getItem("sysml-lens:" + key)
+    localStorage.setItem("sysml-lens:" + key, value)
+  } catch {
+    /* storage can be blocked; every use must work without it */
+  }
+  return null
+}

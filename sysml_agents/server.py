@@ -1,0 +1,247 @@
+"""Web server: upload -> background pipeline -> live progress (SSE) -> result.
+
+    POST /api/analyze          multipart file, or form field `example`
+    GET  /api/jobs/{id}/events Server-Sent Events: parsed, pillar_*, synth_*, done, error
+    GET  /api/results/{key}    final.json for a finished analysis
+    POST /api/explain          on-demand stakeholder explanation (cached)
+    GET  /api/health           endpoint check
+"""
+from __future__ import annotations
+
+import asyncio
+import json
+import os
+import time
+import uuid
+
+from fastapi import FastAPI, File, Form, HTTPException, UploadFile
+from fastapi.responses import FileResponse, JSONResponse, StreamingResponse
+from fastapi.staticfiles import StaticFiles
+from pydantic import BaseModel
+
+from .config import ROOT
+from .parser import parse_sysml
+from .pipeline import load_final, make_llm, make_validator_llm, run_pipeline
+from . import evalset
+from .claims import check_claims
+from .personas import load_personas
+from .quiz_explain import explain_wrong
+from .synthesizer import LEVELS, explain
+
+WEB = os.path.join(os.path.dirname(__file__), "web")
+EXAMPLES = os.path.join(ROOT, "examples")
+MAX_UPLOAD = 2 * 1024 * 1024
+
+
+class ExplainReq(BaseModel):
+    key: str
+    role: str = "se"
+    level: str = "practitioner"
+    focus_id: str | None = None
+    question: str | None = None
+
+
+class QuizAnswer(BaseModel):
+    item_id: str
+    choice: str
+    confidence: int | None = None    # no longer asked by the GUI; old clients may still send it
+    seconds: float | None = None
+    session: str | None = None
+
+
+class QuizExplainReq(BaseModel):
+    item_id: str
+    choice: str
+
+
+class Job:
+    def __init__(self):
+        self.events: list[dict] = []
+        self.changed = asyncio.Event()
+        self.done = False
+        self.started = time.time()
+
+    def emit(self, ev, data):
+        self.events.append({"event": ev, "data": data, "t": round(time.time() - self.started, 2)})
+        self.changed.set()
+
+
+def create_app(cfg) -> FastAPI:
+    app = FastAPI(title="SysML v2 Explainer")
+    jobs: dict[str, Job] = {}
+    client = make_llm(cfg)                  # one shared, cached client
+    vclient, vcfg = make_validator_llm(cfg, client)
+    indexes: dict[str, object] = {}
+    quizzes: dict[str, list] = {}
+
+    async def _run(job: Job, text: str, name: str):
+        try:
+            final = await run_pipeline(text, name, cfg, job.emit, client=client, vclient=vclient)
+            job.emit("done", {"key": final["key"]})
+        except Exception as e:              # noqa: BLE001 - reported to the GUI
+            job.emit("error", {"message": str(e)})
+        finally:
+            job.done = True
+            job.changed.set()
+
+    @app.post("/api/analyze")
+    async def analyze(file: UploadFile | None = File(None), example: str | None = Form(None)):
+        if example:
+            path = os.path.join(EXAMPLES, os.path.basename(example))
+            if not os.path.isfile(path):
+                raise HTTPException(404, "unknown example")
+            with open(path, encoding="utf-8") as f:
+                text, name = f.read(), os.path.basename(path)
+        elif file is not None:
+            raw = await file.read(MAX_UPLOAD + 1)
+            if len(raw) > MAX_UPLOAD:
+                raise HTTPException(413, "file larger than 2 MB")
+            try:
+                text = raw.decode("utf-8-sig")
+            except UnicodeDecodeError:
+                raise HTTPException(400, "file is not UTF-8 text; upload the textual .sysml notation")
+            name = os.path.basename(file.filename or "upload.sysml")
+        else:
+            raise HTTPException(400, "send a file or an example name")
+        job_id = uuid.uuid4().hex[:12]
+        jobs[job_id] = job = Job()
+        job.emit("accepted", {"filename": name, "bytes": len(text)})
+        asyncio.create_task(_run(job, text, name))
+        return {"job_id": job_id}
+
+    @app.get("/api/jobs/{job_id}/events")
+    async def events(job_id: str):
+        job = jobs.get(job_id)
+        if not job:
+            raise HTTPException(404, "unknown job")
+
+        async def stream():
+            i = 0
+            while True:
+                while i < len(job.events):
+                    e = job.events[i]
+                    i += 1
+                    yield f"event: {e['event']}\ndata: {json.dumps({**e['data'], 't': e['t']})}\n\n"
+                if job.done and i >= len(job.events):
+                    return
+                job.changed.clear()
+                try:
+                    await asyncio.wait_for(job.changed.wait(), timeout=15)
+                except asyncio.TimeoutError:
+                    yield ": keep-alive\n\n"
+        return StreamingResponse(stream(), media_type="text/event-stream",
+                                 headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"})
+
+    @app.get("/api/results/{key}")
+    async def result(key: str):
+        final = load_final(cfg, key)
+        if not final:
+            raise HTTPException(404, "no result with that key")
+        return JSONResponse(final)
+
+    def _index(key, final):
+        if key not in indexes:
+            indexes[key] = parse_sysml(final["source"])
+        return indexes[key]
+
+    @app.post("/api/explain")
+    async def do_explain(req: ExplainReq):
+        final = load_final(cfg, req.key)
+        if not final:
+            raise HTTPException(404, "analyze the file first")
+        index = await asyncio.to_thread(_index, req.key, final)      # parsing a big file must not block the loop
+        try:
+            out = await asyncio.to_thread(explain, client, cfg, index, final, req.role, req.level, req.focus_id,
+                                          (req.question or "").strip()[:1000] or None)
+        except RuntimeError as e:
+            raise HTTPException(502, f"LLM call failed: {e}")
+        if cfg.claim_check:                 # an independent fact check of the answer, claim by claim
+            out["fact_check"] = await asyncio.to_thread(check_claims, vclient, vcfg, index, out.get("answer", ""),
+                                                        out.get("key_points", []), cfg.seed + 31)
+        return out
+
+    def _quiz_items(key, final):
+        if key not in quizzes:
+            quizzes[key] = evalset.build_items(_index(key, final))
+        return quizzes[key]
+
+    @app.get("/api/quiz/{key}")
+    def quiz_api(key: str, n: int = 5, offset: int = 0, category: str = "all"):
+        """Multiple-choice questions built from the parser; the correct answers stay on the server."""
+        final = load_final(cfg, key)
+        if not final:
+            raise HTTPException(404, "analyze the file first")
+        index = _index(key, final)
+        picked = evalset.select(_quiz_items(key, final), n=max(1, min(n, 20)), offset=max(0, offset), category=category)
+        qs = [evalset.quiz_item(index, _quiz_items(key, final), it.id) for it in picked]
+        return {"questions": [{k: q[k] for k in ("id", "question", "category", "kind", "options")} for q in qs],
+                "total": len(_quiz_items(key, final))}
+
+    @app.post("/api/quiz/{key}/answer")
+    def quiz_answer(key: str, ans: QuizAnswer):
+        final = load_final(cfg, key)
+        if not final:
+            raise HTTPException(404, "analyze the file first")
+        q = evalset.quiz_item(_index(key, final), _quiz_items(key, final), ans.item_id)
+        if q is None:
+            raise HTTPException(404, "unknown question")
+        correct = ans.choice == q["correct_key"]
+        record = {"t": time.strftime("%Y-%m-%d %H:%M:%S"), "item": q["id"], "kind": q["kind"], "choice": ans.choice,
+                  "correct": correct, "confidence": ans.confidence, "seconds": ans.seconds, "session": ans.session}
+        path = os.path.join(cfg.results_dir, os.path.basename(key), "quiz.jsonl")
+        with open(path, "a", encoding="utf-8") as f:       # study data for the understanding measures
+            f.write(json.dumps(record) + "\n")
+        return {"correct": correct, "correct_key": q["correct_key"], "correct_label": q["correct_label"],
+                "evidence": q["evidence"], "line": q["line"], "source_line": q["source_line"],
+                "choices": [{**c, "chosen": c["key"] == ans.choice} for c in q["choices"]]}
+
+    @app.post("/api/quiz/{key}/explain")
+    def quiz_explain(key: str, req: QuizExplainReq):
+        """One optional model call, after a wrong answer: a short explanation that may only use the parser's evidence."""
+        final = load_final(cfg, key)
+        if not final:
+            raise HTTPException(404, "analyze the file first")
+        q = evalset.quiz_item(_index(key, final), _quiz_items(key, final), req.item_id)
+        if q is None or req.choice not in {c["key"] for c in q["choices"]}:
+            raise HTTPException(404, "unknown question or choice")
+        try:
+            return {"explanation": explain_wrong(client, cfg, _index(key, final), q, req.choice)}
+        except RuntimeError as e:
+            raise HTTPException(502, f"LLM call failed: {e}")
+
+    @app.get("/api/personas")
+    async def personas_api():
+        """Audiences and starter questions for the guide; re-read on every call so edits to the
+        .md files show up on a browser refresh."""
+        return {"personas": [p.public() for p in load_personas().values()],
+                "levels": [{"id": k, "label": k.capitalize()} for k in LEVELS]}
+
+    @app.get("/api/examples")
+    async def examples():
+        return sorted(f for f in os.listdir(EXAMPLES) if f.endswith(".sysml"))
+
+    @app.get("/api/health")
+    async def health():
+        if cfg.backend == "mock":
+            return {"ok": True, "backend": "mock", "model": "mock", "validator": "mock",
+                    "detail": "offline mock LLM"}
+        if not cfg.api_key or "REPLACE" in cfg.api_key:
+            return {"ok": False, "backend": cfg.backend, "model": cfg.model,
+                    "validator": cfg.validator_model, "detail": "ARC_LLM_API_KEY missing in .env"}
+        from frother.llm import check_endpoint
+        msg = await asyncio.to_thread(check_endpoint, cfg)
+        detail = msg[:200]
+        ok = not msg.startswith("ERROR")
+        if not cfg.validator_shares_endpoint():
+            vmsg = await asyncio.to_thread(check_endpoint, cfg.for_validator())
+            ok = ok and not vmsg.startswith("ERROR")
+            detail += " | validator endpoint: " + vmsg[:200]
+        return {"ok": ok, "backend": cfg.backend, "model": cfg.model, "validator": cfg.validator_model,
+                "detail": detail}
+
+    @app.get("/")
+    async def index_page():
+        return FileResponse(os.path.join(WEB, "index.html"))
+
+    app.mount("/static", StaticFiles(directory=WEB), name="static")
+    return app

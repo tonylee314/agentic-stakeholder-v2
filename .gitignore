@@ -1,0 +1,12 @@
+# secrets
+.env
+
+# SysML explainer outputs and LLM cache
+cache_sysml/
+results_sysml/
+
+__pycache__/
+.DS_Store
+
+# front-end build tooling (the built UI in sysml_agents/web IS committed, so only Python is needed to run the app)
+sysml_agents/web_src/node_modules/

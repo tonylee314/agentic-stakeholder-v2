@@ -1,0 +1,124 @@
+import { useEffect, useState, type CSSProperties } from "react"
+import { Card } from "@/components/ui/card"
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
+import { Analyzing } from "@/components/analyzing"
+import { AudienceMenu } from "@/components/audience"
+import { Landing } from "@/components/landing"
+import { PipelineStrip } from "@/components/pipeline"
+import { Quiz } from "@/components/quiz"
+import { ResizeHandle } from "@/components/resize-handle"
+import { Guide, Inspector } from "@/components/side"
+import { Topbar } from "@/components/topbar"
+import { ValidationPanel } from "@/components/validation-panel"
+import { BehaviorView, PackagesView, SourceView } from "@/components/views/behavior-packages-source"
+import { OverviewView } from "@/components/views/overview"
+import { RequirementsView } from "@/components/views/requirements"
+import { StructureView } from "@/components/views/structure"
+import { useAnalysis } from "@/hooks/use-analysis"
+import { useGuide, type Guide as GuideState } from "@/hooks/use-guide"
+import { AppContext } from "@/lib/app-context"
+import { agentStates } from "@/lib/agent-state"
+import { AGENT_STYLE, store } from "@/lib/sysml"
+import { cn } from "@/lib/utils"
+import type { Final } from "@/types"
+
+const TABS = [
+  { key: "overview", name: "Overview" },
+  { key: "structure", name: "Structure", agent: "structure" },
+  { key: "requirements", name: "Requirements", agent: "requirements" },
+  { key: "behavior", name: "Behavior", agent: "behavior" },
+  { key: "packages", name: "Packages", agent: "packages" },
+  { key: "source", name: "Source" },
+]
+
+const SIDE_MIN = 320, SIDE_DEFAULT = 400
+/** The side panel may take most of the screen, but the views keep at least 360px. */
+const sideMax = () => Math.max(SIDE_MIN, Math.min(960, window.innerWidth - 40 - 12 - 360))
+const clampSide = (w: number) => Math.min(sideMax(), Math.max(SIDE_MIN, w))
+
+function Workspace({ final, guide }: { final: Final; guide: GuideState }) {
+  const stats = final.index.stats
+  const [mainTab, setMainTab] = useState("overview")
+  const [sideTab, setSideTab] = useState("guide")
+  const [selected, setSelected] = useState<string | null>(null)
+  const [sideW, setSideW] = useState(() => clampSide(Number(store("side-width")) || SIDE_DEFAULT))
+  const resize = (w: number) => { const v = clampSide(w); setSideW(v); store("side-width", String(Math.round(v))) }
+  useEffect(() => {                       // a smaller window can leave a saved width too wide
+    const fit = () => setSideW((w) => clampSide(w))
+    window.addEventListener("resize", fit)
+    return () => window.removeEventListener("resize", fit)
+  }, [])
+  const select = (id: string) => {
+    setSelected(id); setSideTab("inspect")
+    if (matchMedia("(max-width: 1023px)").matches) document.getElementById("side-panel")?.scrollIntoView({ behavior: "smooth", block: "start" })
+  }
+  return (
+    <AppContext.Provider value={{ final, elements: final.index.elements, selected, select, setMainTab, setSideTab, guide }}>
+      <div className="grid gap-4 px-5 pb-8 pt-3 lg:grid-cols-[minmax(0,1fr)_0.75rem_var(--side-w)] lg:gap-0"
+        style={{ "--side-w": `${sideW}px` } as CSSProperties}>
+        <Card className="min-w-0 gap-0 py-0">
+          <Tabs value={mainTab} onValueChange={(v) => setMainTab(String(v))}>
+            <TabsList variant="line" className="h-auto group-data-horizontal/tabs:h-auto w-full flex-wrap justify-start gap-y-2 rounded-none border-b px-2 pb-2 pt-2" aria-label="Model views">
+              {TABS.map((t) => (
+                <TabsTrigger key={t.key} value={t.key} className="flex-none px-4 py-2.5">
+                  {t.agent && <span className={cn("size-2 rounded-[2px]", AGENT_STYLE[t.agent].bg)} />}
+                  {t.name}
+                  {t.agent && <span className="font-mono text-[10px] text-muted-foreground">{stats[t.agent]}</span>}
+                </TabsTrigger>
+              ))}
+            </TabsList>
+            <div className="min-h-[560px] p-4">
+              <TabsContent value="overview"><OverviewView /></TabsContent>
+              <TabsContent value="structure"><StructureView /></TabsContent>
+              <TabsContent value="requirements"><RequirementsView /></TabsContent>
+              <TabsContent value="behavior"><BehaviorView /></TabsContent>
+              <TabsContent value="packages"><PackagesView /></TabsContent>
+              <TabsContent value="source"><SourceView /></TabsContent>
+            </div>
+          </Tabs>
+        </Card>
+        <ResizeHandle width={sideW} min={SIDE_MIN} max={sideMax()} onChange={resize} onReset={() => resize(SIDE_DEFAULT)} />
+        <Card id="side-panel" className="min-w-0 gap-0 overflow-hidden py-0 lg:sticky lg:top-16 lg:max-h-[calc(100svh-5rem)]">
+          <Tabs value={sideTab} onValueChange={(v) => setSideTab(String(v))} className="min-h-0 flex-1">
+            <TabsList variant="line" className="h-auto group-data-horizontal/tabs:h-auto w-full flex-wrap justify-start gap-y-2 rounded-none border-b px-2 pb-2 pt-2" aria-label="Side panel">
+              <TabsTrigger value="guide" className="px-3 py-2.5">Stakeholder guide</TabsTrigger>
+              <TabsTrigger value="inspect" className="px-3 py-2.5">Inspector</TabsTrigger>
+              <TabsTrigger value="quiz" className="px-3 py-2.5">Quiz</TabsTrigger>
+            </TabsList>
+            <div className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden p-4 [overflow-wrap:anywhere]">
+              <TabsContent value="guide"><Guide /></TabsContent>
+              <TabsContent value="inspect"><Inspector /></TabsContent>
+              <TabsContent value="quiz"><Quiz /></TabsContent>
+            </div>
+          </Tabs>
+        </Card>
+      </div>
+    </AppContext.Provider>
+  )
+}
+
+export default function App() {
+  const a = useAnalysis()
+  const states = agentStates(a.final, a.live, a.validator, a.synth)
+  const guide = useGuide(a.final?.key ?? null)       // lives here so the top bar can choose the audience
+  const [hasAnswers, setHasAnswers] = useState(false)
+  useEffect(() => { if (!a.final) setHasAnswers(false) }, [a.final])
+  const analysing = a.phase === "running" || a.phase === "done"
+  return (
+    <div className="min-h-svh bg-background text-foreground">
+      <Topbar filename={analysing ? a.filename : ""} hasWork={a.phase === "running" || hasAnswers || a.phase === "done"} onNew={a.reset}
+        audience={a.final ? <AudienceMenu guide={guide} /> : undefined} />
+      {!analysing ? (
+        <Landing onStart={a.start} failure={a.phase === "error" ? a.error : undefined} onDismissFailure={() => { /* cleared when a new analysis starts */ }} />
+      ) : (
+        <>
+          <PipelineStrip states={states} />
+          <ValidationPanel final={a.final} states={states} threshold={a.final?.threshold ?? 0.8} />
+          {a.final ? <Workspace key={a.final.key} final={a.final} guide={guide} /> : (
+            <div className="px-5 py-4"><Analyzing filename={a.filename} parsed={a.parsed} states={states} log={a.log} elapsed={a.elapsed} /></div>
+          )}
+        </>
+      )}
+    </div>
+  )
+}
