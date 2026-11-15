@@ -7,6 +7,7 @@
     python run_sysml.py parse examples/milk_frother.sysml     # parser only, no LLM
     python run_sysml.py analyze FILE --mock          # offline run with the fake LLM
     python run_sysml.py eval FILE --condition text   # verified Q&A vs ground truth (text | views | both | all)
+    python run_sysml.py report FILE --role all       # Final Report per role from a saved analysis (--mock, --out DIR)
 
 Settings come from .env (copy .env.example).
 """
@@ -20,13 +21,49 @@ import sys
 from sysml_agents.config import load_config
 
 
+def report_command(cfg, a, text):
+    """Write <name>_<role>.md and .json for a file that `analyze` has already processed (or, with --mock, run the
+    mock analysis first). The tables cost no model call; each role's narrative and fact checks are cached."""
+    import os
+    from sysml_agents.parser import parse_sysml
+    from sysml_agents.pipeline import file_key, load_final, make_llm, make_validator_llm, run_pipeline
+    from sysml_agents.report import ROLES, build_report, to_markdown
+
+    final = load_final(cfg, file_key(text, cfg))
+    if not final and cfg.backend == "mock":
+        final = asyncio.run(run_pipeline(text, a.file, cfg))
+    if not final:
+        print(f"No saved analysis for {a.file} with these settings. Run `python run_sysml.py analyze {a.file}` first.")
+        sys.exit(1)
+    index = parse_sysml(final["source"])
+    client = make_llm(cfg)
+    vclient, vcfg = make_validator_llm(cfg, client)
+    out_dir = a.out or os.path.join(cfg.results_dir, final["key"])
+    os.makedirs(out_dir, exist_ok=True)
+    stem = os.path.splitext(os.path.basename(a.file))[0]
+    for role in (ROLES if a.role == "all" else [a.role]):
+        rep = build_report(client, vclient, cfg, vcfg, index, final, role)
+        base = os.path.join(out_dir, f"{stem}_{role}")
+        with open(base + ".md", "w", encoding="utf-8") as f:
+            f.write(to_markdown(rep))
+        with open(base + ".json", "w", encoding="utf-8") as f:
+            json.dump(rep, f, indent=1)
+        t = rep["header"]["trust"]
+        err = rep["checks"].get("narrative_error", "")
+        print(f"{role:10} fact score {t['fact_check']['fact_score']}  parser share {t['statements']['parser_share']}  "
+              f"model calls {rep['usage']['model_calls']}  {('NOTE ' + err) if err else ''}")
+        print(f"           wrote {base}.md and .json")
+
+
 def main():
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    p.add_argument("command", choices=["check", "serve", "analyze", "parse", "eval"])
+    p.add_argument("command", choices=["check", "serve", "analyze", "parse", "eval", "report"])
     p.add_argument("file", nargs="?")
     p.add_argument("--condition", default="text", choices=["text", "views", "both", "all"],
                    help="eval: what the model is given")
     p.add_argument("--n", type=int, default=30, help="eval: number of questions (stratified by kind)")
+    p.add_argument("--role", default="all", choices=["mechanical", "pm", "se", "all"], help="report: which role")
+    p.add_argument("--out", help="report: folder for <name>_<role>.md and .json (default: the analysis folder)")
     p.add_argument("--mock", action="store_true", help="offline fake LLM (no API key needed)")
     p.add_argument("--fresh", action="store_true", help="ignore a saved result for this file")
     p.add_argument("--threshold", type=float, help="override PASS_THRESHOLD")
@@ -104,6 +141,9 @@ def main():
                 print(f"      {k:12} {v}")
         print(f"\nper-question logs in {res['out_dir']}")
         return
+
+    if a.command == "report":
+        return report_command(cfg, a, text)
 
     from sysml_agents.pipeline import run_pipeline
 

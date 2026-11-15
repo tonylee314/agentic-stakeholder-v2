@@ -17,7 +17,7 @@ export function ResizeHandle({ width, min, max, onChange, onReset }: {
       role="separator" aria-orientation="vertical" aria-label="Resize the side panel" tabIndex={0}
       aria-valuenow={Math.round(width)} aria-valuemin={min} aria-valuemax={max}
       title="Drag to resize. Double-click to reset."
-      className="group hidden cursor-col-resize touch-none select-none items-stretch justify-center outline-none lg:flex"
+      className="group hidden cursor-col-resize touch-none select-none items-stretch justify-center lg:flex"
       onPointerDown={(e) => { e.currentTarget.setPointerCapture(e.pointerId); drag.current = { x: e.clientX, w: width } }}
       onPointerMove={(e) => { if (drag.current) onChange(drag.current.w + (drag.current.x - e.clientX)) }}
       onPointerUp={(e) => { drag.current = null; e.currentTarget.releasePointerCapture(e.pointerId) }}
@@ -29,8 +29,8 @@ export function ResizeHandle({ width, min, max, onChange, onReset }: {
         else if (e.key === "Home") { e.preventDefault(); onReset() }
       }}
     >
-      <span className="my-1 flex w-3 items-center justify-center rounded-full transition-colors group-hover:bg-muted group-focus-visible:bg-muted group-focus-visible:ring-2 group-focus-visible:ring-ring">
-        <span className="h-10 w-1 rounded-full bg-border transition-colors group-hover:bg-primary group-focus-visible:bg-primary" />
+      <span className="my-1 flex w-3 items-center justify-center group-hover:bg-muted group-focus-visible:bg-muted">
+        <span className="h-10 w-1 bg-input group-hover:bg-highlight group-focus-visible:bg-highlight" />
       </span>
     </div>
   )

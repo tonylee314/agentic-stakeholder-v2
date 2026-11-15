@@ -1,4 +1,5 @@
 import { useState } from "react"
+import { Check, TriangleAlert, X } from "lucide-react"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
@@ -10,10 +11,10 @@ import { short } from "@/lib/sysml"
 import { cn } from "@/lib/utils"
 import type { Json, ReqRow } from "@/types"
 
-const STATUS: Record<ReqRow["status"], { label: string; cls: string }> = {
-  satisfied: { label: "satisfied & verified", cls: "border-success/40 bg-success/10 text-success" },
-  unverified: { label: "unverified", cls: "border-warning/40 bg-warning/10 text-warning" },
-  unsatisfied: { label: "unsatisfied", cls: "border-destructive/40 bg-destructive/10 text-destructive" },
+const STATUS: Record<ReqRow["status"], { label: string; cls: string; icon: React.ReactNode }> = {
+  satisfied: { icon: <Check aria-hidden />, label: "satisfied & verified", cls: "border-success/40 bg-success/10 text-success" },
+  unverified: { icon: <TriangleAlert aria-hidden />, label: "unverified", cls: "border-warning/40 bg-warning/10 text-warning" },
+  unsatisfied: { icon: <X aria-hidden />, label: "unsatisfied", cls: "border-destructive/40 bg-destructive/10 text-destructive" },
 }
 
 export function RequirementsView() {
@@ -31,7 +32,7 @@ export function RequirementsView() {
     <div>
       <UnvalidatedBanner pillar="requirements" />
       <div className="mb-3 flex flex-wrap items-center gap-3">
-        <ToggleGroup variant="outline" size="sm" value={[mode]} onValueChange={(x) => x[0] && setMode(x[0])} aria-label="Requirements view">
+        <ToggleGroup variant="outline" size="sm" className="flex-wrap" value={[mode]} onValueChange={(x) => x[0] && setMode(x[0])} aria-label="Requirements view">
           <ToggleGroupItem value="table">Trace table</ToggleGroupItem>
           <ToggleGroupItem value="graph">Trace graph</ToggleGroupItem>
         </ToggleGroup>
@@ -56,8 +57,8 @@ export function RequirementsView() {
           <TableBody>
             {shown.map((r) => (
               <TableRow key={r.id} data-state={selected === r.id ? "selected" : undefined} className="align-top">
-                <TableCell>
-                  <Button type="button" variant="link" className="h-auto p-0 font-semibold" onClick={() => select(r.id)}>{r.name}</Button>
+                <TableCell className="min-w-32 whitespace-normal [overflow-wrap:anywhere]">
+                  <Button type="button" variant="link" className="h-auto whitespace-normal p-0 text-left font-semibold [overflow-wrap:anywhere]" onClick={() => select(r.id)}>{r.name}</Button>
                   <div className="font-mono text-[10.5px] text-muted-foreground">{r.defined_by ? short(r.defined_by) : r.kind}</div>
                 </TableCell>
                 <TableCell className="whitespace-normal">
@@ -67,12 +68,12 @@ export function RequirementsView() {
                 </TableCell>
                 <TableCell className="whitespace-normal">{r.satisfied_by.length ? <Refs ids={r.satisfied_by} /> : "—"}</TableCell>
                 <TableCell className="whitespace-normal">{r.verified_by.length ? <Refs ids={r.verified_by} /> : "—"}</TableCell>
-                <TableCell><Badge variant="outline" className={cn("font-mono text-[10px] uppercase", STATUS[r.status].cls)}>{STATUS[r.status].label}</Badge></TableCell>
+                <TableCell><Badge variant="outline" className={cn("font-mono text-[10px] uppercase", STATUS[r.status].cls)}>{STATUS[r.status].icon}{STATUS[r.status].label}</Badge></TableCell>
               </TableRow>
             ))}
           </TableBody>
         </Table>
-      ) : <Empty>No requirements match this filter.</Empty>}
+      ) : <Empty>{rows.length ? "No requirements match this filter." : "No requirements in this model."}</Empty>}
     </div>
   )
 }

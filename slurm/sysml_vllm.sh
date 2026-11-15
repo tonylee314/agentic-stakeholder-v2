@@ -6,7 +6,7 @@
 #   squeue -u $USER                     # find the node name once the job is RUNNING
 #   cat logs/sysml-vllm-<jobid>.log     # prints the node, the port and the API key
 #
-# Then, on your laptop, tunnel the port and point .env at it (see README_SYSML.md).
+# Then, on your laptop, tunnel the port and point .env at it (see docs/ARC_SETUP.md).
 #SBATCH --job-name=sysml-vllm
 #SBATCH --account=ai4mbse
 #SBATCH --partition=l40s_normal_q

@@ -124,6 +124,26 @@ class MockSysmlClient(BaseClient):
             out.append({"text": s, "verdict": verdict, "ids": [], "evidence": "mock"})
         return {"claims": out}
 
+    def _report(self, u):
+        """The Final Report narrative: every field filled, citing only ids and G numbers that the prompt lists."""
+        sections = re.findall(r"^SECTION (\S+): ", u, re.M)
+        by_section = {}
+        for m in re.finditer(r"^SECTION (\S+): .*?(?=^SECTION |^GAP LIST|\Z)", u, re.M | re.S):
+            by_section[m.group(1)] = [i.strip() for line in re.findall(r"\|\| ids: (.*)$", m.group(0), re.M)
+                                      for i in line.split(", ") if i.strip()]
+        gaps = re.findall(r"^- (G\d+) \| .*?\|\| ids: (.*)$", u, re.M)
+        first = [i for s in sections for i in by_section.get(s, [])[:1]]
+        role = re.search(r"ROLE: (\w+)", u).group(1)
+        return {"bottom_line": {"text": f"Mock summary for the {role} reader: the tables below come from the model file.",
+                                "ids": first[:3]},
+                "section_notes": [{"section": s, "text": f"Mock note: read the {s} table for this reader.",
+                                   "ids": by_section[s][:1]} for s in sections[1:-1] if by_section.get(s)][:6],
+                "gap_notes": [{"ref": g, "text": "Mock note: this gap matters to this reader.",
+                               "ids": [i for i in ids.split(", ")][:1]} for g, ids in gaps[:3]],
+                "questions": [{"text": "Mock question: what closes this gap?", "ref": g, "ids": ids.split(", ")[:1]}
+                              for g, ids in gaps[:2]] + [{"text": "Mock question: what does the model leave open?",
+                                                          "ref": "", "ids": first[:1]}]}
+
     def _quiz_explain(self, u):
         picked = re.search(r"PICKED: (.*)", u).group(1)
         right = re.search(r"CORRECT: (.*)", u).group(1)
@@ -139,9 +159,8 @@ class MockSysmlClient(BaseClient):
 
     def _explain(self, u):
         role = re.search(r"ROLE: (\w+)", u).group(1)
-        level = re.search(r"LEVEL: (\w+)", u).group(1)
         q = re.search(r"QUESTION: (.*)", u).group(1)
-        return {"answer": f"**Mock answer** for a *{role}* at *{level}* level.\n\n> {q}\n\n"
+        return {"answer": f"**Mock answer** for a *{role}*.\n\n> {q}\n\n"
                           f"Connect `LLM_BACKEND=openai` with your ARC key for real explanations.",
                 "key_points": ["This is offline mock output.", "Validation and caching still run."],
                 "related_ids": [], "follow_ups": ["What does the system do first?",

@@ -1,5 +1,5 @@
 import { useEffect, useState, type ReactNode } from "react"
-import { FileText, Moon, Sun } from "lucide-react"
+import { Check, FileText, Moon, Sun, X } from "lucide-react"
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from "@/components/ui/alert-dialog"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
@@ -7,7 +7,6 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip
 import { useTheme } from "@/components/theme-provider"
 import { useIsDark } from "@/hooks/use-dark"
 import { api } from "@/lib/sysml"
-import { cn } from "@/lib/utils"
 
 interface Health { ok: boolean; model: string; validator?: string; detail: string }
 
@@ -20,9 +19,10 @@ function HealthDot() {
   const detail = h === null ? "Checking the language-model endpoint" : h === "offline" ? "The SysML Lens server is not responding" : h.detail
   return (
     <Tooltip>
-      <TooltipTrigger render={<span tabIndex={0} className="inline-flex items-center gap-2 rounded-md px-1 font-mono text-xs text-muted-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring" />}>
-        <span className={cn("size-2 rounded-full", h === null ? "bg-muted-foreground" : ok ? "bg-success" : "bg-destructive")} />
-        <span className="hidden max-w-56 truncate sm:inline">{label}</span>
+      <TooltipTrigger render={<span tabIndex={0} className="inline-flex items-center gap-2 px-1 font-mono text-xs text-muted-foreground" />}>
+        {h === null ? <span aria-hidden className="size-2 bg-muted-foreground" />
+          : ok ? <Check aria-hidden className="size-3.5 text-success" /> : <X aria-hidden className="size-3.5 text-destructive" />}
+        <span className="sr-only max-w-56 truncate sm:not-sr-only sm:inline">{label}</span>
       </TooltipTrigger>
       <TooltipContent className="max-w-sm">{detail}</TooltipContent>
     </Tooltip>
@@ -34,13 +34,13 @@ export function Topbar({ filename, hasWork, onNew, audience }: { filename: strin
   const { setTheme } = useTheme()
   const dark = useIsDark()
   return (
-    <header className="sticky top-0 z-30 flex flex-wrap items-center gap-x-2 gap-y-2 border-b bg-background/85 px-4 py-2.5 backdrop-blur sm:gap-x-3 sm:px-5">
+    <header data-no-print className="sticky top-0 z-30 flex flex-wrap items-center gap-x-2 gap-y-2 border-b border-t-4 border-t-brand bg-background/85 px-4 py-2.5 backdrop-blur sm:gap-x-3 sm:px-5">
       <a href="/" className="flex items-center gap-2 whitespace-nowrap text-lg font-semibold tracking-tight" aria-label="SysML Lens home">
-        <svg viewBox="0 0 32 32" className="size-6" aria-hidden><rect x="3" y="3" width="26" height="26" rx="6" className="fill-foreground" />
-          <circle cx="16" cy="16" r="7" fill="none" strokeWidth="2.5" className="stroke-pillar-requirements" /><path d="M5 22 27 10" strokeWidth="2.5" className="stroke-primary-foreground" /></svg>
+        <svg viewBox="0 0 32 32" className="size-6" aria-hidden><rect x="3" y="3" width="26" height="26" className="fill-brand" />
+          <circle cx="16" cy="16" r="7" fill="none" strokeWidth="2.5" className="stroke-highlight" /><path d="M5 22 27 10" strokeWidth="2.5" className="stroke-brand-foreground" /></svg>
         SysML Lens
       </a>
-      {filename && <Badge variant="outline" className="hidden max-w-[40vw] gap-1 truncate font-mono sm:inline-flex"><FileText data-icon="inline-start" />{filename}</Badge>}
+      {filename && <Badge variant="outline" title={filename} className="hidden max-w-[40vw] gap-1 font-mono sm:inline-flex"><FileText data-icon="inline-start" /><span className="truncate">{filename}</span></Badge>}
       <span className="flex-1" />
       {audience && <div className="order-last flex w-full justify-end sm:order-none sm:w-auto">{audience}</div>}
       <HealthDot />

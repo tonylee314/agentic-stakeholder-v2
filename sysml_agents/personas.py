@@ -10,11 +10,13 @@ Each `sysml_agents/personas/*.md` describes one audience for the explanation age
     order: 2                        # optional sort key (default: file order)
     starter_questions:              # shown as one-click questions in the GUI
       - What is at risk for the schedule?
+    report_sections:                # section ids of this audience's Final Report, in order (docs/REPORT_SPEC.md)
+      - pm.scope
     ---
     Free-form guidance for the explanation agent (what this person needs, how to speak to them).
 
-Fields that a file leaves out fall back to the built-in defaults below. The audience's expertise
-level (novice / practitioner / expert) is chosen separately in the GUI.
+Fields that a file leaves out fall back to the built-in defaults below. There is no experience level: every
+audience gets the same reader baseline (`synthesizer.READER_BASELINE`).
 """
 from __future__ import annotations
 
@@ -33,10 +35,11 @@ class Persona:
     starters: list = field(default_factory=list)
     body: str = ""
     order: int = 99
+    report_sections: list = field(default_factory=list)
 
     def public(self) -> dict:
         return {"id": self.id, "label": self.label, "short": self.short or self.label,
-                "starters": self.starters}
+                "starters": self.starters, "report_sections": self.report_sections}
 
 
 DEFAULTS = {
@@ -46,21 +49,24 @@ DEFAULTS = {
         "behind sizing; wants to know which parts they own and what crosses their boundaries",
         ["Which parts do I own, and what crosses their boundaries?",
          "Which requirements put limits on my parts?",
-         "Which equations tie my design variables together?"], order=1),
+         "Which equations tie my design variables together?"], order=1,
+        report_sections=["me.parts", "me.interfaces", "me.requirements", "me.equations", "me.modes"]),
     "pm": Persona(
         "pm", "Project Manager", "Project Manager",
         "cares about scope, which requirements are met or at risk, verification status, dependencies "
         "between teams, and what decisions or work remain; avoids deep technical detail",
         ["What is at risk for the schedule?",
          "Which requirements are unsatisfied or unverified?",
-         "Can I trust this analysis? What was validated?"], order=2),
+         "Can I trust this analysis? What was validated?"], order=2,
+        report_sections=["pm.scope", "pm.scorecard", "pm.readiness", "pm.gaps", "pm.dependencies"]),
     "se": Persona(
         "se", "Systems Engineer", "Systems Eng.",
         "cares about requirement traceability, interfaces between subsystems, behavior and modes, "
         "consistency across views, and model quality",
         ["Where is traceability broken?",
          "Which interfaces connect which subsystems?",
-         "What modes and transitions does the system have?"], order=3),
+         "What modes and transitions does the system have?"], order=3,
+        report_sections=["se.trace", "se.interfaces", "se.behavior", "se.consistency", "se.quality", "se.packages"]),
 }
 
 
@@ -103,6 +109,8 @@ def load_personas(directory: str = PERSONA_DIR) -> dict[str, Persona]:
             base.summary = str(meta.get("summary") or base.summary)
             if isinstance(meta.get("starter_questions"), list) and meta["starter_questions"]:
                 base.starters = meta["starter_questions"]
+            if isinstance(meta.get("report_sections"), list) and meta["report_sections"]:
+                base.report_sections = meta["report_sections"]
             try:
                 base.order = int(meta.get("order", base.order))
             except (TypeError, ValueError):

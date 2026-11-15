@@ -4,6 +4,7 @@
     GET  /api/jobs/{id}/events Server-Sent Events: parsed, pillar_*, synth_*, done, error
     GET  /api/results/{key}    final.json for a finished analysis
     POST /api/explain          on-demand stakeholder explanation (cached)
+    POST /api/report           the per-role Final Report (JSON plus its Markdown)
     GET  /api/health           endpoint check
 """
 from __future__ import annotations
@@ -26,7 +27,8 @@ from . import evalset
 from .claims import check_claims
 from .personas import load_personas
 from .quiz_explain import explain_wrong
-from .synthesizer import LEVELS, explain
+from .report import ROLES, build_report, to_markdown
+from .synthesizer import explain
 
 WEB = os.path.join(os.path.dirname(__file__), "web")
 EXAMPLES = os.path.join(ROOT, "examples")
@@ -36,9 +38,14 @@ MAX_UPLOAD = 2 * 1024 * 1024
 class ExplainReq(BaseModel):
     key: str
     role: str = "se"
-    level: str = "practitioner"
+    level: str | None = None         # the experience level is gone; old clients still send it and it is ignored
     focus_id: str | None = None
     question: str | None = None
+
+
+class ReportReq(BaseModel):
+    key: str
+    role: str
 
 
 class QuizAnswer(BaseModel):
@@ -151,7 +158,7 @@ def create_app(cfg) -> FastAPI:
             raise HTTPException(404, "analyze the file first")
         index = await asyncio.to_thread(_index, req.key, final)      # parsing a big file must not block the loop
         try:
-            out = await asyncio.to_thread(explain, client, cfg, index, final, req.role, req.level, req.focus_id,
+            out = await asyncio.to_thread(explain, client, cfg, index, final, req.role, req.focus_id,
                                           (req.question or "").strip()[:1000] or None)
         except RuntimeError as e:
             raise HTTPException(502, f"LLM call failed: {e}")
@@ -159,6 +166,22 @@ def create_app(cfg) -> FastAPI:
             out["fact_check"] = await asyncio.to_thread(check_claims, vclient, vcfg, index, out.get("answer", ""),
                                                         out.get("key_points", []), cfg.seed + 31)
         return out
+
+    @app.post("/api/report")
+    async def do_report(req: ReportReq):
+        """The Final Report for one role. Tables come from the parser; a failed model call leaves them in place and is
+        noted under `checks`, so a 502 is only a last resort."""
+        final = load_final(cfg, req.key)
+        if not final:
+            raise HTTPException(404, "analyze the file first")
+        if req.role not in ROLES:
+            raise HTTPException(400, f"role must be one of {', '.join(ROLES)}")
+        index = await asyncio.to_thread(_index, req.key, final)
+        try:
+            out = await asyncio.to_thread(build_report, client, vclient, cfg, vcfg, index, final, req.role)
+        except RuntimeError as e:
+            raise HTTPException(502, f"LLM call failed: {e}")
+        return {**out, "markdown": to_markdown(out)}
 
     def _quiz_items(key, final):
         if key not in quizzes:
@@ -214,7 +237,7 @@ def create_app(cfg) -> FastAPI:
         """Audiences and starter questions for the guide; re-read on every call so edits to the
         .md files show up on a browser refresh."""
         return {"personas": [p.public() for p in load_personas().values()],
-                "levels": [{"id": k, "label": k.capitalize()} for k in LEVELS]}
+                "levels": []}      # the key stays so a UI that expects it does not break
 
     @app.get("/api/examples")
     async def examples():
