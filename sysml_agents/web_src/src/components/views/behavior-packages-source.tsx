@@ -20,7 +20,7 @@ export function BehaviorView() {
           <ol className="flex flex-col">
             {(d.scenario as Json[]).map((s, i) => (
               <li key={i} className="relative pb-4 pl-10 text-sm">
-                <span className="absolute left-0 top-0 grid size-6 place-items-center rounded-full bg-primary/10 font-mono text-[11px] font-semibold text-primary">{i + 1}</span>
+                <span className="absolute left-0 top-0 grid size-6 place-items-center bg-primary/10 font-mono text-[11px] font-semibold text-primary">{i + 1}</span>
                 {s.text}<div><Refs ids={s.ids} /></div>
               </li>
             ))}
@@ -38,7 +38,7 @@ function Node({ n, purpose }: { n: TreeNode; purpose: Record<string, string> }) 
   const { select } = useApp()
   const label = (
     <>
-      <Button type="button" variant="ghost" size="xs" className="h-6 px-1.5 font-medium" onClick={() => select(n.id)}>{n.name}</Button>
+      <Button type="button" variant="ghost" size="xs" className="h-auto min-h-6 max-w-full whitespace-normal break-all px-1.5 text-left font-medium" onClick={() => select(n.id)}>{n.name}</Button>
       <span className="font-mono text-[10.5px] text-muted-foreground">{n.kind}</span>
       {purpose[n.id] && <span className="text-xs text-muted-foreground"> — {purpose[n.id]}</span>}
     </>
@@ -49,7 +49,7 @@ function Node({ n, purpose }: { n: TreeNode; purpose: Record<string, string> }) 
       <Collapsible defaultOpen={n.kind === "package"}>
         <div className="flex flex-wrap items-center">
           <CollapsibleTrigger className="group grid size-5 place-items-center text-muted-foreground" aria-label={`Expand or collapse ${n.name}`}>
-            <ChevronRight className="size-3.5 transition-transform group-data-[panel-open]:rotate-90" />
+            <ChevronRight className="size-3.5 transition-transform duration-150 ease-out group-data-[panel-open]:rotate-90" />
           </CollapsibleTrigger>
           {label}
         </div>
@@ -72,7 +72,7 @@ export function PackagesView() {
       <div className="grid gap-8 md:grid-cols-2">
         <div>
           <h3 className="mb-2 text-xs font-semibold uppercase tracking-wider text-muted-foreground">Model tree</h3>
-          <ul className="text-sm">{t.tree.map((n) => <Node key={n.id} n={n} purpose={purpose} />)}</ul>
+          {t.tree.length ? <ul className="text-sm">{t.tree.map((n) => <Node key={n.id} n={n} purpose={purpose} />)}</ul> : <p className="text-sm text-muted-foreground">No packages in this model.</p>}
         </div>
         <div>
           {(d.reading_order ?? []).length > 0 && (
@@ -83,7 +83,7 @@ export function PackagesView() {
           )}
           <SectionTitle>Imports and dependencies</SectionTitle>
           {t.imports.length ? t.imports.map((i, k) => (
-            <div key={k} className="text-sm"><Ref id={i.from} /> → {i.resolved ? <Ref id={i.to} /> : <><code className="text-xs">{i.to}</code> <span className="text-xs text-muted-foreground">(library)</span></>}</div>
+            <div key={k} className="text-sm"><Ref id={i.from} /> → {i.resolved ? <Ref id={i.to} /> : <><code className="break-all text-xs">{i.to}</code> <span className="text-xs text-muted-foreground">(library)</span></>}</div>
           )) : <p className="text-sm text-muted-foreground">None.</p>}
         </div>
       </div>
@@ -97,9 +97,9 @@ export function SourceView() {
   const hl = useRef<HTMLSpanElement>(null)
   useEffect(() => { hl.current?.scrollIntoView({ block: "center" }) }, [line])
   return (
-    <pre className="overflow-x-auto rounded-lg border bg-muted/40 py-2 font-mono text-[12.5px] leading-relaxed">
+    <pre className="overflow-x-auto border bg-muted/40 py-2 font-mono text-[12.5px] leading-relaxed">
       {final.source.split("\n").map((l, i) => (
-        <span key={i} ref={line === i + 1 ? hl : undefined} className={cn("block whitespace-pre pr-3", line === i + 1 && "bg-primary/15")}>
+        <span key={i} ref={line === i + 1 ? hl : undefined} className={cn("block whitespace-pre pr-3", line === i + 1 && "bg-highlight/15")}>
           <span className="mr-3 inline-block w-11 select-none border-r pr-3 text-right text-muted-foreground">{i + 1}</span>{l || " "}
         </span>
       ))}

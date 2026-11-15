@@ -26,7 +26,7 @@ export function StructureView() {
     <div>
       <UnvalidatedBanner pillar="structure" />
       <div className="mb-3 flex flex-wrap items-center gap-3">
-        <ToggleGroup variant="outline" size="sm" value={[mode]} onValueChange={(x) => x[0] && setMode(x[0])} aria-label="Structure view">
+        <ToggleGroup variant="outline" size="sm" className="flex-wrap" value={[mode]} onValueChange={(x) => x[0] && setMode(x[0])} aria-label="Structure view">
           {MODES.map(([k, n]) => <ToggleGroupItem key={k} value={k}>{n}</ToggleGroupItem>)}
         </ToggleGroup>
         <span className="text-xs text-muted-foreground">Click any element to inspect it, then ask about it in the guide.</span>
@@ -50,11 +50,11 @@ export function StructureView() {
               <Card key={r.id} size="sm" className="py-3">
                 <CardContent className="flex flex-col gap-2">
                   <div className="flex flex-wrap items-center justify-between gap-2">
-                    <b className="text-sm">{r.name} <span className="font-mono text-[11px] font-normal text-muted-foreground">{r.kind}{r.type ? ` : ${r.type}` : ""}</span></b>
+                    <b className="min-w-0 text-sm [overflow-wrap:anywhere]">{r.name} <span className="font-mono text-[11px] font-normal text-muted-foreground">{r.kind}{r.type ? ` : ${r.type}` : ""}</span></b>
                     <Ref id={r.id} label="inspect" />
                   </div>
                   {meaning[r.id] && <p className="text-sm text-muted-foreground">{meaning[r.id]}</p>}
-                  {r.body && <pre className="overflow-x-auto rounded-md bg-muted p-3 font-mono text-xs leading-relaxed">{r.body}</pre>}
+                  {r.body && <pre className="overflow-x-auto bg-muted p-3 font-mono text-xs leading-relaxed">{r.body}</pre>}
                 </CardContent>
               </Card>
             ))}

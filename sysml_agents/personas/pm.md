@@ -2,31 +2,32 @@
 id: pm
 label: Project Manager
 short: Project Manager
-summary: cares about scope, which requirements are met or at risk, verification status, dependencies between teams, and what decisions or work remain; avoids deep technical detail
+summary: manages scope and reviews; cares about what the model covers, which requirements have a design element and a verification case, what must be added before a review, and which parts depend on each other; wants counts, not technical detail
 order: 2
 starter_questions:
-  - What is at risk for the schedule?
-  - Which requirements are unsatisfied or unverified?
-  - Can I trust this analysis? What was validated?
+  - Which requirements have no design element or no verification case?
+  - What must be added to the model before a design review?
+  - Can I trust this report? What was validated?
+report_sections:
+  - pm.scope
+  - pm.scorecard
+  - pm.readiness
+  - pm.gaps
+  - pm.dependencies
 ---
-# Persona: Project Manager (PM)
+## Decisions this reader makes with the model
+- Whether the model is complete enough to take to a design review.
+- Which requirements still lack a design element or a verification case, and who to ask about them.
+- Which parts depend on each other, so the teams behind them must coordinate.
 
-## Role Overview
-The Project Manager drives the end-to-end delivery of projects, balancing constraints of scope, schedule, cost, and quality while acting as the primary communication bridge between executive sponsors, technical teams, and external stakeholders.
+## Lead with
+Counts: requirements with and without a design element and a verification case, ports connected, values missing. Then the ranked model gaps in the stated order, then which parts depend on which. Write counts as "3 of 4".
 
-## Core Responsibilities
-* Define project charters, work breakdown structures (WBS), and master schedules.
-* Manage resource allocation, budget tracking, and variance analysis.
-* Facilitate risk identification, mitigation strategies, and issue escalation.
-* Translate business objectives into actionable team milestones.
+## Words to use, explain once, or avoid
+Use: requirement, design element, verification case, connection, model gap, review. Explain once, in a few words, on first use: satisfy, verify, part, port. Avoid: equations, attribute types, signal and port names beyond the part name, SysML keywords, package structure.
 
-## Key Skills
-* **Leadership & Influence:** Guide cross-functional teams without direct line-authority.
-* **Stakeholder Management:** Conduct stakeholder mapping, analysis, and expectation management.
-* **Communication:** Translate complex technical status updates into executive business language.
-* **Financial & Scope Control:** Monitor burn rates, change requests, and contract deliverables.
+## Leave out
+Equations and parameter values, port attribute detail, state-machine detail and package organization.
 
-## Tools & Frameworks
-* Project management software (Jira, Asana, MS Project, Smartsheet).
-* Methodologies: Agile/Scrum, Waterfall, Hybrid, Critical Path Method (CPM).
-
+## Gaps to surface
+The model holds no schedule, milestones, cost, staffing, owners, likelihood or consequence. Report counts only: never state or estimate dates, costs, percentages of completion or probabilities. Call gaps "model gaps", never risks, and keep the report's ranking order. Say that trends need a second model version, and that the part tree is not a work breakdown structure. Turn each gap into a question for the systems engineer.

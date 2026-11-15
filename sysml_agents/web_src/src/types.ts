@@ -187,7 +187,54 @@ export interface Persona {
   short: string
   starters: string[]
 }
-export interface Level {
-  id: string
-  label: string
+
+// ---- Final report (POST /api/report; contract in docs/REPORT_SPEC.md section 7.2) ----
+export type Prov = "parser" | "model" | "synthesis" | "static"
+export interface TextBlock { type: "text"; text: string; prov: Prov; ids?: string[]; source?: string; ref?: string }
+export interface TableBlock {
+  type: "table"
+  caption?: string
+  columns: string[]
+  rows: { cells: string[]; ids?: string[] }[]
+  prov: "parser"
+  source?: string
+}
+export interface EmptyBlock { type: "empty"; text: string; prov: "static" }
+export type ReportBlock = TextBlock | TableBlock | EmptyBlock
+export interface ReportSection { id: string; title: string; purpose?: string; blocks: ReportBlock[] }
+export interface FactSummary {
+  counts: Record<string, number>
+  fact_score: number | null
+  error: string
+  claims_capped?: boolean
+  checked?: boolean
+}
+export interface ReportClaim { text: string; verdict: string; ids: string[]; evidence?: string; flags?: string[] }
+export interface Report {
+  spec_version: string
+  role: string
+  header: {
+    model_name: string
+    source_sha256: string
+    analysis_key: string
+    analysis_date: string
+    report_date: string
+    audience: string
+    reader_baseline: string
+    trust: {
+      pillars_validated: string[]
+      pillars_failed: string[]
+      synthesis_validated: boolean
+      synthesis_check?: FactSummary
+      fact_check: FactSummary
+      parser_warnings: number
+      statements: { parser: number; model: number; synthesis: number; parser_share: number }
+    }
+  }
+  sections: ReportSection[]
+  glossary: { term: string; definition: string }[]
+  provenance: { section: string; prov: "model" | "synthesis"; text: string; ids: string[]; claims: ReportClaim[] }[]
+  checks: Record<string, Json>
+  usage: { model_calls: number; cached: boolean }
+  markdown: string
 }

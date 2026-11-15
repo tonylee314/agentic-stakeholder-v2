@@ -1,6 +1,7 @@
 """Build two evidence-backed comparison documents from saved results (no model calls).
 
-1. Stakeholders: the nine Guide answers (SE, ME, PM x novice, practitioner, expert) from compare_audiences.py.
+1. Stakeholders: the Guide answers (SE, ME, PM) from compare_audiences.py. Saved files from before 2026-11-15 also
+   hold three experience levels per role, and those still build; newer files have one answer per role.
 2. Base models: every agent's output for the same file under different base models (run_model_variant.py).
 
     python build_comparison_docs.py --stakeholders results_sysml/compare/milk_frother-<stamp>.json \
@@ -19,7 +20,7 @@ from sysml_agents.validator import DIRECTED_KINDS, relation_pairs
 
 OUT = os.path.join("results_sysml", "compare")
 ROLE_ORDER = [("se", "Systems engineer (SE)"), ("mechanical", "Mechanical engineer (ME)"), ("pm", "Project manager (PM)")]
-LEVELS = ["novice", "practitioner", "expert"]
+LEVELS = ["novice", "practitioner", "expert"]      # only in saved comparison files from before the level was removed
 PILLARS = ["requirements", "structure", "behavior", "packages"]
 TERMS = {   # simple word-stem counts, to back up statements about emphasis
     "traceability": r"traceab|trace\b|satisf",
@@ -109,36 +110,39 @@ def fmt(x):
 
 def stakeholder_doc(compare_path, ev, key):
     data = load(compare_path)
-    by = {(o["_role"], o["_level"]): o for o in data["answers"]}
+    by = {(o["_role"], o.get("_level", "practitioner")): o for o in data["answers"]}
+    levels = [lv for lv in LEVELS if any(k[1] == lv for k in by)] or ["practitioner"]
+    multi = len(levels) > 1
     L = ["# Stakeholder comparison: SE vs ME vs PM", "",
          f"- File: milk_frother.sysml (analysis `{key}`)",
          f"- One question, identical for every cell: *{data['question']}*",
-         "- What varies: the audience (persona file) and the experience level. What does not vary: the four pillar agents, the "
+         "- What varies: the audience (persona file)" + (" and the experience level" if multi else "") + ". What does not vary: the four pillar agents, the "
          "validator and the synthesizer, which never see the audience. The audience is applied only at the Guide step, so this is "
          "the only stage where stakeholder outputs can differ.",
          "- Evidence for each statement: the source line of every cited element (from the parser), the fact-checker's evidence "
          "text for each claim, and simple word counts. The fact check is itself a model (claude-on-arc), so treat it as a signal, "
          "not ground truth.", "",
-         "## Contents", "1. Emphasis by stakeholder (word counts)", "2. Level of expertise within each stakeholder",
-         "3. One section per level: key points, shared and unique elements with source lines, evidence, flagged claims",
-         "4. Appendix: full answers", ""]
+         "## Contents", "1. Emphasis by stakeholder (word counts)"]
+    L += (["2. Level of expertise within each stakeholder"] if multi else [])
+    L += ["3. " + ("One section per level" if multi else "Answers") + ": key points, shared and unique elements with source lines, "
+          "evidence, flagged claims", "4. Appendix: full answers", ""]
 
     L += ["## 1. Emphasis by stakeholder", "",
-          "Hits per 1,000 words, over the three levels combined (answer text plus key points). Patterns are word stems, listed below the table.", "",
+          "Hits per 1,000 words" + (", over the levels combined" if multi else "") + " (answer text plus key points). Patterns are word stems, listed below the table.", "",
           "| theme | " + " | ".join(n for _, n in ROLE_ORDER) + " |", "|---|" + "---|" * len(ROLE_ORDER)]
     for theme, pat in TERMS.items():
         row = []
         for role, _ in ROLE_ORDER:
-            text = " ".join(full_text(by[(role, lv)]) for lv in LEVELS).lower()
+            text = " ".join(full_text(by[(role, lv)]) for lv in levels).lower()
             row.append(f"{1000 * len(re.findall(pat, text)) / max(1, words(text)):.1f}")
         L.append(f"| {theme} | " + " | ".join(row) + " |")
     L += ["", "Patterns: " + "; ".join(f"{t}: `{p}`" for t, p in TERMS.items()), ""]
 
     L += ["## 2. Level of expertise within each stakeholder", "",
           "| stakeholder | level | words | avg words per sentence | SysML terms per 1,000 words | assumptions listed | fact check |",
-          "|---|---|---|---|---|---|---|"]
-    for role, name in ROLE_ORDER:
-        for lv in LEVELS:
+          "|---|---|---|---|---|---|---|"] if multi else []
+    for role, name in (ROLE_ORDER if multi else []):
+        for lv in levels:
             o = by[(role, lv)]
             t = full_text(o)
             c = (o.get("fact_check") or {}).get("counts") or {}
@@ -148,8 +152,8 @@ def stakeholder_doc(compare_path, ev, key):
                      f"{c.get('supported', 0)}/{judged} |")
     L.append("")
 
-    for lv in LEVELS:
-        L += [f"## 3. {lv.capitalize()} level", "", "### At a glance", "",
+    for lv in levels:
+        L += [f"## 3. {lv.capitalize()} level" if multi else "## 3. Answers", "", "### At a glance", "",
               "| stakeholder | words | key points | elements referenced | claims checked | flagged |", "|---|---|---|---|---|---|"]
         for role, name in ROLE_ORDER:
             o = by[(role, lv)]
@@ -194,8 +198,8 @@ def stakeholder_doc(compare_path, ev, key):
 
     L += ["## 4. Appendix: full answers", ""]
     for role, name in ROLE_ORDER:
-        for lv in LEVELS:
-            L += [f"<details><summary>{name} / {lv}</summary>", "", by[(role, lv)].get("answer", ""), "", "</details>", ""]
+        for lv in levels:
+            L += [f"<details><summary>{name}{' / ' + lv if multi else ''}</summary>", "", by[(role, lv)].get("answer", ""), "", "</details>", ""]
     return "\n".join(L)
 
 

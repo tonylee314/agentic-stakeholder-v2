@@ -64,7 +64,7 @@ export function Graph({ elements, layout, selected, onSelect }: Props) {
   )
   return (
     <div className="relative">
-      <div ref={host} className="h-[420px] rounded-lg border bg-card sm:h-[600px]" />
+      <div ref={host} className="h-[420px] border bg-card sm:h-[600px]" />
       <div className="absolute right-2 top-2 flex flex-col gap-1">
         {tool("Fit to screen", <Maximize2 />, (c) => c.fit(undefined, 24))}
         {tool("Zoom in", <ZoomIn />, (c) => c.zoom({ level: c.zoom() * 1.25, renderedPosition: { x: c.width() / 2, y: c.height() / 2 } }))}

@@ -39,6 +39,9 @@
     --color-card: var(--card);
     --color-foreground: var(--foreground);
     --color-background: var(--background);
+    --color-brand: var(--brand);
+    --color-brand-foreground: var(--brand-foreground);
+    --color-highlight: var(--highlight);
     --radius-sm: calc(var(--radius) * 0.6);
     --radius-md: calc(var(--radius) * 0.8);
     --radius-lg: var(--radius);
@@ -48,6 +51,8 @@
     --radius-4xl: calc(var(--radius) * 2.6);
 }
 
+/* Surfaces (background, card, popover, muted, secondary, accent, sidebar) and the main text colour are the original
+   neutral tokens. The Virginia Tech palette is applied to accents only: primary, ring, border, input, brand, highlight. */
 :root {
     --background: oklch(1 0 0);
     --foreground: oklch(0.145 0 0);
@@ -55,32 +60,35 @@
     --card-foreground: oklch(0.145 0 0);
     --popover: oklch(1 0 0);
     --popover-foreground: oklch(0.145 0 0);
-    --primary: oklch(0.205 0 0);
-    --primary-foreground: oklch(0.985 0 0);
+    --primary: #861F41;                  /* Chicago Maroon: buttons, accent text, links */
+    --primary-foreground: #FFFFFF;
     --secondary: oklch(0.97 0 0);
     --secondary-foreground: oklch(0.205 0 0);
     --muted: oklch(0.97 0 0);
-    --muted-foreground: oklch(0.556 0 0);
+    --muted-foreground: #6B6E71;         /* Hokie Stone shade: 4.7:1 on the muted surface (the old grey was 4.35:1) */
     --accent: oklch(0.97 0 0);
     --accent-foreground: oklch(0.205 0 0);
-    --destructive: oklch(0.577 0.245 27.325);
-    --border: oklch(0.922 0 0);
-    --input: oklch(0.922 0 0);
-    --ring: oklch(0.708 0 0);
+    --destructive: #C91114;
+    --border: #D9DADB;                   /* Hokie Stone tint: decorative separators and card edges */
+    --input: #75787B;                    /* Hokie Stone: boundary of every control, 4.4:1 on white */
+    --ring: #E5751F;                     /* Burnt Orange focus ring */
+    --brand: #861F41;                    /* filled brand surfaces that carry white text */
+    --brand-foreground: #FFFFFF;
+    --highlight: #E5751F;                /* Burnt Orange: active indicators and non-text accents */
     --chart-1: oklch(0.87 0 0);
     --chart-2: oklch(0.556 0 0);
     --chart-3: oklch(0.439 0 0);
     --chart-4: oklch(0.371 0 0);
     --chart-5: oklch(0.269 0 0);
-    --radius: 0.625rem;
+    --radius: 0;
     --sidebar: oklch(0.985 0 0);
     --sidebar-foreground: oklch(0.145 0 0);
-    --sidebar-primary: oklch(0.205 0 0);
-    --sidebar-primary-foreground: oklch(0.985 0 0);
+    --sidebar-primary: #861F41;
+    --sidebar-primary-foreground: #FFFFFF;
     --sidebar-accent: oklch(0.97 0 0);
     --sidebar-accent-foreground: oklch(0.205 0 0);
-    --sidebar-border: oklch(0.922 0 0);
-    --sidebar-ring: oklch(0.708 0 0);
+    --sidebar-border: #D9DADB;
+    --sidebar-ring: #E5751F;
 }
 
 .dark {
@@ -90,18 +98,21 @@
     --card-foreground: oklch(0.985 0 0);
     --popover: oklch(0.205 0 0);
     --popover-foreground: oklch(0.985 0 0);
-    --primary: oklch(0.922 0 0);
-    --primary-foreground: oklch(0.205 0 0);
+    --primary: #E5751F;                  /* Burnt Orange: buttons, accent text, links */
+    --primary-foreground: #0A0A0A;
     --secondary: oklch(0.269 0 0);
     --secondary-foreground: oklch(0.985 0 0);
     --muted: oklch(0.269 0 0);
     --muted-foreground: oklch(0.708 0 0);
     --accent: oklch(0.269 0 0);
     --accent-foreground: oklch(0.985 0 0);
-    --destructive: oklch(0.704 0.191 22.216);
-    --border: oklch(1 0 0 / 10%);
-    --input: oklch(1 0 0 / 15%);
-    --ring: oklch(0.556 0 0);
+    --destructive: #FF595A;
+    --border: #2E3033;                   /* Hokie Stone shade: decorative separators and card edges */
+    --input: #75787B;                    /* Hokie Stone: boundary of every control, 4.0:1 on the card */
+    --ring: #E5751F;
+    --brand: #861F41;                    /* never text on dark; only fills that carry white text */
+    --brand-foreground: #FFFFFF;
+    --highlight: #E5751F;
     --chart-1: oklch(0.87 0 0);
     --chart-2: oklch(0.556 0 0);
     --chart-3: oklch(0.439 0 0);
@@ -109,17 +120,17 @@
     --chart-5: oklch(0.269 0 0);
     --sidebar: oklch(0.205 0 0);
     --sidebar-foreground: oklch(0.985 0 0);
-    --sidebar-primary: oklch(0.488 0.243 264.376);
-    --sidebar-primary-foreground: oklch(0.985 0 0);
+    --sidebar-primary: #E5751F;
+    --sidebar-primary-foreground: #0A0A0A;
     --sidebar-accent: oklch(0.269 0 0);
     --sidebar-accent-foreground: oklch(0.985 0 0);
-    --sidebar-border: oklch(1 0 0 / 10%);
-    --sidebar-ring: oklch(0.556 0 0);
+    --sidebar-border: #2E3033;
+    --sidebar-ring: #E5751F;
 }
 
 @layer base {
   * {
-    @apply border-border outline-ring/50;
+    @apply border-border;
     }
   body {
     @apply bg-background text-foreground;
@@ -127,27 +138,36 @@
   html {
     @apply font-sans;
     }
+  /* A focus ring on every control, in both themes. The gap is filled with the page colour so the ring always sits on it. */
+  :focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 2px;
+    box-shadow: 0 0 0 2px var(--background);
+    }
 }
-/* ---- SysML Lens semantic tokens: status colours and one colour per agent ---- */
+
+/* ---- SysML Lens semantic tokens: status colours and one colour per agent ----
+   Status (success, warning, destructive) stays apart from the brand: warning is yellow, destructive a bright red.
+   The six agent colours are a categorical code, not branding; none is near maroon, orange, red, yellow or green. */
 :root {
-  --success: oklch(0.52 0.13 155);
-  --warning: oklch(0.6 0.14 70);
-  --pillar-requirements: oklch(0.62 0.19 38);
-  --pillar-structure: oklch(0.58 0.14 155);
-  --pillar-behavior: oklch(0.55 0.17 262);
-  --pillar-packages: oklch(0.55 0.18 310);
-  --pillar-validator: oklch(0.58 0.2 5);
-  --pillar-synth: oklch(0.58 0.11 200);
+  --success: #137738;
+  --warning: #826404;
+  --pillar-requirements: #B10B69;
+  --pillar-structure: #007B6D;
+  --pillar-behavior: #2256BB;
+  --pillar-packages: #6F41C1;
+  --pillar-validator: #9A579E;
+  --pillar-synth: #007090;
 }
 .dark {
-  --success: oklch(0.78 0.16 155);
-  --warning: oklch(0.82 0.15 80);
-  --pillar-requirements: oklch(0.76 0.15 45);
-  --pillar-structure: oklch(0.82 0.15 155);
-  --pillar-behavior: oklch(0.76 0.12 265);
-  --pillar-packages: oklch(0.76 0.14 305);
-  --pillar-validator: oklch(0.76 0.15 5);
-  --pillar-synth: oklch(0.84 0.1 200);
+  --success: #5FD37F;
+  --warning: #EFD551;
+  --pillar-requirements: #FF7EB6;
+  --pillar-structure: #72DAC9;
+  --pillar-behavior: #6FA2FF;
+  --pillar-packages: #B591FF;
+  --pillar-validator: #F4B0ED;
+  --pillar-synth: #4CC8EE;
 }
 @theme inline {
   --color-success: var(--success);
@@ -161,16 +181,89 @@
   --font-mono: ui-monospace, "Cascadia Code", "JetBrains Mono", Consolas, monospace;
 }
 
+/* ---- Motion: ease-out for entering and exiting, ease for colour changes, nothing over 300 ms ---- */
+@theme static {
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --default-transition-timing-function: ease;
+  --default-transition-duration: 150ms;
+}
+/* Hover effects only on devices that really hover (Tailwind's default also matches hybrid touch devices) */
+@custom-variant hover {
+  @media (hover: hover) and (pointer: fine) {
+    &:hover { @slot; }
+  }
+}
+/* Pressable controls: colours ease, the press itself is a quick ease-out scale */
+@utility press {
+  transition-property: color, background-color, border-color, transform;
+  transition-duration: 150ms, 150ms, 150ms, 160ms;
+  transition-timing-function: ease, ease, ease, ease-out;
+  &:active:not(:disabled, [aria-disabled="true"]) { transform: scale(0.97); }
+}
+@keyframes lens-rise { from { opacity: 0; transform: translateY(6px); } }
+@keyframes lens-fade { from { opacity: 0; } }
+.rise { animation: lens-rise 240ms var(--ease-out) both; }
+
+@media (prefers-reduced-motion: reduce) {
+  /* keep opacity and colour transitions, drop movement */
+  *, ::before, ::after { transition-property: color, background-color, border-color, text-decoration-color, fill, stroke, opacity !important; }
+  [class*="animate-in"], [class*="animate-out"] {
+    --tw-enter-translate-x: 0 !important; --tw-enter-translate-y: 0 !important; --tw-enter-scale: 1 !important;
+    --tw-exit-translate-x: 0 !important; --tw-exit-translate-y: 0 !important; --tw-exit-scale: 1 !important;
+  }
+  .rise { animation-name: lens-fade; }
+  .animate-spin { animation: lens-pulse 1.5s ease-in-out infinite; }   /* a spinner pulses instead of turning */
+}
+@keyframes lens-pulse { 50% { opacity: 0.35; } }
+
 /* Rendered markdown from the explanation agent (Tailwind's reset removes list and heading styles) */
 .md p { margin: 0.5em 0; }
 .md ul { list-style: disc; padding-left: 1.25rem; margin: 0.5em 0; }
 .md ol { list-style: decimal; padding-left: 1.25rem; margin: 0.5em 0; }
 .md h1, .md h2, .md h3, .md h4 { font-weight: 600; margin: 0.9em 0 0.3em; }
-.md code { font-family: var(--font-mono); font-size: 0.85em; background: var(--muted); padding: 0 0.25rem; border-radius: 0.25rem; }
-.md pre { background: var(--muted); padding: 0.6rem; border-radius: 0.5rem; overflow-x: auto; }
+.md a { color: var(--primary); text-decoration: underline; text-underline-offset: 2px; }
+.md code { font-family: var(--font-mono); font-size: 0.85em; background: var(--muted); padding: 0 0.25rem; overflow-wrap: anywhere; }
+.md pre { background: var(--muted); padding: 0.6rem; overflow-x: auto; }
 .md blockquote { border-left: 3px solid var(--border); padding-left: 0.75rem; color: var(--muted-foreground); margin: 0.5em 0; }
 
-@media (prefers-reduced-motion: no-preference) {
-  @keyframes lens-rise { from { opacity: 0; transform: translateY(6px); } }
-  .rise { animation: lens-rise 0.35s ease-out both; }
+/* ---- Print and "save as PDF": only the Final report, black on white ---- */
+@media print {
+  @page { margin: 16mm 14mm; }
+  /* Plain page colours in both themes. Both selectors are needed because the dark theme sets its tokens on .dark. */
+  :root, .dark {
+    --background: #fff; --foreground: #000; --card: #fff; --card-foreground: #000; --popover: #fff; --popover-foreground: #000;
+    --primary: #000; --muted: #fff; --muted-foreground: #333; --border: #8a8a8a; --input: #666;
+    --success: #000; --warning: #000; --destructive: #000;
+  }
+  html, body { background: #fff !important; color: #000 !important; }
+  /* Everything except the report: top bar, status line, strip, validation panel, tab row, side panel, toolbar, contents */
+  [data-no-print] { display: none !important; }
+  .print-flow { display: block !important; padding: 0 !important; }
+  .print-card, .print-card > * { box-shadow: none !important; border: 0 !important; background: transparent !important; outline: 0 !important; --tw-ring-shadow: 0 0 #0000 !important; --tw-ring-color: transparent !important; }
+  .report-body { min-height: 0 !important; padding: 0 !important; }
+  .report-grid { display: block !important; }
+  #report-print { color: #000; }
+  #report-print * { color: #000 !important; text-shadow: none !important; box-shadow: none !important; animation: none !important; }
+  #report-print header { border: 0 !important; padding: 0 0 0.5rem !important; }
+  #report-print h2, #report-print h3, #report-print h4 { break-after: avoid; }
+  #report-print .report-section > h3 + p { break-after: avoid; }
+  #report-print p, #report-print li { orphans: 3; widows: 3; }
+  /* Tables: never clipped, header repeats on each page, a row never splits across pages */
+  #report-print [data-slot="table-container"] { overflow: visible !important; }
+  #report-print table { width: 100% !important; table-layout: auto; }
+  #report-print thead { display: table-header-group; }
+  #report-print tr { break-inside: avoid; page-break-inside: avoid; }
+  #report-print th, #report-print td { min-width: 0 !important; max-width: none !important; overflow-wrap: anywhere; }
+  #report-print tr { border-bottom: 1px solid #8a8a8a !important; }
+  /* Element-id buttons print as plain text */
+  #report-print button { border: 0 !important; background: transparent !important; padding: 0 !important; height: auto !important; min-height: 0 !important; margin: 0 0.4em 0 0 !important; }
+  .skeleton, [data-slot="skeleton"] { display: none !important; }
+}
+
+/* The glossary and the "About this report" table are folded on screen; print them open. This sits in the base layer because the
+   [hidden] rule there is !important, and among !important rules a layer beats unlayered CSS. */
+@layer base {
+  @media print {
+    #report-print [data-slot="collapsible-content"] { display: block !important; height: auto !important; visibility: visible !important; }
+  }
 }

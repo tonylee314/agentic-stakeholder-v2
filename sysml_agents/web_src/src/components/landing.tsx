@@ -45,7 +45,7 @@ export function Landing({ onStart, failure, onDismissFailure }: Props) {
       )}
 
       <label
-        className={cn("rise flex cursor-pointer flex-col items-center gap-2 rounded-xl border-2 border-dashed bg-card px-6 py-12 text-center transition-colors hover:border-primary hover:bg-primary/5 focus-within:border-primary", over && "border-primary bg-primary/5")}
+        className={cn("rise flex cursor-pointer flex-col items-center gap-2 border-2 border-dashed border-input bg-card px-6 py-12 text-center hover:border-highlight hover:bg-highlight/5 focus-within:border-highlight focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-ring", over && "border-highlight bg-highlight/5")}
         onDragOver={(e) => { e.preventDefault(); setOver(true) }} onDragLeave={() => setOver(false)}
         onDrop={(e) => { e.preventDefault(); setOver(false); const f = e.dataTransfer.files[0]; if (f) void go({ file: f }) }}>
         <input ref={input} type="file" accept=".sysml,.kerml,.txt" className="sr-only"

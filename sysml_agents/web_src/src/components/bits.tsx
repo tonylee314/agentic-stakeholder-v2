@@ -12,7 +12,7 @@ export function Ref({ id, label }: { id: string; label?: string }) {
   const known = !!elements[id]
   return (
     <Button type="button" variant="outline" size="xs" disabled={!known} onClick={() => select(id)}
-      title={known ? `Inspect ${id}` : id} className="mr-1 mt-1 h-5 font-mono text-[11px]">
+      title={known ? `Inspect ${id}` : id} className="mr-1 mt-1 h-auto min-h-5 max-w-full whitespace-normal break-all py-0.5 text-left font-mono text-[11px]">
       {label ?? short(id)}
     </Button>
   )

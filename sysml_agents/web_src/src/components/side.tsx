@@ -1,5 +1,5 @@
 import { useState } from "react"
-import { Loader2 } from "lucide-react"
+import { Loader2, TriangleAlert } from "lucide-react"
 import { Alert, AlertDescription } from "@/components/ui/alert"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
@@ -44,7 +44,7 @@ export function Inspector() {
         <dd><Button type="button" variant="outline" size="xs" onClick={() => setMainTab("source")}>line {e.line}</Button></dd>
       </dl>
       {notes.map((n, i) => (
-        <div key={i} className="my-1 rounded-r-md border-l-4 bg-muted/50 px-3 py-2" style={{ borderLeftColor: "currentColor" }}>
+        <div key={i} className="my-1 border-l-4 bg-muted/50 px-3 py-2" style={{ borderLeftColor: "currentColor" }}>
           <div className={cn("font-mono text-[10px] font-semibold uppercase tracking-wider", AGENT_STYLE[n.pillar.key].text)}>
             {n.pillar.name}{n.validated ? "" : " · unvalidated"}{n.role ? ` · ${n.role}` : ""}
           </div>
@@ -65,12 +65,12 @@ export function Inspector() {
           <div key={i} className="flex flex-wrap items-center gap-1">
             {r.src === e.id ? <><span className="text-muted-foreground">{r.kind} →</span><Ref id={r.dst} /></>
               : <><Ref id={r.src} /><span className="text-muted-foreground">→ {r.kind}</span></>}
-            {r.label && <Badge variant="secondary" className="font-mono text-[10px]">{r.label}</Badge>}
+            {r.label && <Badge variant="secondary" className="font-mono text-[10px]"><span className="truncate">{r.label}</span></Badge>}
           </div>
         ))}
       </>}
       {kids.length > 0 && <><SectionTitle>Owns</SectionTitle><div><Refs ids={kids.slice(0, 40)} /></div></>}
-      {snippet && <><SectionTitle>Source</SectionTitle><pre className="overflow-x-auto rounded-md bg-muted p-3 font-mono text-xs leading-relaxed">{snippet}</pre></>}
+      {snippet && <><SectionTitle>Source</SectionTitle><pre className="overflow-x-auto bg-muted p-3 font-mono text-xs leading-relaxed">{snippet}</pre></>}
     </div>
   )
 }
@@ -82,31 +82,31 @@ function AnswerCard({ a, ask }: { a: Answer; ask: (question: string) => void }) 
   const head = (
     <div className="mb-2 flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground">
       <span className="font-medium text-foreground">{a.label}</span>
-      <Badge variant="secondary">{who}</Badge><Badge variant="secondary" className="capitalize">{a.level}</Badge>
+      <Badge variant="secondary">{who}</Badge>
       {a.res?.cached && <Badge variant="outline" title="Served from the cache: no model call">cached</Badge>}
     </div>
   )
   if (a.pending) return (
-    <div className="rounded-lg border p-3" aria-busy>{head}
+    <div className="border p-3" aria-busy>{head}
       <Skeleton className="my-2 h-3.5" /><Skeleton className="my-2 h-3.5 w-4/5" /><Skeleton className="my-2 h-3.5 w-3/5" />
       <p className="text-xs text-muted-foreground">Thinking, then fact-checking the answer against the file. This usually takes
         10 to 40 seconds; repeated questions answer instantly.</p>
     </div>
   )
   if (a.error || !a.res) return (
-    <div className="rounded-lg border p-3">{head}
+    <div className="border p-3">{head}
       <Alert variant="destructive"><AlertDescription>{a.error ?? "No answer came back."} You can ask again.</AlertDescription></Alert>
     </div>
   )
   const r = a.res
   return (
-    <div className="rise rounded-lg border border-l-4 border-l-primary p-3">
+    <div className="rise border border-l-4 border-l-highlight p-3">
       {head}
       <div className="md text-sm" dangerouslySetInnerHTML={{ __html: renderMarkdown(r.answer) }} />
       {r.key_points.length > 0 && <ul className="my-2 list-disc pl-5 text-sm">{r.key_points.map((k, i) => <li key={i}>{k}</li>)}</ul>}
       {(r.assumptions ?? []).length > 0 && (
-        <div className="mt-2 rounded-md border border-warning/40 bg-warning/10 px-2.5 py-1.5 text-xs text-warning">
-          <div className="font-medium">Not in the model, or assumed</div>
+        <div className="mt-2 border border-warning/40 bg-warning/10 px-2.5 py-1.5 text-xs text-warning">
+          <div className="flex items-center gap-1.5 font-medium"><TriangleAlert aria-hidden className="size-3.5" />Not in the model, or assumed</div>
           <ul className="list-disc pl-4">{r.assumptions!.map((x, i) => <li key={i}>{x}</li>)}</ul>
         </div>
       )}
@@ -116,7 +116,7 @@ function AnswerCard({ a, ask }: { a: Answer; ask: (question: string) => void }) 
         <div className="mt-3">
           <div className="text-xs text-muted-foreground">Go deeper</div>
           <div className="mt-1 flex flex-wrap gap-1.5">
-            {r.follow_ups.map((f, i) => <Button key={i} type="button" variant="outline" size="sm" className="h-auto whitespace-normal py-1 text-left" disabled={guide.busy} onClick={() => ask(f)}>{f}</Button>)}
+            {r.follow_ups.map((f, i) => <Button key={i} type="button" variant="outline" size="sm" className="h-auto max-w-full whitespace-normal py-1 text-left [overflow-wrap:anywhere]" disabled={guide.busy} onClick={() => ask(f)}>{f}</Button>)}
           </div>
         </div>
       )}
@@ -140,7 +140,7 @@ export function Guide() {
           <div className="mb-1.5 text-xs font-medium text-muted-foreground">Questions {guide.persona.short} often start with</div>
           <div className="flex flex-col items-start gap-1.5">
             {guide.persona.starters.map((s) => (
-              <Button key={s} type="button" variant="outline" size="sm" className="h-auto whitespace-normal py-1 text-left" disabled={guide.busy} onClick={() => void guide.ask({ question: s })}>{s}</Button>
+              <Button key={s} type="button" variant="outline" size="sm" className="h-auto max-w-full whitespace-normal py-1 text-left [overflow-wrap:anywhere]" disabled={guide.busy} onClick={() => void guide.ask({ question: s })}>{s}</Button>
             ))}
           </div>
         </div>

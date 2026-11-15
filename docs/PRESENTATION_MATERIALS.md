@@ -1,10 +1,12 @@
 # SysML Lens: presentation materials
 
+*This file is a snapshot as of 2026-10-29. Later changes are in docs/STATUS.md.*
+
 For the teammates building the deck. About 10 minutes of slides, then a live demo of about 5 minutes. Each slide has
 **on the slide** (short bullets to put up) and **say** (speaker notes). Slides marked *optional* can be cut for time.
 The architecture diagram is `docs/architecture.svg` (16:9, white background; insert it as a picture, or convert it to PNG).
 
-Sources for every number: `README_SYSML.md`, `docs/TASK_WALKTHROUGHS.md`, `sysml_agents/pipeline.py`,
+Sources for every number: `README_SYSML.md` (since split into `README.md`, `docs/ARCHITECTURE.md` and `docs/STATUS.md`), `docs/TASK_WALKTHROUGHS.md`, `sysml_agents/pipeline.py`,
 `results_sysml/eval/*.summary.json`.
 
 ---
@@ -77,7 +79,7 @@ each other or pick their own tools. That was deliberate: it keeps runs bounded, 
 - **Neuro-symbolic arbitration**: the parser overrules a judge's complaint about a relation it can disprove
 - **Selective redo**: only rejected work is regenerated
 - **Aggregator**: synthesizer sees validated outputs only
-- **Persona-conditioned explanation**: audience (persona markdown file) × experience level
+- **Persona-conditioned explanation**: audience (persona markdown file) × experience level [the experience level was later removed, on 2026-11-15]
 - **Claim-level fact checking + abstention**: answers list "not in the model" instead of guessing
 - **Model tiering, run budgets, caching, event log**: cost control and reproducibility
 

@@ -13,7 +13,7 @@ export function StatusBadge({ state }: { state: AgentState }) {
   const spin = state === "running" || state === "validating"
   return (
     <Tooltip>
-      <TooltipTrigger render={<span tabIndex={0} className="inline-flex rounded-full outline-none focus-visible:ring-2 focus-visible:ring-ring" />}>
+      <TooltipTrigger render={<span tabIndex={0} className="inline-flex" />}>
         <Badge variant="outline" className={cn("font-mono text-[10px] uppercase", s.cls)}>
           {spin && <Loader2 className="animate-spin" />}
           {s.label}
@@ -29,11 +29,11 @@ function AgentCard({ id, name, st, className }: { id: string; name: string; st: 
   return (
     <Card size="sm" className={cn("min-w-0 gap-1 border-t-4 py-3", AGENT_STYLE[id].top, className)}>
       <CardContent className="flex flex-col gap-1">
-        <div className="flex items-center justify-between gap-2">
-          <span className="truncate text-sm font-semibold">{name}</span>
+        <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
+          <span className="min-w-0 truncate text-sm font-semibold">{name}</span>
           <StatusBadge state={st.state} />
         </div>
-        <div className="truncate font-mono text-[11px] text-muted-foreground">{sub}</div>
+        <div className="font-mono text-[11px] text-muted-foreground [overflow-wrap:anywhere]">{sub}</div>
       </CardContent>
     </Card>
   )

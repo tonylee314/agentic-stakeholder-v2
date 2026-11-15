@@ -27,7 +27,7 @@ function ChoiceNote({ c, open }: { c: QuizChoice; open: (c: QuizChoice) => void 
         <div className="mt-1 text-muted-foreground">
           Line{" "}
           <Button type="button" variant="link" className="h-auto p-0 text-xs" onClick={() => open(c)}>{c.line}</Button>:
-          <code className="mt-0.5 block whitespace-pre-wrap break-words rounded bg-muted px-2 py-1 font-mono">{c.source_line}</code>
+          <code className="mt-0.5 block whitespace-pre-wrap break-words bg-muted px-2 py-1 font-mono">{c.source_line}</code>
         </div>
       )}
     </div>
@@ -114,7 +114,7 @@ export function Quiz() {
       </ToggleGroup>
 
       {finished ? (
-        <div className="rise flex flex-col gap-2 rounded-lg border p-3">
+        <div className="rise flex flex-col gap-2 border p-3">
           <b>{right} of {done.length} correct ({pct(right / done.length)})</b>
           {done.some((d) => !d.correct) && (
             <div className="text-xs text-muted-foreground">
@@ -128,7 +128,7 @@ export function Quiz() {
           </div>
         </div>
       ) : (
-        <div className="flex min-w-0 flex-col gap-3 rounded-lg border p-3">
+        <div className="flex min-w-0 flex-col gap-3 border p-3">
           <div className="flex items-center justify-between text-xs text-muted-foreground">
             <span>Question {i + 1} of {qs.length}</span>
             <Badge variant="secondary" className="capitalize">{q.category === "unanswerable" ? "what's missing" : q.category}</Badge>
@@ -149,8 +149,8 @@ export function Quiz() {
                       if (e.key === "ArrowDown" || e.key === "ArrowRight") { e.preventDefault(); move(n, 1) }
                       else if (e.key === "ArrowUp" || e.key === "ArrowLeft") { e.preventDefault(); move(n, -1) }
                     }}
-                    className={cn("h-auto justify-start whitespace-normal py-2 text-left transition-[background-color,border-color,box-shadow,transform] active:scale-[0.99]",
-                      isPicked && !fb && "border-primary bg-primary/15 font-medium ring-2 ring-primary/40",
+                    className={cn("h-auto justify-start whitespace-normal py-2 text-left",
+                      isPicked && !fb && "border-primary bg-primary/15 font-medium",
                       showRight && "border-success bg-success/10 text-success disabled:opacity-100",
                       showWrong && "border-destructive bg-destructive/10 text-destructive disabled:opacity-100")}>
                     <span className={cn("grid size-5 shrink-0 place-items-center rounded-full border font-mono text-[11px]",
@@ -197,7 +197,7 @@ export function Quiz() {
                   )}
                   {why.state === "loading" && <span className="flex items-center gap-2 text-xs text-muted-foreground"><Loader2 className="size-3.5 animate-spin" />Writing an explanation from the evidence…</span>}
                   {why.state === "done" && (
-                    <div className="rise rounded-md border bg-muted/40 px-3 py-2 text-xs">
+                    <div className="rise border bg-muted/40 px-3 py-2 text-xs">
                       <div className="mb-1 font-medium text-muted-foreground">Explanation (written by the model from the evidence above)</div>
                       <p className="whitespace-pre-line">{why.text}</p>
                     </div>

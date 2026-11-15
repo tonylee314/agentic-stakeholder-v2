@@ -22,15 +22,10 @@ SYNTH_SCHEMA = """{
   "key_elements": ["<id of the 5-10 elements everyone should know>"]
 }"""
 
-# Who the explanation is for comes from sysml_agents/personas/*.md (see personas.py).
-LEVELS = {
-    "novice": "new to SysML and to this system: use everyday language, analogies, define every term, "
-              "no notation",
-    "practitioner": "knows engineering and basic modeling: be concrete, use correct terms with brief "
-                    "glosses",
-    "expert": "fluent in SysML v2: be precise and dense, reference element ids and modeling choices, "
-              "point out subtleties and weaknesses",
-}
+# Who the explanation is for comes from sysml_agents/personas/*.md (see personas.py). Every reader gets the same
+# baseline; there is no experience level.
+READER_BASELINE = ("competent in their own discipline, with basic modeling literacy: use correct engineering terms "
+                   "and explain each SysML term once, on first use")
 
 
 def _compact_pillar(name, item):
@@ -96,7 +91,7 @@ def synthesize(client, cfg, index, pillars, rule_checks, seed, emit=lambda *_: N
 # ==========================================================================
 
 EXPLAIN_SCHEMA = """{
-  "answer": "markdown answer, sized to the level",
+  "answer": "markdown answer",
   "key_points": ["3-5 takeaways"],
   "related_ids": ["<element ids worth looking at next>"],
   "follow_ups": ["2-4 next questions this stakeholder should ask to go deeper"],
@@ -105,11 +100,10 @@ EXPLAIN_SCHEMA = """{
 }"""
 
 
-def explain(client, cfg, index, final: dict, role: str, level: str,
+def explain(client, cfg, index, final: dict, role: str,
             focus_id: str | None = None, question: str | None = None) -> dict:
     persona = get_persona(role)
     role_name, role_need = persona.label, persona.summary
-    level_desc = LEVELS.get(level, LEVELS["practitioner"])
     synth = (final.get("synthesis") or {}).get("output") or {}
     ctx = {"soi": synth.get("soi"), "overview": synth.get("overview"),
            "operational_story": synth.get("operational_story"),
@@ -128,14 +122,14 @@ def explain(client, cfg, index, final: dict, role: str, level: str,
                  "relations": rels}
     q = question or (f"Explain {focus_id} and why it matters for operating the system."
                      if focus else "Give me an orientation to this system and its model.")
-    instructions = (f"You explain this SysML v2 model to a {role_name}, who {role_need}. Audience level: "
-                    f"{level_desc}. Ground every statement in the MODEL VIEWS, the SOURCE and the VALIDATED "
+    instructions = (f"You explain this SysML v2 model to a {role_name}, who {role_need}. Reader baseline: "
+                    f"{READER_BASELINE}. Ground every statement in the MODEL VIEWS, the SOURCE and the VALIDATED "
                     f"CONTEXT. If they do not contain the answer, say plainly that the model does not specify it "
                     f"and list it under \"assumptions\"; never fill the gap with typical values. Keep the system "
                     f"of interest's operation central. Teach: end with questions that lead the learner deeper. "
                     f"Return one JSON object:\n{EXPLAIN_SCHEMA}"
                     + (f"\n\nPERSONA GUIDE (follow it):\n{persona.body}" if persona.body else ""))
-    task = (f"TASK: explain\nROLE: {role}\nLEVEL: {level}\nQUESTION: {' '.join(q.split())}\n\n{instructions}\n\n"
+    task = (f"TASK: explain\nROLE: {role}\nQUESTION: {' '.join(q.split())}\n\n{instructions}\n\n"
             f"{prompting.views_block(index)}\n\n"
             f"VALIDATED CONTEXT:\n{json.dumps(ctx, indent=1)[:16000]}"
             + (f"\n\nFOCUS ELEMENT:\n{json.dumps(focus, indent=1)}" if focus else ""))

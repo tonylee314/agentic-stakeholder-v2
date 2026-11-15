@@ -1,7 +1,7 @@
-"""Ask the running SysML Lens server the same question as every audience x level, and save one comparison file.
+"""Ask the running SysML Lens server the same question as every audience, and save one comparison file.
 
-3 audiences (mechanical, pm, se) x 3 levels (novice, practitioner, expert) = 9 answers, each fact-checked.
-Cost: 9 answers + 9 claim checks = 18 model calls (plus the analysis itself if the file is new).
+3 audiences (mechanical, pm, se) = 3 answers, each fact-checked. There is no experience level any more.
+Cost: 3 answers + 3 claim checks = 6 model calls (plus the analysis itself if the file is new).
 
     python compare_audiences.py                                   # milk frother, default question
     python compare_audiences.py --file delivery_drone.sysml
@@ -18,7 +18,6 @@ import urllib.request
 from concurrent.futures import ThreadPoolExecutor
 
 ROLES = ["mechanical", "pm", "se"]
-LEVELS = ["novice", "practitioner", "expert"]
 QUESTION = "What is this system, how does it work, and what should I pay attention to in this model?"
 
 
@@ -52,10 +51,10 @@ def analyze(server, example):
     return key
 
 
-def ask(server, key, role, level, question):
+def ask(server, key, role, question):
     t0 = time.time()
-    out = call(f"{server}/api/explain", {"key": key, "role": role, "level": level, "question": question})
-    out["_role"], out["_level"], out["_seconds"] = role, level, round(time.time() - t0, 1)
+    out = call(f"{server}/api/explain", {"key": key, "role": role, "question": question})
+    out["_role"], out["_seconds"] = role, round(time.time() - t0, 1)
     return out
 
 
@@ -74,28 +73,27 @@ def main():
     key = analyze(a.server, a.file)
     final = call(f"{a.server}/api/results/{key}")
     ok = sum(1 for p in final["pillars"].values() if p["validated"])
-    print(f"analysis {key}: {ok}/4 pillars validated; asking 9 questions ...", flush=True)
+    print(f"analysis {key}: {ok}/4 pillars validated; asking 3 questions ...", flush=True)
 
-    combos = [(r, l) for r in ROLES for l in LEVELS]
     with ThreadPoolExecutor(max_workers=3) as pool:
-        answers = list(pool.map(lambda rl: ask(a.server, key, rl[0], rl[1], a.question), combos))
+        answers = list(pool.map(lambda role: ask(a.server, key, role, a.question), ROLES))
 
-    rows = ["| audience | level | words | key points | assumptions | follow-ups | ids to look at | fact check | seconds |",
-            "|---|---|---|---|---|---|---|---|---|"]
+    rows = ["| audience | words | key points | assumptions | follow-ups | ids to look at | fact check | seconds |",
+            "|---|---|---|---|---|---|---|---|"]
     for o in answers:
         fc = o.get("fact_check") or {}
         c = fc.get("counts") or {}
         fs = f"{c.get('supported', 0)}/{sum(c.get(k, 0) for k in ('supported', 'contradicted', 'unsupported'))}" if c else "n/a"
-        rows.append(f"| {o['_role']} | {o['_level']} | {words(o.get('answer'))} | {len(o.get('key_points') or [])} | "
+        rows.append(f"| {o['_role']} | {words(o.get('answer'))} | {len(o.get('key_points') or [])} | "
                     f"{len(o.get('assumptions') or [])} | {len(o.get('follow_ups') or [])} | "
                     f"{len(o.get('related_ids') or [])} | {fs} | {o['_seconds']} |")
 
-    md = [f"# Audience x level comparison: {a.file}", "",
-          f"- Question (identical for all nine): *{a.question}*",
+    md = [f"# Audience comparison: {a.file}", "",
+          f"- Question (identical for all three): *{a.question}*",
           f"- Analysis key {key}; pillars validated {ok}/4; pillar model {final['model']}; validator {final['validator']['model']}",
           "", "## At a glance", "", *rows, ""]
     for o in answers:
-        md += [f"## {o['_role']} / {o['_level']}", "", o.get("answer", "(no answer)"), ""]
+        md += [f"## {o['_role']}", "", o.get("answer", "(no answer)"), ""]
         if o.get("key_points"):
             md += ["**Key points**", *[f"- {k}" for k in o["key_points"]], ""]
         if o.get("assumptions"):

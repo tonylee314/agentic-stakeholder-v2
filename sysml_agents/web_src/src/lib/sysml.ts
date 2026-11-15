@@ -23,9 +23,16 @@ export const ALLOWED_EXT = [".sysml", ".kerml", ".txt"]
 
 export const short = (id: string | null | undefined) => String(id ?? "").split("::").pop() ?? ""
 
+const escapeHtml = (t: string) => t.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;")
+
+/** Markdown from the model, sanitized. Raw HTML in the text (such as a literal <controller>) is shown as text, not parsed as markup. */
+marked.use({ renderer: { html: ({ text }) => escapeHtml(text) } })
 export function renderMarkdown(text: string): string {
   return DOMPurify.sanitize(marked.parse(String(text ?? ""), { async: false }) as string)
 }
+
+/** "1 finding", "2 findings": the count with its noun in the right number. */
+export const plural = (n: number, one: string, many = one + "s") => `${n} ${n === 1 ? one : many}`
 
 export async function api<T>(path: string, init?: RequestInit): Promise<T> {
   const r = await fetch(path, init)
@@ -45,6 +52,15 @@ export async function api<T>(path: string, init?: RequestInit): Promise<T> {
 export function pct(x: number): string {
   const p = Math.round(x * 100)
   return `${x < 1 && p >= 100 ? 99 : p}%`
+}
+
+/** Remove a saved preference that no longer exists. */
+export function forget(key: string): void {
+  try {
+    localStorage.removeItem("sysml-lens:" + key)
+  } catch {
+    /* storage can be blocked */
+  }
 }
 
 export function store(key: string, value?: string): string | null {
