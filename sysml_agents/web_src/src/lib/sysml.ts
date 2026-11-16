@@ -31,6 +31,11 @@ export function renderMarkdown(text: string): string {
   return DOMPurify.sanitize(marked.parse(String(text ?? ""), { async: false }) as string)
 }
 
+/** One line of Markdown (emphasis, code) as inline HTML with no paragraph around it. Same escaping and sanitizing as `renderMarkdown`. */
+export function renderInline(text: string): string {
+  return DOMPurify.sanitize(marked.parseInline(String(text ?? ""), { async: false }) as string)
+}
+
 /** "1 finding", "2 findings": the count with its noun in the right number. */
 export const plural = (n: number, one: string, many = one + "s") => `${n} ${n === 1 ? one : many}`
 

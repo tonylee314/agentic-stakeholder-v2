@@ -1,48 +1,38 @@
 """Final Report: one document per role per analyzed model (contract: docs/REPORT_SPEC.md).
 
-Tables, counts and checks are built from the parser with no model call. One model call per role writes a short
-narrative (bottom line, one note per role section, gap notes, questions). That text is length-limited, grounded to
-ids that appear in the report, filtered (project manager), and fact-checked claim by claim. A failed or malformed
-model reply never breaks the report: the tables are still returned and the error is recorded under `checks`.
+The sentences live in the role templates (`report_templates/*.md.j2`); this module holds the parser helpers the facts
+come from (`part_tree`, `interfaces`, `limit_checks`, `quality_checks`, `gap_list`, `not_in_model`, `Facts`), the short
+model notes with their checks, `build_report` and `to_markdown`. Facts: `report_facts.py`. Plain names:
+`report_names.py`. Rendering: `report_render.py`. Figures: `report_figures.py`.
 
-Public functions: the pure parser helpers (`part_tree`, `interfaces`, `limit_checks`, `quality_checks`, `gap_list`,
-`not_in_model`, `glossary`), `build_report` and `to_markdown`.
+A failed or malformed model reply never breaks the report: it is complete without the notes and the error is
+recorded under `checks`.
 """
 from __future__ import annotations
 
-import hashlib
 import json
 import os
 import re
-import threading
 import time
-from collections import OrderedDict, defaultdict
+from collections import OrderedDict
 
 from . import prompting
 from .agents.base import call_json, extract_json
 from .claims import MAX_CLAIMS, check_claims
 from .personas import get as get_persona
 from .synthesizer import READER_BASELINE
-
-# What the report header tells the reader. READER_BASELINE is an instruction to the model, so it is not shown as is.
-READER_LINE = "competent in their own discipline, with basic modeling literacy; SysML terms are explained once"
 from .validate import ground_ids
 from .validator import numeric_hints
 from .parser import KEY_KINDS
-from .views import guess_soi, package_tree, parametrics, requirement_table, rule_checks, snippet
+from .views import guess_soi, parametrics, requirement_table, rule_checks, snippet
 from .views import _type_def as type_def
 
-SPEC_VERSION = "1"
+SPEC_VERSION = "2"
 ROLES = ("mechanical", "pm", "se")
 MAX_TREE_DEPTH = 4
-SUMMARY_UNAVAILABLE = "Summary unavailable; the tables below are complete."
-NO_QUESTIONS = "No questions generated."
-TRUST_LINE = ("Tables and counts come straight from the model file. Text marked *written by the model* "
-              "was checked claim by claim.")
-LIMITS = {"bottom_line": 420, "section_note": 200, "gap_note": 200, "question": 170}
-ID_CAPS = {"bottom_line": 6, "section_note": 4, "gap_note": 4, "question": 4}
-
-_SYNTH_LOCK = threading.Lock()      # three roles asked at once: the first one's check fills the cache for the others
+HEADER_LINE = "Built from the model file; notes marked written by the model were fact-checked."
+LIMITS = {"lead": 520, "section_note": 200, "question": 170}
+ID_CAPS = {"lead": 6, "section_note": 4, "question": 4}
 
 
 # ==========================================================================
@@ -87,13 +77,6 @@ def _join_and(items) -> str:
     return items[0] if len(items) == 1 else ", ".join(items[:-1]) + " and " + items[-1] if items else ""
 
 
-def _names_cell(names, limit=6) -> str:
-    names = list(dict.fromkeys(names))
-    if len(names) <= limit:
-        return ", ".join(names) or "none"
-    return ", ".join(names[:limit]) + f" (and {len(names) - limit} more)"
-
-
 def _dedupe(seq) -> list:
     return list(dict.fromkeys(x for x in seq if x))
 
@@ -105,19 +88,6 @@ def _sentences(text: str) -> list[str]:
 def _kind_plural(kind: str, n: int) -> str:
     base = kind.replace(" def", " definition").replace("calc", "calculation")
     return f"{n} {base}{'' if n == 1 else 's'}"
-
-
-def _text(text, prov, ids=None, source="", **extra) -> dict:
-    return {"type": "text", "text": text, "prov": prov, "ids": _dedupe(ids or []), "source": source, **extra}
-
-
-def _empty(text) -> dict:
-    return {"type": "empty", "text": text, "prov": "static"}
-
-
-def _table(columns, rows, source, caption="") -> dict:
-    return {"type": "table", "caption": caption, "columns": list(columns), "prov": "parser", "source": source,
-            "rows": [{"cells": [str(c) for c in cells], "ids": _dedupe(ids)} for cells, ids in rows]}
 
 
 def _attr_groups(index):
@@ -202,37 +172,6 @@ def part_tree(index, soi) -> list:
     return rows
 
 
-def _outside_tree(index, tree) -> list:
-    """Part definitions and part usages that are not under the system of interest, with their role."""
-    in_defs = {r["def"] for r in tree if r["def"]}
-    in_usages = {r["usage"] for r in tree if r["usage"]}
-    actors = defaultdict(list)
-    for r in index.relations:
-        if r.kind == "actor" and r.resolved:
-            actors[r.dst].append(_name(index, r.src))
-    out = []
-    for k, e in index.elements.items():
-        if e.kind == "part def" and k not in in_defs:
-            where = actors.get(k)
-            out.append((k, f"{e.name} (actor in {_join_and(where)})" if where else f"{e.name} (not used in the system tree)"))
-        elif e.kind == "part" and k not in in_usages and not _under(index, k, in_usages):
-            t = type_def(index, e)
-            soi_def = tree[0]["def"] if tree else None
-            role = (f"analysis context defined by {_name(index, t)}" if t and t == soi_def
-                    else f"part defined by {_name(index, t) if t else 'no definition'}")
-            out.append((k, f"{e.name} ({role}, in {_name(index, e.parent) if e.parent else 'the model'})"))
-    return out
-
-
-def _under(index, eid, ancestors) -> bool:
-    p = index.elements[eid].parent
-    while p:
-        if p in ancestors:
-            return True
-        p = index.elements[p].parent
-    return False
-
-
 # ==========================================================================
 # parser helper 2: interfaces
 # ==========================================================================
@@ -254,14 +193,6 @@ def _payload(index, def_id, flip=False) -> list:
                 direction = "out" if direction == "in" else "in"
             out.append({"id": a.id, "name": a.name, "direction": direction, "value": a.value})
     return out
-
-
-def _payload_text(items, owner_label="the part") -> str:
-    bits = []
-    for p in items:
-        d = {"out": f"out of {owner_label}", "in": f"into {owner_label}"}.get(p["direction"], "")
-        bits.append(", ".join(x for x in (p["name"], d, f"value {p['value']}" if p["value"] else "no value") if x))
-    return "; ".join(bits)
 
 
 def interfaces(index, soi) -> list:
@@ -318,13 +249,6 @@ def interfaces(index, soi) -> list:
         item["ids"] = _dedupe(ids)
         out.append(item)
     return out
-
-
-def _cell_text(it) -> str:
-    if it["kind"] == "flow":
-        return f"{it.get('item_name') or 'item'} (flow)"
-    nm = "" if it["name"] == "(unnamed)" else f"{it['name']}: "
-    return f"{nm}{it['src_port']} to {it['dst_port']} ({it['port_def']})"
 
 
 # ==========================================================================
@@ -518,14 +442,6 @@ GAP_TYPES = {
     6: ("attributes without values", ALL_ROLES, "Missing values are the most numerous and least specific gaps."),
     7: ("no units", ("mechanical", "se"), "Without quantity types the units of a value are not stated."),
 }
-RANK_RULE = ("Ranking rule: gaps are ordered by type, then by line in the model file. Type order: requirement not "
-             "satisfied, requirement not verified, port never connected, analysis input not bound, behavior not "
-             "linked to structure, attributes without values, no units. The order is design judgment: a requirement "
-             "with no design element has nothing accountable for it; one with no verification case has no planned "
-             "evidence; an open port blocks integration; unbound analysis inputs block sizing; missing values are the "
-             "most numerous and least specific. These are gaps in the model, not a risk assessment.")
-
-
 def _port_label(index, tree, port_id) -> str:
     e = index.elements[port_id]
     row = next((r for r in tree if r["def"] == e.parent and r["usage"]), None)
@@ -610,12 +526,6 @@ def gap_list(index) -> list:
     return gaps
 
 
-def _action_sentence(gap, role) -> str:
-    if role == "se":
-        return gap["action"][:1].upper() + gap["action"][1:] + "."
-    return f"Ask the systems engineer to {gap['action']}."
-
-
 # ==========================================================================
 # parser helper 6: "not in the model" checklist
 # ==========================================================================
@@ -697,6 +607,7 @@ def not_in_model(index, role) -> list:
         if role not in roles:
             continue
         status, detail, ids, names = "not in the model", "", [], []
+        valued_ids, design_ids, analysis_ids = [], [], []
         if key == "vresults":
             label = "Verification results" if role == "mechanical" else \
                 "Verification success criteria, facility, phase, performing organization, results"
@@ -734,6 +645,9 @@ def not_in_model(index, role) -> list:
             valued = [a for a in d_hit + r_hit if a.value]
             ids = [a.id for g in hit for a in g]
             names = [_aname(index, a) for g in hit for a in g]
+            valued_ids = [a.id for a in valued]
+            design_ids = [a.id for a in d_hit + r_hit]
+            analysis_ids = [a.id for a in a_hit]
             if valued:
                 status, detail = "found", "values given for " + ", ".join(_aname(index, a) for a in valued)
             elif d_hit or r_hit:
@@ -746,51 +660,10 @@ def not_in_model(index, role) -> list:
             else:
                 status = "not found"
         cell = status + (f": {detail}" if detail else "")
-        rows.append({"item": label, "status": status, "detail": detail, "found": cell, "ids": _dedupe(ids),
-                     "names": names, "why": why, "evidence": evidence})
+        rows.append({"key": key, "item": label, "status": status, "detail": detail, "found": cell,
+                     "ids": _dedupe(ids), "names": names, "why": why, "evidence": evidence, "valued": valued_ids,
+                     "design_hit": design_ids, "analysis_hit": analysis_ids})
     return rows
-
-
-# ==========================================================================
-# parser helper 7: glossary
-# ==========================================================================
-
-_GLOSSARY = [
-    ("part definition and part", (r"part definitions?", r"parts?"),
-     "A part definition is a reusable kind of component; a part is one use of it inside something else (the jug is a "
-     "part defined by Jug)."),
-    ("attribute", (r"attributes?",), "A named property of a part or port, optionally with a value."),
-    ("port", (r"ports?",), "A named point on a part's boundary where something crosses."),
-    ("port definition", (r"port definitions?",), "The kind of a port: what it carries and in which direction."),
-    ("conjugated port", (r"conjugated",),
-     "A port that mirrors its definition, so what flows out of the definition flows in here."),
-    ("connection and interface", (r"connections?", r"interfaces?"),
-     "A link between two ports; an interface is a connection with a name."),
-    ("flow", (r"flows?",), "Something (an item) that moves from one part to another."),
-    ("item", (r"items?",), "A thing that moves or is stored, such as milk."),
-    ("requirement", (r"requirements?",), "A statement the system shall meet, optionally with limit values."),
-    ("satisfy", (r"satisf(?:y|ies|ied)",), "A link saying which design element is meant to meet a requirement."),
-    ("verification case", (r"verification cases?",), "A planned check that a requirement is met."),
-    ("verify", (r"verif(?:y|ies|ied)",), "A link from a verification case to the requirement it checks."),
-    ("constraint", (r"constraints?",), "An equation or condition that values must obey."),
-    ("calculation", (r"calculations?",), "A formula that computes a value from inputs."),
-    ("bind", (r"bind(?:s|ing)?", r"bound"), "A link that makes two values equal, such as a formula output and a part "
-     "attribute."),
-    ("state, transition and trigger", (r"states?", r"transitions?", r"triggers?"),
-     "A state is an operating mode; a transition moves between modes when its trigger event occurs."),
-    ("action", (r"actions?",), "A step of behavior; actions in sequence form an activity."),
-    ("use case", (r"use cases?",), "A goal a user reaches with the system."),
-    ("package", (r"packages?",), "A folder that groups model elements."),
-]
-
-
-def glossary(rendered_text: str) -> list:
-    """Dictionary entries (docs/REPORT_SPEC.md 2.5) whose term occurs in the rendered report text."""
-    out = []
-    for term, pats, definition in _GLOSSARY:
-        if any(re.search(rf"\b{p}\b", rendered_text or "", re.I) for p in pats):
-            out.append({"term": term, "definition": definition})
-    return out
 
 
 # ==========================================================================
@@ -848,111 +721,10 @@ class Facts:
         return _port_label(self.index, self.tree, port_id)
 
 
+
 # ==========================================================================
-# section builders (blocks tagged with prov and ids)
+# equation text (used by the facts builder)
 # ==========================================================================
-
-def _attr_text(a) -> str:
-    t = a["type"]
-    head = a["name"] + (f" : {t}" if t and t.split("::")[-1] not in ("Real", "Integer") else "")
-    return f"{head} = {a['value']}" if a["value"] else f"{head} (no value)"
-
-
-def _b_me_parts(F, final):
-    if not F.tree:
-        return [_empty("The model defines no parts under the system of interest.")]
-    rows = []
-    for r in F.tree:
-        label = f"{r['name']} (system)" if r["depth"] == 0 else r["path"] + (f" [{r['mult']}]" if r["mult"] else "")
-        rows.append(([label, F.name(r["def"]) if r["def"] else "none", ", ".join(r["contains"]) or "none",
-                      "; ".join(_attr_text(a) for a in r["attributes"]) or "none", ", ".join(r["ports"]) or "none",
-                      r["doc"] or "none"], r["ids"]))
-    attrs = [a for r in F.tree for a in r["attributes"]]
-    n, v, u = len(F.tree), sum(1 for a in attrs if a["value"]), sum(1 for a in attrs if _is_quantity(a["type"]))
-    blocks = [_table(["Part", "Defined by", "Contains", "Attributes", "Ports", "Description"], rows, "part_tree"),
-              _text(f"{n} parts; {len(attrs)} part attributes, {v} with a value; {u} typed with units.", "parser",
-                    source="part_tree")]
-    outside = _outside_tree(F.index, F.tree)
-    if outside:
-        blocks.append(_text("Outside the system tree: " + "; ".join(t for _, t in outside) + ".", "parser",
-                            [i for i, _ in outside], "part_tree"))
-    return blocks
-
-
-def _matrix(F):
-    names = [r["path"] for r in F.top]
-    rows = []
-    for a in F.top:
-        cells, ids = [a["path"]], []
-        for b in F.top:
-            items = [i for i in F.ifaces if i["src_top"] == a["path"] and i["dst_top"] == b["path"]]
-            cells.append("; ".join(_cell_text(i) for i in items))
-            ids += [x for i in items for x in i["ids"]]
-        rows.append((cells, ids + [a["usage"]]))
-    return _table(["from \\ to"] + names, rows, "interfaces", "Interface matrix (row gives to column)")
-
-
-def _b_me_interfaces(F, final):
-    blocks = []
-    if not F.ifaces:
-        blocks.append(_empty("No connections or flows between parts are modeled."))
-    else:
-        if len(F.top) >= 1:
-            blocks.append(_matrix(F))
-        rows = []
-        for i in F.ifaces:
-            owner = i["src_top"] or "the part"
-            if i["kind"] == "connection":
-                crosses = _payload_text(i["payload"], owner) or "the port definition declares no attributes"
-            else:
-                crosses = ((i.get("item_name") or "item") + (": " + ", ".join(p["name"] for p in i["payload"])
-                           + (", no values" if all(not p["value"] for p in i["payload"]) else "")
-                           if i["payload"] else ""))
-            rows.append(([i["src_label"], i["dst_label"] + (" (conjugated)" if i["dst_conjugated"] else ""), i["name"],
-                          i["kind"], crosses, i["port_def"]], i["ids"]))
-        blocks.append(_table(["From", "To", "Name", "Kind", "What crosses", "Port definition"], rows, "interfaces",
-                             "Interfaces"))
-    open_ids = F.open_ports()
-    if open_ids:
-        rows = []
-        for pid in open_ids:
-            e = F.index.elements[pid]
-            pd = _port_def(F.index, pid)
-            lab = F.part_label(pid)
-            owner = lab.split(".")[0]
-            rows.append(([lab, F.name(pd) if pd else (e.type or "none"),
-                          _payload_text(_payload(F.index, pd, flip=e.conjugated), owner) or "nothing declared"],
-                         [pid, pd]))
-        blocks.append(_table(["Port", "Port definition", "Would carry"], rows, "rule_checks", "Open ports"))
-    elif any(e.kind == "port" for e in F.index.elements.values()):
-        blocks.append(_empty("Every port is connected."))
-    return blocks
-
-
-def _b_me_requirements(F, final):
-    if not F.reqs:
-        return [_empty("The model has no requirements.")]
-    entries = []
-    for n, q in enumerate(F.reqs):
-        sats = q["satisfied_by"] or [None]
-        for s in sats:
-            label, rank = F.assigned_label(s) if s else ("No part assigned", 2000)
-            entries.append((rank, label, n, q, s))
-    entries.sort(key=lambda x: (x[0], x[1], x[2]))
-    rows = []
-    for rank, label, n, q, s in entries:
-        ver = ", ".join(F.name(v) for v in q["verified_by"]) or "not verified"
-        rows.append(([label, q["name"], q["doc"] or "none", "; ".join(q["limits"]) or "none", ver, F.verify_text(q)],
-                     [q["id"], s] + q["verified_by"]))
-    assigned = {r["path"] for q in F.reqs for s in q["satisfied_by"] for r in F.tree if s in (r["usage"], r["def"])}
-    free = [r for r in F.tree if r["path"] not in assigned]
-    blocks = [_table(["Assigned to", "Requirement", "Statement", "Limit", "Verified by", "Verification method"], rows,
-                     "requirement_table")]
-    if free:
-        blocks.append(_text(f"No requirement is assigned directly to {_join_and(r['path'] for r in free)}.", "parser",
-                            [r["usage"] or r["def"] for r in free], "requirement_table"))
-    return blocks
-
 
 def _equation(index, def_id) -> str:
     lines = snippet(index, def_id, max_lines=200).splitlines()[1:]
@@ -966,541 +738,23 @@ def _equation(index, def_id) -> str:
     return " ".join(x for x in out if x) or "not stated"
 
 
-def _b_me_equations(F, final):
-    idx = F.index
-    defs = [r for r in F.params["rows"] if r["kind"] in ("constraint def", "calc def")]
-    binds = [r for r in idx.relations if r.kind == "bind" and r.resolved]
-    blocks, rows = [], []
-    for r in defs:
-        params = r["params"]
-        ins = [p["name"] for p in params if p["dir"] == "in"]
-        outs = [p["name"] for p in params if p["dir"] == "out"]
-        used = [f"{_name(idx, x.parent)}.{x.name}" for x in idx.elements.values()
-                if x.kind in ("constraint", "calc") and x.type and type_def(idx, x) == r["id"]]
-        pids = {p["name"]: f"{r['id']}::{p['name']}" for p in params}
-        bound = []
-        for p in params:
-            pid = pids[p["name"]]
-            for b in binds:
-                if b.src == pid or b.dst == pid:
-                    other = b.dst if b.src == pid else b.src
-                    bound.append((p["name"], f"{_name(idx, idx.elements[other].parent)}.{_name(idx, other)}"
-                                  if other in idx.elements and idx.elements[other].parent else _name(idx, other)))
-        bound_names = {n for n, _ in bound}
-        unbound = [n for n in ins if n not in bound_names]
-        text = [f"{n} to {o}" for n, o in bound]
-        if unbound and not bound and len(unbound) == len(ins):
-            text.append("no input is bound")
-        elif unbound:
-            text.append(f"{_join_and(unbound)} not bound")
-        rows.append(([r["name"], r["kind"].replace(" def", "").replace("calc", "calculation"), _equation(idx, r["id"]), ", ".join(ins) or "none",
-                      ", ".join(outs) or "none", ", ".join(used) or "none", "; ".join(text) or "none"],
-                     [r["id"]] + [x for x in pids.values() if x in idx.elements]))
-    if rows:
-        blocks.append(_table(["Name", "Kind", "Equation", "Inputs", "Output", "Used in", "Bound to design attributes"],
-                             rows, "parametrics", "Equations"))
-        blocks.append(_text("Constants inside equations are shown as written in the model and are not interpreted.",
-                            "static"))
-    else:
-        blocks.append(_empty("The model has no constraints or calculations."))
-    if F.limits:
-        lrows = []
-        for c in F.limits:
-            attr = (f"{c['attribute']} (from `{c['expression']}`)" if c["attribute"]
-                    else "no constraint names a design attribute")
-            lrows.append(([c["requirement"], c["limit"], attr, c["value"] or "none", c["check"]], c["ids"]))
-        blocks.append(_table(["Requirement", "Limit", "Constrained attribute", "Design value", "Check"], lrows,
-                             "limit_checks", "Limit checks"))
-    else:
-        blocks.append(_empty("No requirement states a limit value."))
-    return blocks
-
-
-def _mode_tables(F):
-    out = []
-    for owner, states, rels in _state_machines(F.index):
-        rows = []
-        for r in rels:
-            src = "(start)" if r.kind == "initial" else F.name(r.src)
-            rows.append(([src, r.label or "none", F.name(r.dst)], [r.src if r.kind != "initial" else None, r.dst]))
-        out.append((owner, rows))
-    return out
-
-
-def _b_me_modes(F, final):
-    tables = _mode_tables(F)
-    if not tables:
-        return [_empty("The model defines no operating modes.")]
-    blocks = [_table(["From", "Trigger", "To"], rows, "views_text.behavior_view",
-                     F.name(o) if len(tables) > 1 and o else "") for o, rows in tables]
-    if not F.links:
-        blocks.append(_text("No state or action is assigned to a part.", "parser", source="relations"))
-    return blocks
-
-
-def _b_pm_scope(F, final):
-    idx = F.index
-    if not F.tree and not F.reqs:
-        return [_empty("The model contains no parts or requirements.")]
-
-    def row(label, names, ids, count=None):
-        n = len(names) if count is None else count
-        return ([label, str(n), ", ".join(names) if n and len(names) <= 6 and count is None else ""], ids)
-    top = [r["path"] for r in F.top]
-    allp = [r["path"] if r["depth"] else r["name"] for r in F.tree]
-    kinds = lambda ks: [e for e in idx.elements.values() if e.kind in ks and not e.name.startswith("<")]  # noqa: E731
-    ver, uc = kinds(("verification def", "verification")), kinds(("use case def", "use case"))
-    states = [e for e in idx.elements.values() if e.kind == "state" and e.parent
-              and idx.elements[e.parent].kind in ("state def", "state")]
-    nconn = sum(1 for i in F.ifaces if i["kind"] == "connection")
-    nflow = len(F.ifaces) - nconn
-    rows = [row("Top-level parts", top, [r["usage"] for r in F.top]),
-            row("All parts in the system tree", allp, [r["usage"] or r["def"] for r in F.tree]),
-            row("Requirements", [q["name"] for q in F.reqs], [q["id"] for q in F.reqs]),
-            ([ "Interfaces", str(len(F.ifaces)), f"{nconn} connection{'' if nconn == 1 else 's'}, "
-               f"{nflow} flow{'' if nflow == 1 else 's'}" if F.ifaces else ""], [x for i in F.ifaces for x in i["ids"]]),
-            row("Verification cases", [e.name for e in ver], [e.id for e in ver]),
-            row("Use cases", [e.name for e in uc], [e.id for e in uc]),
-            row("Operating modes", [e.name for e in states], [e.id for e in states])]
-    return [_text("This is the model's structure, not a work breakdown structure.", "static"),
-            _table(["Item", "Count", "Names"], rows, "part_tree, requirement_table, interfaces"),
-            _text("Counts as of this model file. Trends need a second model version.", "static")]
-
-
-def _b_pm_scorecard(F, final):
-    if not F.reqs:
-        return [_empty("The model has no requirements.")]
-    both = sat_only = ver_only = neither = 0
-    rows = []
-    for q in F.reqs:
-        s, v = bool(q["satisfied_by"]), bool(q["verified_by"])
-        both, sat_only, ver_only, neither = (both + (s and v), sat_only + (s and not v),
-                                             ver_only + (v and not s), neither + (not s and not v))
-        rows.append(([q["name"], q["doc"] or "none",
-                      "yes (" + ", ".join(F.name(x) for x in q["satisfied_by"]) + ")" if s else "no",
-                      "yes (" + ", ".join(F.name(x) for x in q["verified_by"]) + ")" if v else "no"],
-                     [q["id"]] + q["satisfied_by"] + q["verified_by"]))
-    rows.append((["Totals", f"both {both} · design element only {sat_only} · verification only {ver_only} · "
-                  f"neither {neither}", "", ""], []))
-    return [_table(["Requirement", "Statement", "Design element assigned", "Verification case"], rows,
-                   "requirement_table")]
-
-
-def _b_pm_readiness(F, final):
-    rows = [([r["check"], r["count"], r["complete"]], []) for r in F.quality["readiness"]]
-    return [_table(["Check", "Count", "Complete"], rows, "quality_checks")]
-
-
-def _gap_names(g):
-    return _names_cell(g["names"], 5)
-
-
-def _b_pm_gaps(F, final):
-    mine = [g for g in F.gaps if "pm" in g["roles"]]
-    if not mine:
-        return [_empty("The parser found no model gaps of the listed kinds.")]
-    rows = [([g["ref"], g["text"], _gap_names(g), g["type"], g["why"]], g["ids"]) for g in mine]
-    return [_table(["Rank", "Gap", "Elements", "Gap type", "Why this kind of gap matters"], rows, "gap_list"),
-            _text(RANK_RULE, "static")]
-
-
-def _b_pm_dependencies(F, final):
-    if not F.ifaces or not F.top:
-        return [_empty("No connections or flows between parts are modeled.")]
-    gives, gets = defaultdict(list), defaultdict(list)
-    ids = defaultdict(list)
-    for i in F.ifaces:
-        a, b = i["src_top"], i["dst_top"]
-        if not a or not b or a == b:
-            continue
-        what = i.get("item_name") or i["port_def"]
-        if i["kind"] == "flow":
-            gives[a].append(f"{b} ({what})")
-            gets[b].append(f"{a} ({what})")
-        else:
-            dirs = {p["direction"] for p in i["payload"]}
-            if "out" in dirs or not dirs - {None}:
-                gives[a].append(f"{b} ({what})" + ("" if "out" in dirs else " (direction not stated)"))
-                gets[b].append(f"{a} ({what})" + ("" if "out" in dirs else " (direction not stated)"))
-            if "in" in dirs:
-                gets[a].append(f"{b} ({what})")
-                gives[b].append(f"{a} ({what})")
-        for p in (a, b):
-            ids[p] += i["ids"]
-    open_by = defaultdict(list)
-    for pid in F.open_ports():
-        e = F.index.elements[pid]
-        lab = F.part_label(pid)
-        pd = _port_def(F.index, pid)
-        eff = _payload(F.index, pd, flip=e.conjugated)
-        col = "gives" if eff and eff[0]["direction"] == "out" else "gets"
-        open_by[(lab.split(".")[0], col)].append(e.name)
-        ids[lab.split(".")[0]].append(pid)
-    rows = []
-    for r in F.top:
-        p = r["path"]
-        recv = ", ".join(_dedupe(gets[p])) or "nothing in the model"
-        give = ", ".join(_dedupe(gives[p])) or "nothing in the model"
-        if open_by.get((p, "gets")):
-            recv += f" ({_join_and(open_by[(p, 'gets')])} {'is' if len(open_by[(p, 'gets')]) == 1 else 'are'} open)"
-        if open_by.get((p, "gives")):
-            give += f" ({_join_and(open_by[(p, 'gives')])} {'is' if len(open_by[(p, 'gives')]) == 1 else 'are'} open)"
-        rows.append(([p, recv, give], [r["usage"]] + ids[p]))
-    return [_table(["Part", "Receives from", "Gives to"], rows, "interfaces")]
-
-
-def _verifier_orphans(q):
-    flags = []
-    if not q["satisfied_by"]:
-        flags.append("no design element")
-    if not q["verified_by"]:
-        flags.append("no verification")
-    return ", ".join(flags) or "none"
-
-
-def _b_se_trace(F, final):
-    if not F.reqs:
-        return [_empty("The model has no requirements.")]
-    rows = []
-    for q in F.reqs:
-        rows.append(([F.sid(q["id"]), F.name(q["defined_by"]) if q["defined_by"] else "none", q["doc"] or "none",
-                      "; ".join(q["limits"]) or "none", q["subject"] or "none",
-                      ", ".join(F.sid(x) for x in q["satisfied_by"]) or "none",
-                      ", ".join(F.sid(x) for x in q["verified_by"]) or "none", F.verify_text(q),
-                      _verifier_orphans(q)],
-                     [q["id"], q["defined_by"]] + q["satisfied_by"] + q["verified_by"]))
-    contained = sum(1 for q in F.reqs if F.index.elements[q["id"]].parent
-                    and F.index.elements[F.index.elements[q["id"]].parent].kind in ("requirement", "requirement def"))
-    return [_table(["Requirement", "Defined by", "Statement", "Limits", "Subject", "Satisfied by", "Verified by",
-                    "Verification method", "Orphan flags"], rows, "requirement_table"),
-            _text("The parser records requirement containment only (no derive or refine links are read); "
-                  f"{contained} requirement{'' if contained == 1 else 's'} sit inside another requirement.",
-                  "parser", source="requirement_table")]
-
-
-def _b_se_interfaces(F, final):
-    idx = F.index
-    ports = [e for e in idx.elements.values() if e.kind == "port"]
-    flows = [i for i in F.ifaces if i["kind"] == "flow"]
-    if not ports and not flows:
-        return [_empty("The model has no ports.")]
-    conns = defaultdict(list)
-    for r in idx.relations:
-        if r.kind == "connect" and r.resolved:
-            conns[r.src].append((r.dst, r.label))
-            conns[r.dst].append((r.src, r.label))
-    rows = []
-    for e in ports:
-        pd = _port_def(idx, e.id)
-        payload = _payload(idx, pd)
-        carries = "; ".join(f"{p['name']} ({', '.join(x for x in (p['direction'], 'conjugated' if e.conjugated else '') if x)})"
-                            if (p["direction"] or e.conjugated) else p["name"] for p in payload) or "nothing declared"
-        other = "; ".join(f"{_name(idx, idx.elements[o].parent)}::{_name(idx, o)}" + (f" via {lab}" if lab else "")
-                          for o, lab in conns[e.id]) or "none"
-        units = ("no attributes" if not payload else "units" if all(_is_quantity(p_e.type) for p_e in
-                 (idx.elements[p["id"]] for p in payload)) else "no units")
-        checks = "; ".join(["connected" if conns[e.id] else "not connected", "typed" if pd else "not typed", units])
-        rows.append(([f"{_name(idx, e.parent)}::{e.name}", ("~" if e.conjugated else "") + (F.name(pd) if pd else (e.type or "none")),
-                      carries, other, checks], [e.id, pd] + [o for o, _ in conns[e.id]]))
-    for i in flows:
-        item = i.get("item_name") or "none"
-        names = ", ".join(p["name"] for p in i["payload"]) or "nothing declared"
-        units = "no attributes" if not i["payload"] else "no units" if not all(
-            _is_quantity(idx.elements[p["id"]].type) for p in i["payload"]) else "units"
-        rows.append(([f"flow {i['src_label']} to {i['dst_label']}", f"item {item}", names, "not via ports",
-                      ("typed by item; " if i["item_def"] else "not typed; ") + units], i["ids"]))
-    return [_table(["Port", "Port definition", "Carries", "Connected to", "Checks"], rows, "interfaces, rule_checks")]
-
-
-def _chain_text(F, rels) -> str:
-    nxt = OrderedDict()
-    for r in rels:
-        nxt.setdefault(r.src, []).append(r.dst)
-    dsts = {d for v in nxt.values() for d in v}
-    heads = [s for s in nxt if s not in dsts]
-    if len(heads) == 1 and all(len(v) == 1 for v in nxt.values()):
-        chain, seen = [heads[0]], {heads[0]}
-        while chain[-1] in nxt and nxt[chain[-1]][0] not in seen:
-            chain.append(nxt[chain[-1]][0])
-            seen.add(chain[-1])
-        return ", then ".join(F.name(c) for c in chain)
-    return "; ".join(f"{F.name(r.src)} then {F.name(r.dst)}" for r in rels)
-
-
-def _activities(F):
-    owners = OrderedDict()
-    for r in F.index.relations:
-        if r.kind == "succession" and r.resolved and r.dst in F.index.elements:
-            owners.setdefault(F.index.elements[r.dst].parent, []).append(r)
-    return owners
-
-
-def _b_se_behavior(F, final):
-    idx = F.index
-    blocks = []
-    machines = [m for m in _state_machines(idx) if m[0]]
-    outgoing = defaultdict(list)
-    for r in idx.relations:
-        if r.kind == "transition" and r.resolved:
-            outgoing[r.src].append(r)
-    for owner, states, rels in machines:
-        rows, reach = [], {r.dst for r in rels}
-        for s in states:
-            inc = [("initial" if r.kind == "initial" else f"{F.name(r.src)}" + (f" on {r.label}" if r.label else " (no trigger)"))
-                   for r in rels if r.dst == s]
-            out = [f"{F.name(r.dst)}" + (f" on {r.label}" if r.label else " (no trigger)") for r in outgoing[s]]
-            rows.append(([F.name(s), "; ".join(inc) or "none", "; ".join(out) or "none",
-                          "yes" if s in reach else "no", "no" if outgoing[s] else "yes"],
-                         [s] + [r.src for r in rels if r.dst == s] + [r.dst for r in outgoing[s]]))
-        if rows:
-            blocks.append(_table(["State", "Incoming (from, trigger)", "Outgoing (to, trigger)", "Reachable", "Terminal"],
-                                 rows, "views_text.behavior_view, rule_checks", f"State machine {F.name(owner)}"))
-    acts = _activities(F)
-    if acts:
-        rows = [([F.name(o), _chain_text(F, rels)], [o] + [x for r in rels for x in (r.src, r.dst)])
-                for o, rels in acts.items()]
-        blocks.append(_table(["Activity", "Action chain"], rows, "views_text.behavior_view"))
-    ucs = [e for e in idx.elements.values() if e.kind in ("use case def", "use case") and not e.name.startswith("<")]
-    if ucs:
-        rows = []
-        for u in ucs:
-            kids = [idx.elements[c] for c in u.children]
-            subj = ", ".join((k.type or k.name).split("::")[-1] for k in kids if k.kind == "subject") or "none"
-            actors = ", ".join(f"{k.name}" + (f" : {k.type}" if k.type else "") for k in kids if k.kind == "actor") or "none"
-            linked = [r for r in idx.relations if r.kind in ("includes", "performs") and r.src == u.id and r.resolved]
-            rows.append(([u.name, subj, actors, ", ".join(F.name(r.dst) for r in linked) or "none"],
-                         [u.id] + [r.dst for r in linked]))
-        blocks.append(_table(["Use case", "Subject", "Actors", "Linked behavior"], rows, "views_text.behavior_view"))
-    if not blocks:
-        return [_empty("The model has no behavior.")]
-    k = lambda kind: sum(1 for r in F.links if r.kind == kind)  # noqa: E731
-    blocks.append(_text(f"Links between behavior and structure: {k('performs')} perform, {k('exhibits')} exhibit, "
-                        f"{k('allocate')} allocate.", "parser", source="relations"))
-    return blocks
-
-
-def _consistency(F):
-    """[(finding, names, rule, ids)] from the parser rules of docs/REPORT_SPEC.md 4.3."""
-    idx, out = F.index, []
-    unsat = [q for q in F.reqs if not q["satisfied_by"]]
-    if unsat:
-        out.append(("Requirement has no design element", [q["name"] for q in unsat], "requirement not satisfied",
-                    [q["id"] for q in unsat]))
-    for q in F.reqs:
-        named = []
-        for r in F.tree[1:]:
-            part = r["path"].split(".")[-1]
-            if q["doc"] and re.search(rf"\b{re.escape(part)}\b", q["doc"], re.I) and not any(
-                    r["path"] in F.covered(s) for s in q["satisfied_by"]):
-                named.append(r)
-        if named:
-            out.append((f"{q['name']}: requirement text names parts that do not satisfy it ("
-                        + ", ".join(f'"{r["path"].split(".")[-1]}"' for r in named) + ")",
-                        [q["name"]] + [r["path"] for r in named], "text mention",
-                        [q["id"]] + [r["usage"] for r in named]))
-    behavior = [e for e in idx.elements.values() if e.kind in ("action def", "state def")]
-    if behavior and not F.links:
-        out.append(("Behavior is not linked to structure", [e.name for e in behavior],
-                    "no perform, exhibit or allocate", [e.id for e in behavior]))
-    ucs = [e for e in idx.elements.values() if e.kind in ("use case def", "use case") and not e.name.startswith("<")]
-    unlinked = [u for u in ucs if not any(r.kind in ("includes", "performs") and r.src == u.id and r.resolved
-                                          for r in idx.relations)]
-    if unlinked:
-        out.append(("Use cases link to no action or state", [u.name for u in unlinked], "no include or perform",
-                    [u.id for u in unlinked]))
-    for g in _unbound_analysis(idx):
-        u = g["usage"]
-        kind = "Constraint" if u.kind == "constraint" else "Calculation"
-        names = [p.name for p in g["params"]]
-        out.append((f"{kind} inputs not bound", [f"{F.sid(u.id)} ({', '.join(names)})"], "analysis input not bound",
-                    [u.id] + [p.id for p in g["params"]]))
-    loose = [c for c in F.limits if not c["attribute"]]
-    if loose:
-        out.append(("Requirement limits named in no constraint", [c["limit_name"] for c in loose],
-                    "limit not constrained", [c["limit_id"] for c in loose]))
-    return out
-
-
-def _b_se_consistency(F, final):
-    rows = _consistency(F)
-    blocks = []
-    if rows:
-        blocks.append(_table(["Finding", "Elements", "Rule"],
-                             [([f, _names_cell(n, 6), r], ids) for f, n, r, ids in rows], "consistency rules"))
-    synth = _synthesis(final)
-    parser_ids = [set(ids) for *_, ids in rows]
-    extra = []
-    for c in (synth.get("cross_checks") or []) if synth else []:
-        ids = [i for i in (c.get("ids") or []) if i in F.index.elements]
-        text = " ".join(str(c.get("text", "")).split())
-        if text and not (ids and any(set(ids) <= p for p in parser_ids)):
-            extra.append(_text(text, "synthesis", ids, "synthesis.cross_checks"))
-    if not rows and not extra:
-        return [_empty("No cross-view inconsistencies found by the parser rules.")]
-    return blocks + extra
-
-
-def _b_se_quality(F, final):
-    rows = [([r["n"], r["question"], r["count"], r["result"], r["source"]], []) for r in F.quality["rows"]]
-    return [_table(["#", "Question", "Model count", "Result", "Source"], rows, "quality_checks")]
-
-
-def _b_se_packages(F, final):
-    idx = F.index
-    pkgs = [e for e in idx.elements.values() if e.kind == "package"]
-    if not pkgs:
-        return [_empty("The model has no packages.")]
-    rows = []
-    for p in pkgs:
-        kids = [idx.elements[c] for c in p.children if not idx.elements[c].name.startswith("<")]
-        counts = OrderedDict()
-        for k in kids:
-            counts[k.kind] = counts.get(k.kind, 0) + 1
-        rows.append(([F.sid(p.id) if F.sid(p.id) != p.id else p.name, str(len(kids)),
-                      ", ".join(_kind_plural(k, n) for k, n in counts.items()) or "none"], [p.id]))
-    blocks = [_table(["Package", "Members", "Kinds of members"], rows, "package_tree")]
-    imps = package_tree(idx)["imports"]
-    if imps:
-        text = ", ".join(i["to"] + ("" if i["resolved"] else " (library)") for i in imps)
-        blocks.append(_text(f"Imports: {text}.", "parser", source="package_tree"))
-        if any(i["to"] == "ISQ" for i in imps) and not any(_is_quantity(a.type) for a in idx.elements.values()
-                                                             if a.kind == "attribute"):
-            blocks.append(_text("ISQ is imported but no attribute is typed by a quantity type.", "parser",
-                                source="package_tree"))
-    return blocks
-
-
-SECTIONS = {   # id: (title, purpose, builder)
-    "me.parts": ("Parts and their properties",
-                 "Show the product breakdown and every value the model gives for each part.", _b_me_parts),
-    "me.interfaces": ("What crosses each boundary",
-                      "Show every part-to-part interface and every open port.", _b_me_interfaces),
-    "me.requirements": ("Requirements on each part",
-                        "Show which limits apply to which part and whether each is verified.", _b_me_requirements),
-    "me.equations": ("Equations and limit checks",
-                     "Show the equations, what they are bound to, and whether any limit can be checked.",
-                     _b_me_equations),
-    "me.modes": ("Operating modes", "Short list of modes and triggers that can act on hardware.", _b_me_modes),
-    "pm.scope": ("Scope at a glance", "Counts of what the model contains.", _b_pm_scope),
-    "pm.scorecard": ("Requirements scorecard",
-                     "Which requirements have a design element and a verification case; snapshot only.",
-                     _b_pm_scorecard),
-    "pm.readiness": ("Review readiness checks", "Allocated-baseline tests a review asks about, as counts.",
-                     _b_pm_readiness),
-    "pm.gaps": ("Model gaps, ranked", "The shared gap list with its stated ranking rule; not risks.", _b_pm_gaps),
-    "pm.dependencies": ("Which parts depend on which",
-                        "Top-level parts and what each receives from and gives to the others.", _b_pm_dependencies),
-    "se.trace": ("Traceability matrix",
-                 "Every requirement with its links, orphan flags and a verification method column.", _b_se_trace),
-    "se.interfaces": ("Interface inventory and port checks",
-                      "Every port with type, payload, connection and checks.", _b_se_interfaces),
-    "se.behavior": ("Behavior", "States, transitions, triggers, reachability, activities, use cases and their links.",
-                    _b_se_behavior),
-    "se.consistency": ("Cross-view consistency findings",
-                       "Disagreements between requirements, structure, behavior and parametrics.", _b_se_consistency),
-    "se.quality": ("Model-quality checklist", "Pass or fail against model-completeness questions.", _b_se_quality),
-    "se.packages": ("Package organization", "Short tree with member counts and imports.", _b_se_packages),
-}
-
-
-def _synthesis(final):
-    s = final.get("synthesis") or {}
-    return (s.get("output") or {}) if s.get("validated") else {}
-
-
 # ==========================================================================
-# shared skeleton sections
-# ==========================================================================
-
-def _b_system_brief(F, final):
-    idx, synth = F.index, _synthesis(final)
-    if not F.soi:
-        blocks = [_empty("The parser could not identify a system of interest.")]
-    else:
-        soi = idx.elements[F.soi]
-        rows = [(["System of interest", soi.name + (f': "{soi.doc}"' if soi.doc else "")], [F.soi])]
-        tops = [r["path"] for r in F.top]
-        rows.append((["Top-level parts", ", ".join(tops) if tops else "No parts under the system of interest."],
-                     [r["usage"] for r in F.top]))
-        acts = _activities(F)
-        steps_fallback = False
-        if acts:
-            owner, rels = max(acts.items(), key=lambda kv: len(kv[1]))
-            rows.append(([f"Operating steps ({F.name(owner)})", _chain_text(F, rels)],
-                         [owner] + [x for r in rels for x in (r.src, r.dst)]))
-        elif synth.get("operational_story"):
-            steps_fallback = True
-        else:
-            rows.append((["Operating steps", "The model defines no operating sequence."], []))
-        ucs = [e for e in idx.elements.values() if e.kind in ("use case def", "use case") and not e.name.startswith("<")]
-        uses = []
-        for u in ucs:
-            actors = [idx.elements[c].name for c in u.children if idx.elements[c].kind == "actor"]
-            uses.append(u.name + (f" (actor: {', '.join(actors)})" if actors else ""))
-        rows.append((["Uses", ", ".join(uses) if uses else "No use cases in this model."], [u.id for u in ucs]))
-        blocks = [_table(["Item", "From the model"], rows, "part_tree, views_text")]
-        if steps_fallback:
-            story = " ".join(f"{s.get('step', n)}. {s.get('text', '')}".strip()
-                             for n, s in enumerate(synth["operational_story"][:8], 1) if isinstance(s, dict))
-            blocks.append(_text("Operating steps from the model summary: " + story, "synthesis",
-                                [i for s in synth["operational_story"][:8] if isinstance(s, dict)
-                                 for i in (s.get("ids") or []) if i in idx.elements], "synthesis.operational_story"))
-    para = _paragraph(synth)
-    if para:
-        ids = [i for i in [(synth.get("soi") or {}).get("id")] if i in idx.elements]
-        blocks.append(_text(para, "synthesis", ids, "synthesis.overview"))
-    return blocks
-
-
-def _paragraph(synth) -> str:
-    if not synth:
-        return ""
-    purpose = " ".join(str((synth.get("soi") or {}).get("purpose", "")).split())
-    overview = " ".join(str(synth.get("overview", "")).split())
-    return " ".join(x for x in (purpose, overview) if x)
-
-
-def _b_not_in_model(F, role):
-    rows = [([r["item"], r["found"], ", ".join(r["names"]) or "", r["why"], r["evidence"]], r["ids"])
-            for r in not_in_model(F.index, role)]
-    return [_table(["Item", "Found in the model", "Matched elements", "Why this role needs it", "Evidence"], rows,
-                   "not_in_model")]
-
-
-def _next_gaps(F, role) -> list:
-    return [g for g in F.gaps if role in g["roles"]][:5]
-
-
-def _b_next_actions(F, role):
-    gaps = _next_gaps(F, role)
-    if not gaps:
-        return [_empty("No next actions: the parser found no model gaps of the listed kinds.")]
-    return [_text(f"{_action_sentence(g, role)} ({g['ref']})", "parser", g["ids"], "gap_list", ref=g["ref"])
-            for g in gaps]
-
-
-# ==========================================================================
-# the narrative: prompt, parse, post-processing chain
+# the short model notes: prompt, parse, post-processing chain
 # ==========================================================================
 
 REPORT_SCHEMA = """{
   "type": "object",
-  "required": ["bottom_line", "section_notes", "gap_notes", "questions"],
+  "required": ["lead", "section_notes", "questions"],
   "properties": {
-    "bottom_line": {"type": "object", "required": ["text", "ids"],
-      "properties": {"text": {"type": "string", "maxLength": 420, "description": "at most 3 sentences, 60 words"},
+    "lead": {"type": "object", "required": ["text", "ids"],
+      "properties": {"text": {"type": "string", "maxLength": 520, "description": "executive summary lead, at most 80 words"},
                      "ids": {"type": "array", "items": {"type": "string"}, "maxItems": 6}}},
-    "section_notes": {"type": "array", "maxItems": 6, "items": {"type": "object", "required": ["section", "text", "ids"],
-      "properties": {"section": {"type": "string", "description": "a role section id from report_sections"},
-                     "text": {"type": "string", "maxLength": 200, "description": "1 sentence, 30 words: what this section means for the reader"},
+    "section_notes": {"type": "array", "maxItems": 7, "items": {"type": "object", "required": ["section", "text", "ids"],
+      "properties": {"section": {"type": "string", "description": "a body section id of this report"},
+                     "text": {"type": "string", "maxLength": 200, "description": "one sentence, at most 30 words: what this section means for you"},
                      "ids": {"type": "array", "items": {"type": "string"}, "maxItems": 4}}}},
-    "gap_notes": {"type": "array", "maxItems": 3, "items": {"type": "object", "required": ["ref", "text", "ids"],
-      "properties": {"ref": {"type": "string", "pattern": "^G[0-9]+$"},
-                     "text": {"type": "string", "maxLength": 200, "description": "1 sentence, 30 words: why this gap matters to this reader"},
-                     "ids": {"type": "array", "items": {"type": "string"}, "maxItems": 4}}}},
-    "questions": {"type": "array", "minItems": 2, "maxItems": 4, "items": {"type": "object", "required": ["text", "ids"],
-      "properties": {"text": {"type": "string", "maxLength": 170, "description": "one question, 25 words"},
-                     "ref": {"type": "string", "description": "G number or empty"},
+    "questions": {"type": "array", "minItems": 2, "maxItems": 3, "items": {"type": "object", "required": ["text", "ids"],
+      "properties": {"text": {"type": "string", "maxLength": 170, "description": "one question, at most 25 words"},
                      "ids": {"type": "array", "items": {"type": "string"}, "maxItems": 4}}}}
   }
 }"""
@@ -1517,7 +771,7 @@ _PM_RULES = [
 
 
 def pm_rule_violation(text: str, index) -> str:
-    """Why a project-manager narrative field breaks the counts-only rule, or an empty string."""
+    """Why a project-manager note breaks the counts-only rule, or an empty string."""
     for m in re.finditer(r"\b(?:19|20)\d{2}\b", text or ""):
         if not re.search(rf"\b{m.group(0)}\b", index.source):
             return "date"
@@ -1527,29 +781,30 @@ def pm_rule_violation(text: str, index) -> str:
     return ""
 
 
-def _compact_sections(index, sections) -> str:
+def _compact_report(index, sections) -> str:
+    """The first-pass body as compact text with the ids each section names, for the notes prompt."""
     out = []
     for s in sections:
+        if s["appendix"]:
+            continue
         lines = [f"SECTION {s['id']}: {s['title']}"]
         for b in s["blocks"]:
-            if b["type"] == "table":
-                if b.get("caption"):
-                    lines.append(f"table: {b['caption']}")
-                lines.append("columns: " + " | ".join(b["columns"]))
-                for r in b["rows"]:
-                    ids = ", ".join(_sid(index, i) for i in r["ids"][:4])
-                    lines.append("- " + " | ".join(r["cells"]) + (f" || ids: {ids}" if ids else ""))
-            else:
-                ids = ", ".join(_sid(index, i) for i in b.get("ids", [])[:4])
-                lines.append(b["text"] + (f" || ids: {ids}" if ids else ""))
+            if b["type"] == "text":
+                lines.append(b["text"])
+            elif b["type"] == "list":
+                lines += [f"- {i}" for i in b["items"]]
+            elif b["type"] == "figure":
+                lines.append(f"[Figure {b['n']}: {b['caption']}]")
         text = "\n".join(lines)
-        out.append(text if len(text) <= _SECTION_CAP else text[:_SECTION_CAP] + "\n...(section truncated)")
+        text = text if len(text) <= _SECTION_CAP else text[:_SECTION_CAP] + "\n...(section truncated)"
+        out.append(text + "\n|| ids: " + ", ".join(_sid(index, i) for i in s["ids"][:30]))
     return "\n".join(out)
 
 
 def _validated_context(final) -> dict:
-    synth = _synthesis(final)
-    pillars = {k: v for k, v in (final.get("pillars") or {}).items() if v.get("validated")}
+    s = (final or {}).get("synthesis") or {}
+    synth = (s.get("output") or {}) if s.get("validated") else {}
+    pillars = {k: v for k, v in ((final or {}).get("pillars") or {}).items() if v.get("validated")}
     return {"soi": synth.get("soi"), "overview": synth.get("overview"),
             "operational_story": synth.get("operational_story"),
             "cross_checks": (synth.get("cross_checks") or [])[:12],
@@ -1558,41 +813,39 @@ def _validated_context(final) -> dict:
                                     for f in (v["output"].get("findings") or [])[:6]] for k, v in pillars.items()}}
 
 
-def narrative_prompt(index, role, persona, sections, gaps, final) -> list:
+def notes_prompt(index, role, persona, sections, final) -> list:
     nxt = "model author" if role == "se" else "systems engineer"
-    rules = [f"You write the short narrative of a Final Report for a {persona.label}, who {persona.summary}.",
+    body = [s["id"] for s in sections if not s["appendix"]]
+    rules = [f"You write the short notes of a Final Report for a {persona.label}, who {persona.summary}.",
              f"READER BASELINE: {READER_BASELINE}",
              "Rules:",
-             "- Write only about facts in REPORT SECTIONS, GAP LIST and VALIDATED CONTEXT. Never state a number, unit, "
-             "limit or relation that is not in them. If the model does not give something, say it is not in the model; "
-             "never fill the gap with typical values.",
-             "- Cite element ids only from REPORT SECTIONS, copied as written there, and list in each \"ids\" the "
-             "elements that sentence is about.",
-             "- Use correct engineering terms and explain each SysML term once, on first use, in a few words.",
-             "- Lengths: bottom_line at most 3 sentences and 60 words: what the system is, the state of the model for "
-             "this reader, the first thing to act on. Every section note and gap note is one sentence of at most 30 "
-             "words. Every question is one sentence of at most 25 words.",
-             "- section_notes: at most one per section id in: " + ", ".join(s["id"] for s in sections
-                                                                            if s["id"] in SECTIONS) + ".",
-             "- gap_notes: at most 3, only for these G numbers: " + (", ".join(g["ref"] for g in gaps) or "(none)") + ".",
-             f"- questions: 2 to 4 questions this reader should put to the {nxt}."]
+             "- Write only about facts in REPORT and VALIDATED CONTEXT. Never state a number, unit, limit or relation "
+             "that is not in them. If the model does not give something, say \"the model does not state\" it; never fill "
+             "the gap with typical values. Say \"the model states\" for what it does give.",
+             "- Use the plain names as the report shows them, with the technical name in brackets once, for example "
+             "\"overheating (OverTemp)\".",
+             "- Cite element ids only from the \"ids\" lines of REPORT, copied as written there, and list in each "
+             "\"ids\" the elements that note is about.",
+             "- Lengths: lead at most 80 words: what the system is, the state of the model for this reader, the first "
+             "thing to act on. Every section note is one sentence of at most 30 words. Every question is one sentence "
+             "of at most 25 words.",
+             "- section_notes: at most one per section id in: " + ", ".join(body) + ".",
+             f"- questions: 2 or 3 questions this reader should put to the {nxt}."]
     if role == "pm":
         rules.append("- Counts only: write no dates, costs, percentages, probabilities, likelihood or status colors. "
                      "Write counts as \"3 of 4\".")
-    gap_lines = [f"- {g['ref']} | {g['type']} | {g['text']} || ids: " + ", ".join(_sid(index, i) for i in g["ids"][:4])
-                 for g in gaps]
     ctx = json.dumps(_validated_context(final), indent=1)[:8000]
-    task = ("TASK: report\n" + f"ROLE: {role}\n" + "\n".join(rules)
+    task = ("TASK: report_notes\n" + f"ROLE: {role}\n" + "\n".join(rules)
             + (f"\n\nPERSONA GUIDE (follow it):\n{persona.body}" if persona.body else "")
-            + "\n\nREPORT SECTIONS (parser-built, cite only these ids):\n" + _compact_sections(index, sections)
-            + "\n\nGAP LIST (what the reader sees as next actions):\n" + ("\n".join(gap_lines) or "(none)")
+            + "\n\nREPORT (the report as rendered, cite only these ids):\n" + _compact_report(index, sections)
             + f"\n\nVALIDATED CONTEXT:\n{ctx}"
             + f"\n\nReturn one JSON object:\n{REPORT_SCHEMA}")
     return prompting.messages(index, task)
 
 
 def _s(x) -> str:
-    return " ".join(x.split()) if isinstance(x, str) else ""
+    t = " ".join(x.split()) if isinstance(x, str) else ""
+    return "" if "<!--" in t or "-->" in t else t          # a note can never carry a template marker
 
 
 def _ids(x) -> list:
@@ -1609,47 +862,38 @@ def _fit(text: str, limit: int) -> str:
     return cut.rsplit(" ", 1)[0].rstrip(",;:") + "…"
 
 
-def _normalize(raw: dict, section_ids, gap_refs) -> dict:
-    """The reply as a clean dict: the right shapes, the allowed section ids and G numbers, at most the schema counts."""
-    bl = raw.get("bottom_line")
-    bl = {"text": bl, "ids": []} if isinstance(bl, str) else bl if isinstance(bl, dict) else {}
-    out = {"bottom_line": {"text": _s(bl.get("text")), "ids": _ids(bl.get("ids"))}, "section_notes": [],
-           "gap_notes": [], "questions": []}
+def _normalize(raw: dict, section_ids) -> dict:
+    """The reply as a clean dict: the right shapes, the allowed section ids, at most the schema counts."""
+    lead = raw.get("lead")
+    lead = {"text": lead, "ids": []} if isinstance(lead, str) else lead if isinstance(lead, dict) else {}
+    out = {"lead": {"text": _s(lead.get("text")), "ids": _ids(lead.get("ids"))}, "section_notes": [], "questions": []}
     seen = set()
     for n in raw.get("section_notes") if isinstance(raw.get("section_notes"), list) else []:
         if isinstance(n, dict) and n.get("section") in section_ids and n["section"] not in seen and _s(n.get("text")):
             seen.add(n["section"])
             out["section_notes"].append({"section": n["section"], "text": _s(n["text"]), "ids": _ids(n.get("ids"))})
-    seen = set()
-    for n in raw.get("gap_notes") if isinstance(raw.get("gap_notes"), list) else []:
-        if isinstance(n, dict) and n.get("ref") in gap_refs and n["ref"] not in seen and _s(n.get("text")):
-            seen.add(n["ref"])
-            out["gap_notes"].append({"ref": n["ref"], "text": _s(n["text"]), "ids": _ids(n.get("ids"))})
-    out["section_notes"], out["gap_notes"] = out["section_notes"][:6], out["gap_notes"][:3]
+    out["section_notes"] = out["section_notes"][:7]
     for q in raw.get("questions") if isinstance(raw.get("questions"), list) else []:
         if isinstance(q, str):
             q = {"text": q}
         if isinstance(q, dict) and _s(q.get("text")):
-            ref = q.get("ref") if q.get("ref") in gap_refs else ""
-            out["questions"].append({"text": _s(q["text"]), "ref": ref, "ids": _ids(q.get("ids"))})
-    out["questions"] = out["questions"][:4]
+            out["questions"].append({"text": _s(q["text"]), "ids": _ids(q.get("ids"))})
+    out["questions"] = out["questions"][:3]
     return out
 
 
 def _fields(nar):
     """(label, kind, item) for every model-written field, in report order."""
-    yield "bottom_line", "bottom_line", nar["bottom_line"]
+    yield "lead", "lead", nar["lead"]
     for n in nar["section_notes"]:
         yield f"section_notes.{n['section']}", "section_note", n
-    for n in nar["gap_notes"]:
-        yield f"gap_notes.{n['ref']}", "gap_note", n
     for n, q in enumerate(nar["questions"], 1):
         yield f"questions.{n}", "question", q
 
 
 def _postprocess(index, role, nar, allowed, checks) -> dict:
-    """Post-processing chain of docs/REPORT_SPEC.md 5.1 after extract_json: length enforcement, id grounding,
-    table scope, the project-manager rule."""
+    """Post-processing chain of docs/REPORT_SPEC.md section 7 after extract_json: length enforcement, id grounding,
+    scope check, the project-manager rule."""
     for label, kind, item in _fields(nar):                                       # length enforcement
         fitted = _fit(item["text"], LIMITS[kind])
         if fitted != item["text"]:
@@ -1667,12 +911,10 @@ def _postprocess(index, role, nar, allowed, checks) -> dict:
             why = pm_rule_violation(item["text"], index)
             if why:
                 checks["pm_rule_removed"].append({"field": label, "reason": why, "text": item["text"]})
-                if kind == "bottom_line":
-                    item["text"], item["ids"] = "", []
-                else:
-                    item["text"] = ""
+                item["text"] = ""
+                if kind == "lead":
+                    item["ids"] = []
         nar["section_notes"] = [n for n in nar["section_notes"] if n["text"]]
-        nar["gap_notes"] = [n for n in nar["gap_notes"] if n["text"]]
         nar["questions"] = [n for n in nar["questions"] if n["text"]]
     return nar
 
@@ -1701,269 +943,197 @@ def _map_claims(claims, blocks) -> tuple[list, list]:
     return per, unmapped
 
 
-def _synthesis_check(vclient, vcfg, cfg, index, paragraph) -> dict:
-    with _SYNTH_LOCK:                                    # the second and third role then find it in the LLM cache
-        return check_claims(vclient, vcfg, index, paragraph, seed=cfg.seed + 71)
-
-
 def _zero_check(error) -> dict:
     return {"claims": [], "counts": {"supported": 0, "contradicted": 0, "unsupported": 0, "irrelevant": 0},
             "fact_score": None, "error": error}
 
 
 def _count_statements(sections) -> dict:
-    n = {"parser": 0, "model": 0, "synthesis": 0}
+    """One statement is a sentence of a text block, a list item, a table row or a figure."""
+    n = {"template": 0, "static": 0, "model": 0, "synthesis": 0, "figure": 0, "table": 0}
     for s in sections:
         for b in s["blocks"]:
-            if b["type"] == "table":
-                n["parser"] += len(b["rows"])
-            elif b["type"] == "text":
-                n["parser" if b["prov"] == "parser" else b["prov"] if b["prov"] in n else "parser"] += \
-                    1 if b["prov"] == "parser" else len(_sentences(b["text"])) if b["prov"] in n else 0
-    total = n["parser"] + n["model"] + n["synthesis"]
-    return {**n, "parser_share": round(n["parser"] / total, 3) if total else 1.0}
-
-
-def _rendered_text(sections) -> str:
-    """Everything a reader sees except section titles ("Next actions" would always match the term "action"). The
-    column header "Item" is left out for the same reason."""
-    bits = []
-    for s in sections:
-        for b in s["blocks"]:
-            if b["type"] == "table":
-                bits += [b.get("caption", "")] + [c for c in b["columns"] if c != "Item"]
-                bits += [c for r in b["rows"] for c in r["cells"]]
+            if b["type"] == "figure":
+                n["figure"] += 1
+            elif b["type"] == "table":
+                n["table"] += sum(len(t["rows"]) for t in b["tables"])
             else:
-                bits.append(b["text"])
-    return "\n".join(bits)
+                n[b["prov"]] += len(b["items"]) if b["type"] == "list" else len(_sentences(b["text"]))
+    parser = n["template"] + n["figure"] + n["table"]
+    total = parser + n["model"] + n["synthesis"]
+    return {**n, "parser_share": round(parser / total, 3) if total else 1.0}
 
 
-def build_report(client, vclient, cfg, vcfg, index, final: dict, role: str) -> dict:
-    """The Final Report for one role (JSON schema: docs/REPORT_SPEC.md 7.2). Parser sections first, then one narrative
-    model call, its post-processing chain, and the claim check. A model failure leaves the tables intact."""
+def _fact_check(vclient, vcfg, cfg, index, texts) -> dict:
+    if not cfg.claim_check:
+        return _zero_check("fact check is switched off (CLAIM_CHECK)")
+    if not texts:
+        return _zero_check("no model-written text to check")
+    return check_claims(vclient, vcfg, index, "\n".join(texts), seed=cfg.seed + 67)
+
+
+def _assemble(role, persona, final, index, facts, sections, tracker, checks, trust, provenance, usage) -> dict:
+    """The version 2 report JSON (docs/REPORT_SPEC.md section 10), with its Markdown."""
+    model = facts["model"]
+    for s in sections:
+        s["ids"] = _dedupe(i for i in s["ids"] if i in index.elements)
+    placed = {b["kind"]: b for s in sections for b in s["blocks"] if b["type"] == "figure"}
+    figures = {}
+    for k, fig in facts["figure_data"].items():
+        b = placed.get(k)
+        figures[k] = {**fig, "n": b["n"] if b else None, "caption": b["caption"] if b else ""}
+    labels = [{"id": i, "name": facts["entities"][i]["name"], "plain": facts["entities"][i]["plain"],
+               "kind_plain": facts["entities"][i]["kind_plain"], "source": facts["entities"][i]["source"]}
+              for i in (tracker.order if tracker else []) if i in index.elements and i in facts["entities"]]
+    header = {"model_name": model["plain"], "file": model["file"], "source_sha256": model["sha12"],
+              "analysis_key": (final or {}).get("key", ""), "analysis_date": (final or {}).get("created", ""),
+              "report_date": time.strftime("%Y-%m-%d"), "audience": facts["audience"], "line": HEADER_LINE}
+    report = {"spec_version": SPEC_VERSION, "role": role, "header": header, "sections": sections, "figures": figures,
+              "labels": labels, "provenance": provenance, "trust": trust, "checks": checks, "usage": usage}
+    report["markdown"] = to_markdown(report)
+    return report
+
+
+def build_report(client, vclient, cfg, vcfg, index, final: dict, role: str, template_dir=None, names_dir=None) -> dict:
+    """The Final Report for one role (JSON: docs/REPORT_SPEC.md section 10). Plain names, then the first render of the
+    role's template, the short model notes with their checks, and the second render. A model failure leaves the
+    report complete without notes; a template error returns no body and says where it is."""
+    from .report_facts import build_facts
+    from .report_names import count_sources, resolve_labels
+    from .report_render import TemplateError, parse_report, render
+
     if role not in ROLES:
         raise ValueError(f"unknown role: {role}")
     persona = get_persona(role)
     clients = list({id(client): client, id(vclient): vclient}.values())
     calls0, cached0 = sum(c.n_calls for c in clients), sum(c.n_cached for c in clients)
-    F = Facts(index)
     checks = {"ungrounded_ids": [], "out_of_scope_ids": [], "pm_rule_removed": [], "numeric_flags": [],
-              "truncated_fields": [], "unmapped_claims": [], "unknown_sections": []}
+              "truncated_fields": [], "unmapped_claims": [], "labels_rejected": [], "names_file_violations": [],
+              "notes_error": "", "template_error": ""}
+    stem = os.path.splitext(os.path.basename((final or {}).get("filename") or ""))[0]
+    labels, lchecks = resolve_labels(index, stem, client, cfg, names_dir)
+    checks["labels_rejected"], checks["names_file_violations"] = lchecks["labels_rejected"], lchecks["names_file_violations"]
+    if lchecks["labels_error"]:
+        checks["labels_error"] = lchecks["labels_error"]
+    pillars = (final or {}).get("pillars") or {}
+    trust = {"pillars_validated": [k for k, v in pillars.items() if v.get("validated")],
+             "synthesis_validated": bool(((final or {}).get("synthesis") or {}).get("validated")),
+             "fact_check": {"supported": 0, "total": 0, "error": "", "counts": {}, "fact_score": None,
+                            "claims_capped": False},
+             "parser_warnings": len(index.warnings), "labels": count_sources(labels), "notes_present": False,
+             "note_count": 0}
 
-    # ---- parser sections ------------------------------------------------------------------------
-    role_sections = []
-    for sid in persona.report_sections:
-        if sid not in SECTIONS or not sid.startswith({"mechanical": "me.", "pm": "pm.", "se": "se."}[role]):
-            checks["unknown_sections"].append(sid)
-            continue
-        title, purpose, build = SECTIONS[sid]
-        role_sections.append({"id": sid, "title": title, "purpose": purpose, "blocks": build(F, final)})
-    bottom = {"id": "bottom_line", "title": "Bottom line", "purpose": "What the system is, the state of the model "
-              "for this reader, the first thing to act on.", "blocks": [_empty(SUMMARY_UNAVAILABLE)]}
-    brief = {"id": "system_brief", "title": "The system in brief", "purpose": "Facts from the parser and one summary "
-             "paragraph.", "blocks": _b_system_brief(F, final)}
-    nim = {"id": "not_in_model", "title": "Not in the model", "purpose": "Information this role's documents need that "
-           "the model does not give.", "blocks": _b_not_in_model(F, role)}
-    nxt = {"id": "next", "title": "Next actions and questions for the " + ("model author" if role == "se"
-                                                                          else "systems engineer"),
-           "purpose": "The first model gaps to close and questions to ask.", "blocks": _b_next_actions(F, role)}
-    sections = [bottom, brief] + role_sections + [nim, nxt]
-    allowed = {i for s in sections for b in s["blocks"]
-               for i in ([x for r in b["rows"] for x in r["ids"]] if b["type"] == "table" else b.get("ids", []))}
+    def usage():
+        calls = sum(c.n_calls for c in clients) - calls0
+        hits = sum(c.n_cached for c in clients) - cached0
+        return {"model_calls": calls, "cached": calls == 0 and hits > 0}
 
-    # ---- the one narrative call -----------------------------------------------------------------
-    shown_gaps = _next_gaps(F, role) if role != "pm" else [g for g in F.gaps if "pm" in g["roles"]]
-    prompt_sections = [brief] + role_sections + [nim]
-    nar, narrative_error = None, ""
+    def failed(err, facts):
+        checks["template_error"] = str(err)
+        return _assemble(role, persona, final, index, facts, [], None, checks,
+                         {**trust, "statements": _count_statements([])}, [], usage())
+
+    facts = build_facts(index, final, role, labels, None, trust)
     try:
-        text = call_json(client, cfg, narrative_prompt(index, role, persona, prompt_sections, shown_gaps, final),
-                         cfg.seed + 61, model=cfg.synth_model)
+        text1, tracker1 = render(facts, role, template_dir)
+        sections1 = parse_report(text1, tracker1)
+    except TemplateError as e:
+        return failed(e, facts)
+    trust["labels"] = count_sources({e["ref"]: {"source": e["source"]} for e in
+                                     (facts["entities"][i] for i in tracker1.order if i in facts["entities"])})
+    body = [s for s in sections1 if not s["appendix"]]
+    allowed = {i for s in body for i in s["ids"] if i in index.elements}
+
+    # ---- the notes call --------------------------------------------------------------------------
+    nar = None
+    try:
+        text = call_json(client, cfg, notes_prompt(index, role, persona, sections1, final), cfg.seed + 61,
+                         model=cfg.synth_model)
         raw = extract_json(text)
         if not isinstance(raw, dict):
             raise ValueError("the reply is not a JSON object")
-        nar = _normalize(raw, {s["id"] for s in role_sections}, {g["ref"] for g in shown_gaps})
+        nar = _normalize(raw, {s["id"] for s in body})
         nar = _postprocess(index, role, nar, allowed, checks)
-    except Exception as e:                                       # noqa: BLE001 - the tables must still be returned
-        nar, narrative_error = None, f"narrative unavailable: {str(e)[:200]}"
+        if len(nar["questions"]) < 2:
+            nar["questions"] = []
+    except Exception as e:                                       # noqa: BLE001 - the report is complete without notes
+        nar, checks["notes_error"] = None, f"notes unavailable: {str(e)[:200]}"
     model_blocks = []
-
-    def mb(text, ids, source, section, **extra):
-        b = _text(text, "model", ids, source, **extra)
-        model_blocks.append({"section": section, "block": b, "text": text, "ids": b["ids"]})
-        return b
-
+    notes = {"lead": "", "sections": {}, "questions": []}
     if nar:
-        if nar["bottom_line"]["text"]:
-            bottom["blocks"] = [mb(nar["bottom_line"]["text"], nar["bottom_line"]["ids"], "narrative.bottom_line",
-                                   "bottom_line")]
-        for n in nar["section_notes"]:
-            sec = next(s for s in role_sections if s["id"] == n["section"])
-            sec["blocks"].append(mb(n["text"], n["ids"], "narrative.section_note", n["section"]))
-        notes = {n["ref"]: n for n in nar["gap_notes"]}
-        if role == "pm":
-            gaps_sec = next((s for s in role_sections if s["id"] == "pm.gaps"), None)
-            if gaps_sec:
-                gaps_sec["blocks"] += [mb(n["text"], n["ids"], "narrative.gap_note", "pm.gaps", ref=n["ref"])
-                                       for n in nar["gap_notes"]]
-            nxt_blocks = nxt["blocks"]
-        else:
-            nxt_blocks = []
-            for b in nxt["blocks"]:
-                nxt_blocks.append(b)
-                if b.get("ref") in notes:
-                    n = notes[b["ref"]]
-                    nxt_blocks.append(mb(n["text"], n["ids"], "narrative.gap_note", "next", ref=n["ref"]))
-        nxt["blocks"] = nxt_blocks
-        if len(nar["questions"]) >= 2:
-            nxt["blocks"] += [mb(q["text"], q["ids"], "narrative.question", "next", ref=q["ref"])
-                              for q in nar["questions"]]
-    if not any(b["block"]["source"] == "narrative.question" for b in model_blocks):
-        nxt["blocks"].append(_empty(NO_QUESTIONS))
-
-    # ---- fact checks and bookkeeping -----------------------------------------------------------
-    for mbk in model_blocks:
-        flags = numeric_hints(index, mbk["text"])
+        for label, kind, item in _fields(nar):
+            if not item["text"]:
+                continue
+            if kind == "lead":
+                notes["lead"], sec = item["text"], "summary"
+            elif kind == "section_note":
+                notes["sections"][label.split(".", 1)[1]], sec = item["text"], label.split(".", 1)[1]
+            else:
+                notes["questions"].append(item["text"])
+                sec = "open_points"
+            model_blocks.append({"section": sec, "field": "section." + sec if kind == "section_note" else label.split(".")[0],
+                                 "text": item["text"], "ids": item["ids"]})
+    for mb in model_blocks:
+        flags = numeric_hints(index, mb["text"])
         if flags:
-            checks["numeric_flags"].append({"section": mbk["section"], "text": mbk["text"], "flags": flags})
-    if not cfg.claim_check:
-        fact = _zero_check("fact check is switched off (CLAIM_CHECK)")
-    elif not model_blocks:
-        fact = _zero_check("no model-written text to check")
-    else:
-        fact = check_claims(vclient, vcfg, index, "\n".join(m["text"] for m in model_blocks),
-                            seed=cfg.seed + 67)
+            checks["numeric_flags"].append({"section": mb["section"], "text": mb["text"], "flags": flags})
+    fact = _fact_check(vclient, vcfg, cfg, index, [m["text"] for m in model_blocks])
     per_block, unmapped = _map_claims(fact["claims"], model_blocks)
     checks["unmapped_claims"] = unmapped
-    synth = _synthesis(final)
-    paragraph = _paragraph(synth)
-    if paragraph and cfg.claim_check:
-        syn_check = _synthesis_check(vclient, vcfg, cfg, index, paragraph)
-    else:
-        syn_check = _zero_check("no summary paragraph to check" if not paragraph else "fact check is switched off")
-    if narrative_error:
-        checks["narrative_error"] = narrative_error
+    c = fact["counts"]
+    trust["fact_check"] = {"supported": c["supported"], "total": c["supported"] + c["contradicted"] + c["unsupported"],
+                           "error": fact["error"], "counts": c, "fact_score": fact["fact_score"],
+                           "claims_capped": len(fact["claims"]) >= MAX_CLAIMS}
+    trust["notes_present"], trust["note_count"] = bool(model_blocks), len(model_blocks)
 
-    provenance = []
-    for mbk, claims in zip(model_blocks, per_block):
-        provenance.append({"section": mbk["section"], "prov": "model", "text": mbk["text"], "ids": mbk["ids"],
-                           "claims": claims})
-    for s in sections:
-        for b in s["blocks"]:
-            if b["type"] == "text" and b["prov"] == "synthesis":
-                provenance.append({"section": s["id"], "prov": "synthesis", "text": b["text"], "ids": b["ids"],
-                                   "claims": syn_check["claims"] if b["source"] == "synthesis.overview" else []})
-
-    pillars = final.get("pillars") or {}
-    trust = {"pillars_validated": [k for k, v in pillars.items() if v.get("validated")],
-             "pillars_failed": [k for k, v in pillars.items() if not v.get("validated")],
-             "synthesis_validated": bool((final.get("synthesis") or {}).get("validated")),
-             "fact_check": {"counts": fact["counts"], "fact_score": fact["fact_score"], "error": fact["error"],
-                            "claims_capped": len(fact["claims"]) >= MAX_CLAIMS},
-             "synthesis_check": {"counts": syn_check["counts"], "fact_score": syn_check["fact_score"],
-                                 "error": syn_check["error"], "checked": bool(paragraph and syn_check["claims"])},
-             "parser_warnings": len(index.warnings), "statements": _count_statements(sections)}
-    header = {"model_name": os.path.basename(final.get("filename") or ""),
-              "source_sha256": hashlib.sha256((final.get("source") or index.source).encode("utf-8")).hexdigest()[:12],
-              "analysis_key": final.get("key", ""), "analysis_date": final.get("created", ""),
-              "report_date": time.strftime("%Y-%m-%d"), "audience": persona.label,
-              "reader_baseline": READER_LINE, "trust": trust}
-    calls = sum(c.n_calls for c in clients) - calls0
-    hits = sum(c.n_cached for c in clients) - cached0
-    return {"spec_version": SPEC_VERSION, "role": role, "header": header, "sections": sections,
-            "glossary": glossary(_rendered_text(sections)), "provenance": provenance, "checks": checks,
-            "usage": {"model_calls": calls, "cached": calls == 0 and hits > 0}}
+    # ---- the second render ---------------------------------------------------------------------
+    facts = build_facts(index, final, role, labels, notes, trust)
+    try:
+        text2, tracker2 = render(facts, role, template_dir)
+        sections = parse_report(text2, tracker2)
+    except TemplateError as e:
+        return failed(e, facts)
+    provenance = [{"section": m["section"], "field": m["field"], "text": m["text"], "ids": m["ids"], "claims": cl}
+                  for m, cl in zip(model_blocks, per_block)]
+    trust["statements"] = _count_statements(sections)
+    return _assemble(role, persona, final, index, facts, sections, tracker2, checks, trust, provenance, usage())
 
 
 # ==========================================================================
-# Markdown export (docs/REPORT_SPEC.md 7.3)
+# Markdown export (docs/REPORT_SPEC.md section 10)
 # ==========================================================================
 
 def _cell(s) -> str:
     return str(s).replace("|", "\\|").replace("\n", " ")
 
 
-def _md_table(b) -> list:
-    out = [f"**{b['caption']}**", ""] if b.get("caption") else []
-    out.append("| " + " | ".join(_cell(c) for c in b["columns"]) + " |")
-    out.append("|" + "---|" * len(b["columns"]))
-    out += ["| " + " | ".join(_cell(c) for c in r["cells"]) + " |" for r in b["rows"]]
-    return out + [""]
-
-
-def _label(b) -> str:
-    return {"model": " (written by the model)", "synthesis": " (from the model summary)"}.get(b["prov"], "")
-
-
-def _fact_phrase(fc) -> str:
-    if fc.get("error") or fc.get("fact_score") is None and not sum(fc["counts"].values()):
-        return "unavailable"
-    c = fc["counts"]
-    judged = c["supported"] + c["contradicted"] + c["unsupported"]
-    return f"{c['supported']} of {judged} claims supported"
+def _md_table(t) -> list:
+    out = ["| " + " | ".join(_cell(c) for c in t["columns"]) + " |", "|" + "---|" * len(t["columns"])]
+    return out + ["| " + " | ".join(_cell(c) for c in r) + " |" for r in t["rows"]] + [""]
 
 
 def to_markdown(report: dict) -> str:
-    h, t = report["header"], report["header"]["trust"]
-    st = t["statements"]
-    total = st["parser"] + st["model"] + st["synthesis"]
-    fc = t["fact_check"]
-    cap = " (first 15 claims checked)" if fc.get("claims_capped") else ""
-    syn = t.get("synthesis_check") or {}
-    pillars = f"{len(t['pillars_validated'])} of {len(t['pillars_validated']) + len(t['pillars_failed'])} pillars validated"
-    if t["pillars_validated"]:
-        pillars += f" ({', '.join(t['pillars_validated'])})"
-    if t["pillars_failed"]:
-        pillars += f"; not validated: {', '.join(t['pillars_failed'])}"
-    parts = [pillars, f"synthesis validated {'yes' if t['synthesis_validated'] else 'no'}",
-             f"fact check {_fact_phrase(fc)}{cap}"]
-    if syn.get("checked"):
-        parts.append(f"summary paragraph fact check {_fact_phrase(syn)}")
-    elif any(p["prov"] == "synthesis" for p in report["provenance"]):
-        parts.append("summary paragraph fact check unavailable")
-    parts += [f"parser warnings {t['parser_warnings']}", f"{st['parser']} of {total} statements built from the model file"]
+    h = report["header"]
     lines = [f"# Final Report: {h['model_name']} for the {h['audience']}", "",
-             f"{h['model_name']} · source {h['source_sha256']} · analysis {h['analysis_key']} of {h['analysis_date']} "
-             f"· report {h['report_date']}", "", f"Reader: {h['reader_baseline']}", "",
-             "Trust: " + " · ".join(parts), "", TRUST_LINE, ""]
+             f"{h['file']} · source {h['source_sha256']} · report {h['report_date']} · "
+             "Built from the model file; notes marked *written by the model* were fact-checked.", ""]
+    if report["checks"].get("template_error"):
+        lines += [f"**{report['checks']['template_error']}**", ""]
     for s in report["sections"]:
-        lines += [f"## {s['title']}", ""]
-        n = 0
+        lines += [f"## Reference appendix" if s["appendix"] else f"## {s['number']}. {s['title']}", ""]
         for b in s["blocks"]:
-            if b["type"] == "table":
-                lines += _md_table(b)
-            elif b["type"] == "empty":
-                lines += [b["text"], ""]
-            elif s["id"] == "next" and b.get("source") == "gap_list":
-                n += 1
-                lines += [f"{n}. {b['text']}"]
-            elif s["id"] == "next" and b["source"] == "narrative.gap_note":
-                lines += [f"   *{b['text']}*{_label(b)}"]
-            elif b["source"] == "narrative.question":
-                lines += [f"- *{b['text']}*{_label(b)}"]
-            elif b["prov"] in ("model", "synthesis"):
-                ref = f"{b['ref']}: " if b.get("ref") else ""
-                lines += [f"*{ref}{b['text']}*{_label(b)}", ""]
+            if b["type"] == "figure":
+                lines += [f"*Figure {b['n']}. {b['caption']}.*", ""]
+            elif b["type"] == "table":
+                lines += [f"### Table {b['letter']}. {b['title']}", ""]
+                for t in b["tables"]:
+                    lines += _md_table(t)
+            elif b["type"] == "list":
+                lines += [f"- *{i}*" if b["prov"] == "model" else f"- {i}" for i in b["items"]] + [""]
+            elif b["prov"] == "model" and b.get("field") == "questions":
+                lines += [f"{b['text']} (written by the model)", ""]
+            elif b["prov"] == "model":
+                lines += [f"*{b['text']}* (written by the model)", ""]
             else:
                 lines += [b["text"], ""]
-            if s["id"] == "next" and b.get("source") in ("gap_list", "narrative.gap_note", "narrative.question"):
-                nxt = s["blocks"][s["blocks"].index(b) + 1:][:1]
-                if not nxt or nxt[0].get("source") not in ("gap_list", "narrative.gap_note", "narrative.question"):
-                    lines.append("")
-    if report["glossary"]:
-        lines += ["## Terms used in this report", ""]
-        lines += [f"**{g['term']}**: {g['definition']}\n" for g in report["glossary"]]
-    lines += ["## About this report", "", "| Section | Text | Elements | Fact check |", "|---|---|---|---|"]
-    heads = {i.split("::")[0] for p in report["provenance"] for i in p["ids"]}
-    strip = (heads.pop() + "::") if len(heads) == 1 and all("::" in i for p in report["provenance"] for i in p["ids"]) else ""
-    idx_ids = lambda ids: ", ".join(i[len(strip):] if strip and i.startswith(strip) else i for i in ids)  # noqa: E731
-    for p in report["provenance"]:
-        c = p["claims"]
-        verdict = ", ".join(f"{sum(1 for x in c if x['verdict'] == v)} {v}" for v in
-                            ("supported", "contradicted", "unsupported", "irrelevant")
-                            if any(x["verdict"] == v for x in c)) or "not checked"
-        flags = [f for x in c for f in x.get("flags", [])]
-        if flags:
-            verdict += "; " + "; ".join(flags)
-        lines.append(f"| {_cell(p['section'])} | {_cell(p['text'])}{_label(p)} | {_cell(idx_ids(p['ids']))} | "
-                     f"{_cell(verdict)} |")
     return "\n".join(lines).rstrip() + "\n"

@@ -27,7 +27,7 @@ from . import evalset
 from .claims import check_claims
 from .personas import load_personas
 from .quiz_explain import explain_wrong
-from .report import ROLES, build_report, to_markdown
+from .report import ROLES, build_report
 from .synthesizer import explain
 
 WEB = os.path.join(os.path.dirname(__file__), "web")
@@ -169,8 +169,9 @@ def create_app(cfg) -> FastAPI:
 
     @app.post("/api/report")
     async def do_report(req: ReportReq):
-        """The Final Report for one role. Tables come from the parser; a failed model call leaves them in place and is
-        noted under `checks`, so a 502 is only a last resort."""
+        """The Final Report for one role (JSON with its Markdown). The text comes from the role's template and the
+        parser facts; a failed model call leaves the report complete without notes and is noted under `checks`, so a
+        502 is only a last resort."""
         final = load_final(cfg, req.key)
         if not final:
             raise HTTPException(404, "analyze the file first")
@@ -181,7 +182,7 @@ def create_app(cfg) -> FastAPI:
             out = await asyncio.to_thread(build_report, client, vclient, cfg, vcfg, index, final, req.role)
         except RuntimeError as e:
             raise HTTPException(502, f"LLM call failed: {e}")
-        return {**out, "markdown": to_markdown(out)}
+        return out
 
     def _quiz_items(key, final):
         if key not in quizzes:

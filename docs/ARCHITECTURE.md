@@ -107,13 +107,18 @@ The parser builds 58 questions for the milk frother and 46 for the delivery dron
 
 ## Final Report
 
-One document per role per analyzed model, built by `sysml_agents/report.py`. The contract, with the section list, the checks and a
-worked milk frother example, is [REPORT_SPEC.md](REPORT_SPEC.md). Tables, counts and checks come from the parser with no model call.
-One model call per role writes a short narrative; it is cut to its length limits, restricted to ids that appear in the report,
-filtered for the project manager (counts only), and fact-checked claim by claim on the validator model. The synthesis paragraph in
-"The system in brief" is checked once per model. A first report costs 3 calls, the other two roles 2 each (all cached). A failed model
-call leaves the tables intact and is recorded under `checks`. The section ids of each role come from `report_sections` in its persona
-file. `POST /api/report` returns the JSON and its Markdown; `python run_sysml.py report FILE --role all` writes both to disk.
+One document per role per analyzed model (version 2: six sections and a short "Open points" section of plain paragraphs, a figure
+each, and a reference appendix). The contract is [REPORT_SPEC.md](REPORT_SPEC.md). The sentences live in one editable Jinja2 template per
+role (`sysml_agents/report_templates/`); `report_facts.py` fills them with parser facts, `report_names.py` gives every element a plain
+name (the researcher's `names/<model>.json`, then one cached model call for elements the file misses, then a rule), and
+`report_render.py` renders each template twice and parses the marked Markdown into sections and blocks, each with a provenance.
+`report_figures.py` returns the graph data for nine figures in the format the existing views use. One model call per role writes a few
+short notes (a lead, one note per section, two or three questions); they are cut to their length limits, restricted to ids the first
+render named, filtered for the project manager (counts only), and fact-checked claim by claim on the validator model. A report costs
+2 calls per role with a complete names file (notes and claim check); a missing names file adds one shared plain-name call per model.
+A failed notes call leaves the report complete, and a template error comes back as a message with file and line under
+`checks.template_error`. `POST /api/report` returns the JSON, which includes its Markdown; `python run_sysml.py report FILE --role all`
+writes both to disk.
 
 ## The GUI
 
@@ -194,7 +199,7 @@ order: 2                        # optional sort key
 starter_questions:              # one-click questions in the guide
   - What is at risk for the schedule?
 report_sections:                # section ids of this audience's Final Report, in order
-  - pm.scope
+  - summary
 ---
 How to speak to this person, what they need, what to avoid.
 ```

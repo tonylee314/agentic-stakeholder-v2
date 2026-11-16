@@ -1,0 +1,383 @@
+{#-
+  Final Report template: mechanical engineer.
+  Order: summary, structure, requirements (by part), analysis, behavior (modes), context, open points, appendix.
+  Depth: structure and analysis in full; requirements grouped by part; behavior limited to the operating modes;
+  context two sentences.
+  How to edit this file: README.md in this folder. Every fact you can use: docs/REPORT_SPEC.md, section 3.
+-#}
+{% import "_macros.j2" as m with context %}
+{{ tracker.set_appendix(["parts", "connections", "requirements", "equations", "modes", "open_points", "not_in_model", "names", "about"]) }}
+
+
+{{ m.section("summary", "Executive summary and model organization") }}
+
+{{ m.lead() }}
+
+{% if soi %}
+This report summarizes the model of the {{ m.n(soi) }} for the design of its parts. The model is written in SysML v2 text in
+the file {{ model.file }}.
+{% else %}
+This report summarizes the model in the file {{ model.file }}, written in SysML v2 text. The model does not point to one
+system of interest, so the sections below describe the model as a whole.
+{% endif %}
+
+For mechanical design, the model gives {{ count(counts.top_parts, "main part") }}, {{ count(counts.connections + counts.flows, "link") }}
+between them and {{ count(counts.equations, "equation") }}.
+{% if counts.design_attributes %}It fills in {{ of(counts.design_values, counts.design_attributes) }} design values{% else %}It names no design values{% endif %}{% if counts.attributes and not counts.attributes_with_units %},
+and no attribute carries a unit{% endif %}{% if counts.limit_checks and not counts.limit_checks_computable %}, so no requirement limit can be checked
+against the design{% endif %}.
+{% if packages %}
+The model is organized into {{ num(packages|length) }} {{ m.term("package", words(packages|length, "package", "packages")) }}:
+{{ m.nn(packages) }}{% if figures.package.available %} ({{ m.fig_ref("package") }}){% endif %}.
+
+{{ m.figure("package") }}
+{% endif %}
+
+{{ m.note("summary") }}
+
+
+{{ m.section("structure", "System structure and interfaces") }}
+
+{% if soi and top_parts %}
+The {{ m.n(soi) }} is made of {{ num(top_parts|length) }} main {{ m.term("part", words(top_parts|length, "part", "parts")) }}:
+{{ m.nn(top_parts, "", "the") }}.
+{% for p in top_parts if p.contains %}
+The {{ m.n(p) }} contains {{ m.nn(p.contains, "", "the") }}.
+{% endfor %}
+In all, the part tree holds {{ count(parts|length, "part") }}, counting the {{ m.SYS }} itself.
+{% if figures.parts.available %}{{ m.fig_ref("parts") }} shows the parts and the definition each one uses. {% endif %}
+
+{{ m.figure("parts") }}
+
+{% for p in parts if p.depth > 0 and p.doc %}
+{% if loop.index0 % 3 == 0 %}
+The model describes the {{ m.n(p) }} as {{ p.doc|sentence|quote }}
+{% elif loop.index0 % 3 == 1 %}
+For the {{ m.n(p) }}, it says: {{ p.doc|sentence|quote }}
+{% else %}
+The {{ m.n(p) }} is described as {{ p.doc|sentence|quote }}
+{% endif %}
+{% endfor %}
+
+{% set valued = attributes|selectattr("has_value")|list %}
+The model names {{ num(counts.design_attributes) }} design {{ m.term("attribute", words(counts.design_attributes, "attribute", "attributes")) }}
+on its parts, ports and items, and fills in {{ of(counts.design_values, counts.design_attributes) }}.
+{% if valued|length == 1 %}
+The one value given is for the {{ m.n(valued[0]) }}: {{ m.value(valued[0]) }}.
+{% elif valued %}
+The values given are {% for a in valued %}the {{ m.n(a) }}, {{ m.value(a) }}{{ "; " if not loop.last else "" }}{% endfor %}.
+{% endif %}
+{% if valued|length < counts.design_attributes %}
+The other {{ num(counts.design_attributes - valued|length) }} are named but empty; the appendix tables
+{{ tracker.table_letter("parts") }} and {{ tracker.table_letter("connections") }} list them.
+{% endif %}
+{% if counts.attributes and not counts.attributes_with_units %}
+None of the {{ counts.attributes }} attributes in the model is typed with a unit.
+{% elif counts.attributes %}
+{{ of(counts.attributes_with_units, counts.attributes) }} attributes in the model {{ words(counts.attributes_with_units, "is", "are") }} typed with a unit.
+{% endif %}
+
+{% if connections or flows %}
+{% if figures.connections.available %}{{ m.fig_ref("connections") }} shows how the parts connect. {% endif %}
+{% if counts.ports %}Parts connect through {{ m.term("port", "ports") }}, and {{ of(counts.ports_connected, counts.ports) }} {{ words(counts.ports_connected, "is", "are") }} connected. {% endif %}
+{% for c in connections %}
+{% if loop.previtem is defined and loop.previtem.from_part.id == c.from_part.id %}It also passes {% else %}The {{ m.n(c.from_part) }} passes {% endif %}
+{{ m.nn(c.carries) if c.carries else "something the model does not name" }} to the {{ m.n(c.to_part) }}{% if c.named %} through the {{ m.n(c) }}, which carries {{ "an" if c.port_def.plain[:1]|lower in "aeiou" else "a" }} {{ m.n(c.port_def) }}{% endif %},
+from its {{ m.n(c.from_port) }} to the {{ m.n(c.to_port) }} of the {{ m.n(c.to_part) }}.
+{% endfor %}
+{% for f in flows %}
+{{ m.n(f.item)|cap }} flows from the {{ m.n(f.from_part) }} to the {{ m.n(f.to_part) }}{% if f.carries %}; the model gives it {{ count(f.carries|length, "attribute") }},
+{{ m.nn(f.carries) }}{% endif %}.
+{% endfor %}
+{% set carried = (connections|map(attribute="carries")|sum(start=[])) + (flows|map(attribute="carries")|sum(start=[])) %}
+{% if carried and not carried|selectattr("value")|list %}None of these carried quantities has a value in the model. {% endif %}
+{% for o in open_ports %}
+The {{ m.n(o) }} on the {{ m.n(o.owner) }}{% if o.carries %}, which {{ "takes in" if o.carries[0].direction == "in" else "gives out" if o.carries[0].direction == "out" else "carries" }}
+{{ m.nn(o.carries) }},{% endif %} is not connected to anything in the model.
+{% endfor %}
+
+{{ m.figure("connections") }}
+{% else %}
+{{ m.fixed() }}
+The model defines no connections or flows between parts.
+{% endif %}
+{% else %}
+{{ m.fixed() }}
+The model defines no parts under a system of interest, so no structure figures are shown.
+{% endif %}
+
+{{ m.note("structure") }}
+
+
+{{ m.section("requirements", "Requirements on each part") }}
+
+{% if requirements %}
+{% set sys_reqs = requirements|selectattr("has_design")|selectattr("satisfied_by.0.is_system")|list %}
+{% set part_reqs = requirements|selectattr("has_design")|rejectattr("satisfied_by.0.is_system")|list %}
+{% set free_reqs = requirements|rejectattr("has_design")|list %}
+{% if sys_reqs %}
+{{ num(sys_reqs|length)|cap }} {{ m.term("requirement", words(sys_reqs|length, "requirement", "requirements")) }}
+{{ words(sys_reqs|length, "applies", "apply") }} to the {{ m.n(soi) }} as a whole: {{ m.nn(sys_reqs) }}.
+{% endif %}
+{% for key, rs in part_reqs|groupby("satisfied_by.0.id") %}
+{{ num(rs|length)|cap }} {{ m.term("requirement", words(rs|length, "requirement", "requirements")) }} {{ words(rs|length, "applies", "apply") }}
+to the {{ m.n(rs[0].satisfied_by[0]) }}: {{ m.nn(rs) }}.
+{% endfor %}
+{% for r in free_reqs %}
+The {{ m.n(r, "requirement") }} is assigned to no part{% if r.mentions_unlinked %}; its text names {{ m.nn(r.mentions_unlinked, "", "the") }},
+but the model links {{ words(r.mentions_unlinked|length, "that part", "neither part") if r.mentions_unlinked|length <= 2 else "none of those parts" }} to it{% endif %}.
+{% endfor %}
+{% set bare = parts|selectattr("depth", "ge", 1)|rejectattr("requirements")|list %}
+{% if bare %}No requirement is linked directly to {{ m.nn(bare, "", "the", "or") }}. {% endif %}
+{% if figures.trace.available %}{{ m.fig_ref("trace") }} shows each requirement with the element linked to it and the check planned for it. {% endif %}
+
+{{ m.figure("trace") }}
+
+{% set with_limits = requirements|selectattr("limits")|list %}
+{% for r in with_limits %}
+{% if loop.index0 is even %}
+The {{ m.n(r, "requirement") }} sets {% for l in r.limits %}the {{ m.n(l) }} at {{ l.value }}{{ " and " if not loop.last else "" }}{% endfor %}.
+{% else %}
+For the {{ m.n(r, "requirement") }}, the limit is the {% for l in r.limits %}{{ m.n(l) }} at {{ l.value }}{{ " and " if not loop.last else "" }}{% endfor %}.
+{% endif %}
+{% endfor %}
+{% if with_limits and not with_limits|map(attribute="limits")|sum(start=[])|selectattr("unit")|list %}
+No limit carries a unit in the model.
+{% endif %}
+{% set checked = requirements|selectattr("verified")|list %}
+{% if not checked %}
+No requirement has a {{ m.term("verification case") }}.
+{% else %}
+{{ "Only the" if checked|length < requirements|length else "The" }} {{ m.nn(checked, "requirement") }}
+{{ words(checked|length, "has", "have") }} a {{ m.term("verification case") }}:
+{% for r in checked %}{% for v in r.verified_by %}the {{ m.n(v) }}{% if v.doc %}, which the model describes as {{ v.doc|sentence|quote }}{% else %}.{% endif %} {% endfor %} {% endfor %}
+{% if not verifications|rejectattr("method", "equalto", "not stated")|list %}The model states no verification method and holds no test results. {% endif %}
+{% endif %}
+{% else %}
+{{ m.fixed() }}
+The model holds no requirements, so no limits apply to the parts.
+{% endif %}
+
+{{ m.note("requirements") }}
+
+
+{{ m.section("analysis", "Parametric analysis and trade studies") }}
+
+{% if equations %}
+The model contains {{ count(equations|length, "equation") }}.
+{% for e in equations %}
+The {{ m.n(e) }} is a {{ m.term(e.kind) }}: `{{ e.expression }}`.
+Its inputs are {{ m.nn(e.inputs) }}{% if e.output %}, and its result is the {{ m.n(e.output) }}{% endif %}.
+{% endfor %}
+{% set used = equations|map(attribute="used_in")|sum(start=[]) %}
+{% if used %}
+The model uses them as {{ m.nn(used, "", "the") }} in the {{ m.nn(used|map(attribute="owner")|unique(attribute="id")|list) }}.
+{% endif %}
+{% set consts = equations|map(attribute="constants")|sum(start=[]) %}
+{% if consts %}
+{{ m.fixed() }}
+Numbers inside the equations ({{ join_and(consts) }}) are shown as written; the model does not say what they stand for.
+{% endif %}
+
+{% set binds = equations|map(attribute="bound")|sum(start=[]) %}
+{% set n_inputs = equations|map(attribute="inputs")|map("length")|sum %}
+{% set n_unbound = equations|map(attribute="unbound")|map("length")|sum %}
+{% if binds %}
+{{ "Only one link ties" if binds|length == 1 else count(binds|length, "link")|cap ~ " tie" }} an equation to the design:
+{% for b in binds %}the {{ m.n(b.param) }} of the {{ m.n(b.equation) }} is {{ m.term("bound") }} to the {{ m.n(b.attribute) }},
+which {% if b.attribute.has_value %}is {{ m.value(b.attribute) }}{% else %}has no value{% endif %}{{ "; " if not loop.last else "." }} {% endfor %}
+{% else %}
+No equation is tied to a design value.
+{% endif %}
+{% if n_inputs and n_unbound == n_inputs %}
+No input of {{ "either" if equations|length == 2 else "any" }} equation is bound to a design value, so the model gives the equations no input values.
+{% elif n_unbound %}
+{{ of(n_unbound, n_inputs)|cap }} equation inputs {{ words(n_unbound, "is", "are") }} not bound to a design value.
+{% endif %}
+{% else %}
+{{ m.fixed() }}
+The model contains no equations.
+{% endif %}
+
+{% if limit_checks %}
+{% set n_limited = limit_checks|map(attribute="requirement.id")|unique|list|length %}
+{{ num(n_limited)|cap }} {{ words(n_limited, "requirement states", "requirements state") }} a limit value.
+{% for lc in limit_checks %}
+{% if lc.computable %}
+For the {{ m.n(lc.requirement, "requirement") }}, the design value {{ lc.design_value }} {{ lc.result }} the limit {{ lc.limit.value }} (`{{ lc.expression }}`).
+{% elif lc.attribute %}
+For the {{ m.n(lc.requirement, "requirement") }}, the model ties the limit to the {{ m.n(lc.attribute) }} through `{{ lc.expression }}`,
+but {{ {"no_value": "that attribute has no value", "not_number": "its value is not a plain number", "limit_not_number": "the limit is not a plain number"}[lc.reason] }},
+so the check cannot be computed.
+{% endif %}
+{% endfor %}
+{% set untied = limit_checks|rejectattr("attribute")|map(attribute="requirement")|list %}
+{% if untied %}For {{ m.nn(untied, "requirement", "the") }}, no expression ties the limit to a design value. {% endif %}
+{% if not limit_checks|selectattr("computable")|list %}The model therefore cannot show whether any limit is met. {% endif %}
+{% endif %}
+{% if not analysis_cases %}
+{{ m.fixed() }}
+The model holds no analysis cases, so it records no simulation results or trade studies.
+{% endif %}
+{% if figures.equations.available %}{{ m.fig_ref("equations") }} shows the equations and what they are tied to.
+
+{{ m.figure("equations") }}
+{% endif %}
+
+{{ m.note("analysis") }}
+
+
+{{ m.section("behavior", "System behavior") }}
+
+{% if state_machines %}
+{% for sm in state_machines %}
+The {{ m.n(sm) }} defines {{ num(sm.states|length) }} {{ m.term("operating mode", words(sm.states|length, "operating mode", "operating modes")) }}:
+{{ m.qq(sm.states) }}.{% if sm.initial %} It starts in {{ m.q(sm.initial) }}. {% endif %}
+{% for t in sm.transitions if not t.is_initial %}
+{% if not t.trigger %}
+It goes from {{ m.q(t.from) }} {{ "back " if sm.initial and t.to.id == sm.initial.id else "" }}to {{ m.q(t.to) }} without a trigger.
+{% elif (sm.initial and t.to.id == sm.initial.id) or loop.index0 % 3 == 0 %}
+{{ m.n(t.trigger)|cap }} triggers the transition from {{ m.q(t.from) }} to {{ m.q(t.to) }}.
+{% elif loop.index0 % 3 == 1 %}
+On {{ m.n(t.trigger) }}, it moves from {{ m.q(t.from) }} to {{ m.q(t.to) }}.
+{% else %}
+{{ m.n(t.trigger)|cap }} moves it from {{ m.q(t.from) }} to {{ m.q(t.to) }}.
+{% endif %}
+{% endfor %}
+
+{% endfor %}
+{% if not counts.behavior_links %}
+The model does not assign these modes, or any steps, to a part.
+{% endif %}
+{% if figures.modes.available %}{{ m.fig_ref("modes") }} shows the modes and what switches between them.
+
+{{ m.figure("modes") }}
+{% endif %}
+{% else %}
+{{ m.fixed() }}
+The model defines no operating modes, so it does not say how the hardware is switched.
+{% endif %}
+
+{{ m.note("behavior") }}
+
+
+{{ m.section("context", "Operational context and stakeholder needs") }}
+
+{% if actors or use_cases %}
+{% if actors|length == 1 %}The model names one {{ m.term("actor") }}, the {{ m.n(actors[0]) }}, who takes part in {% elif actors %}The model names {{ num(actors|length) }} {{ m.term("actor", "actors") }}, who take part in {% else %}The model names no actor. It holds {% endif %}
+{{ num(use_cases|length) }} {{ m.term("use case", words(use_cases|length, "use case", "use cases")) }}{{ ": " ~ m.nn(use_cases) if use_cases else "" }}.
+{% else %}
+{{ m.fixed() }}
+The model defines no actors or use cases.
+{% endif %}
+{% if open_ports|length == 1 %}
+The only port not connected inside the model is the {{ m.n(open_ports[0]) }} on the {{ m.n(open_ports[0].owner) }}; the model does not show what
+it connects to outside the {{ m.SYS }}.
+{% elif open_ports %}
+{{ of(open_ports|length, counts.ports)|cap }} ports are not connected inside the model.
+{% endif %}
+{% if figures.context.available %}{{ m.fig_ref("context") }} shows the {{ m.SYS }} and its users.
+
+{{ m.figure("context") }}
+{% endif %}
+
+{{ m.note("context") }}
+
+
+{{ m.section("open_points", "Open points and next steps") }}
+
+{% if gaps %}
+Points to raise with the systems engineer, in the order of the model's gap ranking:
+
+{% for rank, gs in gaps|groupby("rank") %}
+- {{ m.gap_action(rank, gs, detail=True) }}
+{% endfor %}
+{% else %}
+{{ m.fixed() }}
+The parser found no model gaps of the kinds this report tracks.
+{% endif %}
+
+{% set none_found = not_in_model|selectattr("status", "equalto", "not found")|list %}
+{% set partial = not_in_model|selectattr("status", "equalto", "partial")|list %}
+{% set absent = not_in_model|selectattr("status", "in", ["not in the model", "needs a second model version"])|list %}
+{% if none_found %}For detailed design, the model states no {{ join_and(none_found|map(attribute="short"), "or") }}. {% endif %}
+{% if partial %}{{ join_and(partial|map(attribute="short"))|cap }} appear only as names without values. {% endif %}
+{% if absent %}It also holds no {{ join_and(absent|map(attribute="short"), "or") }}. {% endif %}
+{% if not_in_model %}{{ m.table_ref("not_in_model") }} lists these items. {% endif %}
+
+{{ m.questions("Questions to put to the systems engineer:") }}
+
+
+{{ m.section("appendix", "Reference appendix") }}
+
+{% call m.table("parts", "Parts and known values") %}
+| Part | Defined as | Contains | Values | Ports |
+|---|---|---|---|---|
+{% for p in parts %}
+| {{ m.full(p)|cell }} | {{ "whole system" if p.is_system else m.full(p.definition)|cell }} | {% for c in p.contains %}{{ c.plain|cell }}{{ ", " if not loop.last else "" }}{% else %}none{% endfor %} | {% for a in p.attributes %}{{ m.full(a)|cell }}: {{ (a.value ~ (" " ~ a.unit if a.unit else ", no unit")) if a.has_value else "no value" }}{{ "; " if not loop.last else "" }}{% else %}none{% endfor %} | {% for o in p.ports %}{{ m.full(o)|cell }}{{ ", " if not loop.last else "" }}{% else %}none{% endfor %} |
+{% endfor %}
+{% endcall %}
+
+{% call m.table("connections", "Connections and open ports") %}
+| From | To | Through | What passes |
+|---|---|---|---|
+{% for c in connections %}
+| {{ m.full(c.from_part)|cell }}, {{ m.full(c.from_port)|cell }} | {{ m.full(c.to_part)|cell }}, {{ m.full(c.to_port)|cell }} | {{ m.full(c)|cell if c.named else "unnamed connection" }} | {% for x in c.carries %}{{ m.full(x)|cell }}: {{ x.value or "no value" }}{{ "; " if not loop.last else "" }}{% else %}not named{% endfor %} |
+{% endfor %}
+{% for f in flows %}
+| {{ m.full(f.from_part)|cell }} | {{ m.full(f.to_part)|cell }} | flow | {{ m.full(f.item)|cell }}: {% for x in f.carries %}{{ m.full(x)|cell }}{{ ", " if not loop.last else "" }}{% endfor %}{{ ", no values" if not f.carries|selectattr("value")|list else "" }} |
+{% endfor %}
+{% for o in open_ports %}
+| {{ m.full(o.owner)|cell }}, {{ m.full(o)|cell }} | not connected | | {% for x in o.carries %}{{ m.full(x)|cell }}: {{ x.value or "no value" }}{{ "; " if not loop.last else "" }}{% else %}not named{% endfor %} |
+{% endfor %}
+{% endcall %}
+
+{% call m.table("requirements", "Requirements at a glance") %}
+| Requirement | What it asks | Limit | Linked design element | Verification case |
+|---|---|---|---|---|
+{% for r in requirements %}
+| {{ m.full(r)|cell }} | {{ (r.doc or "no statement")|cell }} | {% for l in r.limits %}{{ m.full(l)|cell }} = {{ l.value }}{{ "; " if not loop.last else "" }}{% else %}none{% endfor %} | {% for s in r.satisfied_by %}{{ m.full(s)|cell }}{{ ", whole system" if s.is_system else "" }}{{ "; " if not loop.last else "" }}{% else %}none{% endfor %} | {% for v in r.verified_by %}{{ m.full(v)|cell }}{{ "; " if not loop.last else "" }}{% else %}none{% endfor %} |
+{% endfor %}
+{% endcall %}
+
+{% call m.table("equations", "Equations and limit checks") %}
+| Equation | Kind | Expression | Tied to a design value |
+|---|---|---|---|
+{% for e in equations %}
+| {{ m.full(e)|cell }} | {{ e.kind }} | `{{ e.expression|cell }}` | {% for b in e.bound %}{{ m.full(b.param)|cell }} to {{ m.full(b.attribute)|cell }}{{ "; " if not loop.last else "" }}{% endfor %}{% if e.unbound %}{{ "; " if e.bound else "" }}not tied: {% for x in e.unbound %}{{ x.plain|cell }}{{ ", " if not loop.last else "" }}{% endfor %}{% endif %} |
+{% endfor %}
+
+| Requirement | Limit | Compared with | Result |
+|---|---|---|---|
+{% for lc in limit_checks %}
+| {{ m.full(lc.requirement)|cell }} | {{ m.full(lc.limit)|cell }} = {{ lc.limit.value }} | {{ (m.full(lc.attribute) ~ ": " ~ (lc.design_value or "no value"))|cell if lc.attribute else "no design value named" }} | {{ lc.result if lc.computable else "cannot be computed" }} |
+{% endfor %}
+{% endcall %}
+
+{% call m.table("modes", "Operating modes") %}
+| From | Trigger | To |
+|---|---|---|
+{% for t in transitions %}
+| {{ "start" if t.is_initial else m.full(t.from)|cell }} | {{ m.full(t.trigger)|cell if t.trigger else "none" }} | {{ m.full(t.to)|cell }} |
+{% endfor %}
+{% endcall %}
+
+{% call m.table("open_points", "Open points in the model") %}
+| # | What is open | Why it matters |
+|---|---|---|
+{% for g in gaps %}
+| {{ loop.index }} | {{ m.gap_text(g) }} | {{ g.why|cell }} |
+{% endfor %}
+{% endcall %}
+
+{% call m.table("not_in_model", "Physical data the model does not hold") %}
+| Item | In the model? |
+|---|---|
+{% for x in not_in_model %}
+| {{ x.short|cap|cell }} | {{ x.status_plain|cell }} |
+{% endfor %}
+{% endcall %}
+
+{{ m.names_table() }}
+
+{{ m.about_table() }}

@@ -226,6 +226,17 @@
 .md pre { background: var(--muted); padding: 0.6rem; overflow-x: auto; }
 .md blockquote { border-left: 3px solid var(--border); padding-left: 0.75rem; color: var(--muted-foreground); margin: 0.5em 0; }
 
+/* Report text: inline Markdown from the backend (emphasis and code) */
+.md-inline code { font-family: var(--font-mono); font-size: 0.85em; background: var(--muted); padding: 0.05em 0.3em; overflow-wrap: anywhere; }
+.md-inline a { color: var(--primary); text-decoration: underline; text-underline-offset: 2px; }
+
+/* Report figures: two pictures of the same drawing. The light one (white background) is the default, on paper and in the light theme.
+   The dark one replaces it on screen in the dark theme only. */
+.fig-light, .fig-dark { display: block; }
+.fig-dark { display: none; }
+.dark .fig-dark { display: block; }
+.dark .fig-light { display: none; }
+
 /* ---- Print and "save as PDF": only the Final report, black on white ---- */
 @media print {
   @page { margin: 16mm 14mm; }
@@ -236,32 +247,38 @@
     --success: #000; --warning: #000; --destructive: #000;
   }
   html, body { background: #fff !important; color: #000 !important; }
-  /* Everything except the report: top bar, status line, strip, validation panel, tab row, side panel, toolbar, contents */
+  /* Everything except the report: top bar, status line, strip, validation panel, tab row, side panel, toolbar, contents, "Open this view" links */
   [data-no-print] { display: none !important; }
   .print-flow { display: block !important; padding: 0 !important; }
   .print-card, .print-card > * { box-shadow: none !important; border: 0 !important; background: transparent !important; outline: 0 !important; --tw-ring-shadow: 0 0 #0000 !important; --tw-ring-color: transparent !important; }
   .report-body { min-height: 0 !important; padding: 0 !important; }
   .report-grid { display: block !important; }
-  #report-print { color: #000; }
+  #report-print { color: #000; padding-bottom: 0; }
   #report-print * { color: #000 !important; text-shadow: none !important; box-shadow: none !important; animation: none !important; }
-  #report-print header { border: 0 !important; padding: 0 0 0.5rem !important; }
-  #report-print h2, #report-print h3, #report-print h4 { break-after: avoid; }
-  #report-print .report-section > h3 + p { break-after: avoid; }
+  /* Headings stay with the paragraph after them; paragraphs do not leave one or two lines alone */
+  #report-print h2, #report-print h3, #report-print h4 { break-after: avoid; page-break-after: avoid; }
   #report-print p, #report-print li { orphans: 3; widows: 3; }
-  /* Tables: never clipped, header repeats on each page, a row never splits across pages */
+  #report-print .report-section { break-inside: auto; }
+  /* A figure and its caption are one block that is never split. Paper always gets the light picture. */
+  #report-print figure { break-inside: avoid; page-break-inside: avoid; margin: 1rem 0 !important; }
+  #report-print .fig-light { display: block !important; }
+  #report-print .fig-dark { display: none !important; }
+  #report-print figure img { max-width: 100% !important; height: auto !important; }
+  #report-print figure > div:first-child > div { border: 0 !important; }
+  /* Appendix: every table open, header repeats on each page, a row never splits */
+  #report-print .report-panel { border: 0 !important; margin-top: 0.75rem; }
+  #report-print .report-panel > h4 { break-after: avoid; }
+  #report-print .report-panel [data-slot="collapsible-content"] { border: 0 !important; padding: 0.25rem 0 0 !important; }
   #report-print [data-slot="table-container"] { overflow: visible !important; }
   #report-print table { width: 100% !important; table-layout: auto; }
   #report-print thead { display: table-header-group; }
-  #report-print tr { break-inside: avoid; page-break-inside: avoid; }
+  #report-print tr { break-inside: avoid; page-break-inside: avoid; border-bottom: 1px solid #8a8a8a !important; }
   #report-print th, #report-print td { min-width: 0 !important; max-width: none !important; overflow-wrap: anywhere; }
-  #report-print tr { border-bottom: 1px solid #8a8a8a !important; }
-  /* Element-id buttons print as plain text */
-  #report-print button { border: 0 !important; background: transparent !important; padding: 0 !important; height: auto !important; min-height: 0 !important; margin: 0 0.4em 0 0 !important; }
   .skeleton, [data-slot="skeleton"] { display: none !important; }
 }
 
-/* The glossary and the "About this report" table are folded on screen; print them open. This sits in the base layer because the
-   [hidden] rule there is !important, and among !important rules a layer beats unlayered CSS. */
+/* The appendix panels are folded on screen; print them open. This sits in the base layer because the [hidden] rule there is
+   !important, and among !important rules a layer beats unlayered CSS. */
 @layer base {
   @media print {
     #report-print [data-slot="collapsible-content"] { display: block !important; height: auto !important; visibility: visible !important; }

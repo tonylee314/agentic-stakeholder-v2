@@ -33,7 +33,10 @@ Research questions: **RQ1** can an agentic system generate faithful, role-specif
 - `pipeline.py`: parallel pillars, validator rounds, selective redo, run budget, saved results, `events.jsonl`.
 - `prompting.py`: shared system message and file prefix. `views_text.py`: text views for agents. `views.py`: GUI graph and table data, rule checks.
 - `claims.py`: claim-by-claim fact check of Guide answers. `evalset.py`: questions with exact answers, quiz options. `evaluate.py`: eval harness.
-- `report.py`: the per-role Final Report: parser tables, one narrative call, fact check, Markdown export (contract: `docs/REPORT_SPEC.md`).
+- `report.py`: the per-role Final Report: parser helpers, the short model notes and their checks, `build_report`, Markdown export (contract: `docs/REPORT_SPEC.md`).
+  `report_facts.py`: the facts dictionary the templates read (no model call). `report_names.py`: plain names (override file, one model call, rule).
+  `report_render.py`: sandboxed Jinja2, the `tracker`, the parser of the rendered text. `report_figures.py`: the figure graphs.
+  `report_templates/`: one editable template per role, `_macros.j2`, `names/<model>.json` and a README (the sentences live here, not in Python).
 - `quiz_explain.py`: the Quiz's one optional model call. `personas.py` and `personas/*.md`: audiences and explanation guidance.
 - `mock.py`: offline fake model. `server.py`: FastAPI and Server-Sent Events, serves `web/`.
 - `compare_audiences.py`, `run_model_variant.py`, `build_comparison_docs.py`: comparison runs and the documents built from them.

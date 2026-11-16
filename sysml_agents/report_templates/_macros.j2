@@ -1,0 +1,257 @@
+{#-
+  Shared macros for the three Final Report templates. Contract: docs/REPORT_SPEC.md, section 5.
+  A role template loads them with:   {% import "_macros.j2" as m with context %}
+
+  Wording you may want to change in this file:
+    TERMS     the short definition of a SysML term, listed in the Terms table of the appendix (the text prints the term only)
+    CAPTIONS  the caption under each figure
+  Lines that start with "<!--@" are markers. The backend reads them to split the report into blocks.
+  Keep each marker on a line of its own and do not change its spelling.
+-#}
+
+{%- set SYS = soi.plain if soi else "system" -%}
+
+{#- SysML terms. Each definition is a whole clause, so it reads well after any form of the term. -#}
+{%- set TERMS = {
+  "package": "a package is a folder that groups model elements",
+  "requirement": "a requirement is a statement the system shall meet",
+  "satisfy link": "a satisfy link names the design element meant to meet a requirement",
+  "verification case": "a verification case is a planned check that a requirement is met",
+  "part": "a part is one component inside the system",
+  "attribute": "an attribute is a named property, with or without a value",
+  "port": "a port is a named point on a part's boundary where something crosses",
+  "conjugated": "a conjugated port mirrors its definition, so what flows out of the definition flows in here",
+  "interface": "an interface is a named connection between two ports",
+  "connection": "a connection links a port on one part to a port on another",
+  "flow": "a flow is something that moves from one part to another",
+  "actor": "an actor is a person or outside system that takes part in a use case",
+  "use case": "a use case is a goal a user reaches with the system",
+  "operating mode": "an operating mode is a state the system can be in",
+  "transition": "a transition is a change from one mode to another, set off by a trigger event",
+  "action": "an action is one step of behavior",
+  "constraint": "a constraint is an equation that values must obey",
+  "calculation": "a calculation computes a result from inputs",
+  "bound": "a bound value is made equal to another value in the model",
+  "sequence diagram": "a sequence diagram shows the messages parts exchange over time",
+} -%}
+
+{#- Figure captions. The figure number is added in front by the backend ("Figure 3. ..."). -#}
+{%- set CAPTIONS = {
+  "package": "How the model is organized into packages (package diagram)",
+  "context": "The " ~ SYS ~ ", its users and their goals (context and use case diagram)",
+  "trace": "Requirements, the design elements that meet them and the checks planned for them; a dashed outline marks a requirement no design element meets (requirement diagram)",
+  "parts": "The parts of the " ~ SYS ~ " (block definition diagram)",
+  "connections": "Connections between the parts of the " ~ SYS ~ " (internal block diagram)",
+  "flows": "What passes between the parts of the " ~ SYS,
+  "modes": "Operating modes of the " ~ SYS ~ " and what switches between them (state machine diagram)",
+  "steps": "Steps of the " ~ (main_activity.plain if main_activity else "main activity") ~ " in order (activity diagram)",
+  "equations": "Equations in the model and the design values they are tied to (parametric diagram)",
+} -%}
+
+
+{#- ===================================================================== names -->
+
+  n(x)                  "cycle time (cycleTime)" on the first mention in a section, "cycle time" after that.
+  n(x, "requirement")   "cycle time requirement (cycleTime)", then "cycle time requirement".
+  The technical name is left out when it equals the plain name apart from capital letters ("lid", "Lid").
+-#}
+{%- macro n(x, noun="") -%}
+{%- set first = tracker.first_mention(x.id) -%}
+{{ x.plain }}{{ " " ~ noun if noun else "" }}{% if first and x.plain|lower != x.name|lower %} ({{ x.name }}){% endif %}
+{%- endmacro -%}
+
+{#- nn(list, noun, article, conj): "the jug, the whisk and the lid"; conj="or" gives "the jug, the whisk or the lid". -#}
+{%- macro nn(xs, noun="", article="", conj="and") -%}
+{%- for x in xs -%}
+{{ article ~ " " if article else "" }}{{ n(x, noun) }}{% if loop.revindex == 2 %} {{ conj }} {% elif not loop.last %}, {% endif %}
+{%- endfor -%}
+{%- endmacro -%}
+
+{#- full(x): always "plain (Technical)". For appendix tables, where every row must stand alone. -#}
+{%- macro full(x) -%}
+{%- set _ = tracker.first_mention(x.id) -%}
+{{ x.plain }}{% if x.plain|lower != x.name|lower %} ({{ x.name }}){% endif %}
+{%- endmacro -%}
+
+{#- q(x): an operating mode or step in single quotes, as in "from 'heating' to 'off'". -#}
+{%- macro q(x) -%}
+{%- set first = tracker.first_mention(x.id) -%}
+'{{ x.plain }}'{% if first and x.plain|lower != x.name|lower %} ({{ x.name }}){% endif %}
+{%- endmacro -%}
+
+{%- macro qq(xs) -%}
+{%- for x in xs -%}
+{{ q(x) }}{% if loop.revindex == 2 %} and {% elif not loop.last %}, {% endif %}
+{%- endfor -%}
+{%- endmacro -%}
+
+{#- who(x): the element a requirement is linked to. The system of interest reads "the milk frother as a whole". -#}
+{%- macro who(x) -%}
+the {{ n(x) }}{% if x.is_system %} as a whole{% endif %}
+{%- endmacro -%}
+
+{%- macro who_list(xs) -%}
+{%- for x in xs -%}
+{{ who(x) }}{% if loop.revindex == 2 %} and {% elif not loop.last %}, {% endif %}
+{%- endfor -%}
+{%- endmacro -%}
+
+{#- term(key, form): prints the term only. It records the term, so the "Terms" table in the appendix lists its definition. -#}
+{%- macro term(key, form="") -%}
+{%- set _ = tracker.first_term(key) -%}
+{{ form or key }}
+{%- endmacro -%}
+
+{#- gap_text(g): the plain sentence of a gap for an appendix table. It records the elements the sentence names. -#}
+{%- macro gap_text(g) -%}
+{%- for e in g.entities + g.params -%}{%- set _ = tracker.first_mention(e.id) -%}{%- endfor -%}
+{{ g.text_plain|cell }}
+{%- endmacro -%}
+
+{#- value(a): "0.3, with no unit stated" or "0.3 kg". -#}
+{%- macro value(a) -%}
+{{ a.value }}{% if a.unit %} {{ a.unit }}{% else %}, with no unit stated{% endif %}
+{%- endmacro -%}
+
+
+{#- ================================================================= structure -->
+
+  section(id, title)  starts a section. Section ids: summary, context, requirements, structure, behavior,
+                      analysis, open_points, appendix. The backend numbers body sections in the order they appear.
+  fixed()             put on the line before a paragraph whose words do not depend on the model (provenance "static").
+-#}
+{%- macro section(id, title) -%}
+{{ tracker.start_section(id) }}{{ "\n" }}<!--@section id="{{ id }}" title="{{ title|attr }}"-->{{ "\n" }}
+{%- endmacro -%}
+
+{%- macro fixed() -%}
+{{ "\n" }}<!--@static-->{{ "\n" }}
+{%- endmacro -%}
+
+
+{#- =================================================================== figures -->
+
+  fig_ref(kind)   "Figure 3". Numbers are given in the order figures are first referred to or placed.
+  figure(kind)    places the figure. Prints nothing when the model has nothing to draw for it, so guard the
+                  sentence that refers to it with  {% if figures.<kind>.available %}.
+  Kinds: package, context, trace, parts, connections, modes, steps, equations.
+-#}
+{%- macro fig_ref(kind) -%}
+Figure {{ tracker.figure_number(kind) }}
+{%- endmacro -%}
+
+{%- macro figure(kind, caption="") -%}
+{%- if figures[kind].available -%}
+{{ "\n" }}<!--@figure kind="{{ kind }}" n="{{ tracker.figure_number(kind) }}" caption="{{ (caption or CAPTIONS[kind])|attr }}" alt="{{ figures[kind].alt|attr }}"-->{{ "\n" }}
+{%- endif -%}
+{%- endmacro -%}
+
+
+{#- ======================================================= model-written notes -->
+
+  These print the short notes from the model call, already checked, with their marker.
+  When the call failed or a note was removed, they print nothing and the report still reads as a whole.
+-#}
+{%- macro lead() -%}
+{%- if notes.lead -%}
+{{ "\n" }}<!--@note field="lead"-->
+{{ notes.lead }}{{ "\n" }}
+{%- endif -%}
+{%- endmacro -%}
+
+{%- macro note(section_id) -%}
+{%- set t = notes.sections.get(section_id, "") -%}
+{%- if t -%}
+{{ "\n" }}<!--@note field="section.{{ section_id }}"-->
+{{ t }}{{ "\n" }}
+{%- endif -%}
+{%- endmacro -%}
+
+{%- macro questions(intro) -%}
+{%- if notes.questions -%}
+{{ "\n" }}<!--@note field="questions"-->
+{{ intro }}
+{% for x in notes.questions %}
+- {{ x }}
+{% endfor %}
+{%- endif -%}
+{%- endmacro -%}
+
+
+{#- ==================================================================== tables -->
+
+  {% call m.table("requirements", "Requirements at a glance") %} ...a Markdown table... {% endcall %}
+  Each role template lists its appendix tables in order once, right after the import:
+      {{ tracker.set_appendix(["requirements", "open_points", ...]) }}
+  and each table gets the letter of its place in that list (A, B, C ...), so a sentence early in the report can
+  already say "Appendix table C". A table id that is not in the list stops the render with a clear message.
+-#}
+{%- macro table(id, title) -%}
+{{ "\n" }}<!--@table id="{{ id }}" letter="{{ tracker.table_letter(id) }}" title="{{ title|attr }}"-->
+{{ caller() }}
+{%- endmacro -%}
+
+{%- macro table_ref(id) -%}
+Appendix table {{ tracker.table_letter(id) }}
+{%- endmacro -%}
+
+
+{#- ====================================================================== gaps -->
+
+  gap_action(rank, gaps): one plain instruction for all model gaps of one kind (ranks as in gap_list).
+  detail=True names the unbound inputs of each equation (mechanical engineer and systems engineer).
+-#}
+{%- macro gap_action(rank, gs, detail=False) -%}
+{%- set ents = gs|map(attribute="entities")|sum(start=[]) -%}
+{%- if rank == 1 -%}
+Link {{ nn(ents, "requirement", "the") }} to a design element, or record why none applies.
+{%- elif rank == 2 -%}
+Add a verification case for {{ nn(ents, "requirement", "the") }}.
+{%- elif rank == 3 -%}
+Connect {% for p in ents %}the {{ n(p) }} on the {{ n(p.owner) }}{% if loop.revindex == 2 %} and {% elif not loop.last %}, {% endif %}{% endfor %}, or state what {{ words(ents|length, "it connects", "they connect") }} to outside the {{ SYS }}.
+{%- elif rank == 4 and detail -%}
+{% for g in gs %}Tie the inputs of the {{ n(g.entities[0]) }} to design values: {{ nn(g.params) }}.{{ " " if not loop.last else "" }}{% endfor %}
+{%- elif rank == 4 -%}
+Tie the inputs of {{ nn(ents, "", "the") }} to design values.
+{%- elif rank == 5 -%}
+Assign {{ nn(ents, "", "the") }} to the parts that carry {{ words(ents|length, "it", "them") }} out.
+{%- elif rank == 6 -%}
+Fill in the empty design values ({{ of(gs[0].count, gs[0].total) }} {{ words(gs[0].count, "has", "have") }} no value).
+{%- elif rank == 7 -%}
+Give the attributes units ({{ of(gs[0].total - gs[0].count, gs[0].total) }} {{ words(gs[0].total - gs[0].count, "has", "have") }} one).
+{%- endif -%}
+{%- endmacro -%}
+
+
+{#- ========================================================= shared appendix -->
+
+  The tables every role ends with: terms and plain names, and about this report.
+-#}
+{%- macro names_table() -%}
+{% call table("names", "Terms and plain names used in this report") %}
+| Term | Meaning |
+|---|---|
+{% for key in tracker.used_terms() %}
+| {{ key }} | {{ TERMS[key]|cell }} |
+{% endfor %}
+
+| Plain name | Technical name | Kind | Source of the plain name |
+|---|---|---|---|
+{% for l in tracker.mentioned_labels() %}
+| {{ l.plain|cell }} | {{ l.name|cell }} | {{ l.kind_plain|cell }} | {{ {"override": "researcher", "model": "model", "rule": "name rule"}[l.source] }} |
+{% endfor %}
+{% endcall %}
+{%- endmacro -%}
+
+{%- macro about_table() -%}
+{% call table("about", "About this report") %}
+| Item | Detail |
+|---|---|
+| Model file | {{ model.file|cell }} (SysML v2 text), source {{ model.sha12 }} |
+| Built from | the parser, with no model call, for every count, list, figure and table |
+| Analysis checks passed | {{ of(trust.pillars_validated|length, 4) }} ({{ join_and(trust.pillars_validated) or "none" }}) |
+| Parser warnings | {{ trust.parser_warnings }} |
+| Plain names | {{ trust.labels.override }} set by the researcher, {{ trust.labels.model }} proposed by the model, {{ trust.labels.rule }} split from the technical name |
+| Text written by the model | {% if trust.notes_present %}{{ count(trust.note_count, "note") }}, marked "written by the model"; fact check: {% if trust.fact_check.error %}unavailable{% else %}{{ of(trust.fact_check.supported, trust.fact_check.total) }} claims supported{% endif %}{% else %}none in this report{% endif %} |
+{% endcall %}
+{%- endmacro -%}

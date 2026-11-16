@@ -11,7 +11,7 @@ Each `sysml_agents/personas/*.md` describes one audience for the explanation age
     starter_questions:              # shown as one-click questions in the GUI
       - What is at risk for the schedule?
     report_sections:                # section ids of this audience's Final Report, in order (docs/REPORT_SPEC.md)
-      - pm.scope
+      - summary
     ---
     Free-form guidance for the explanation agent (what this person needs, how to speak to them).
 
@@ -50,7 +50,7 @@ DEFAULTS = {
         ["Which parts do I own, and what crosses their boundaries?",
          "Which requirements put limits on my parts?",
          "Which equations tie my design variables together?"], order=1,
-        report_sections=["me.parts", "me.interfaces", "me.requirements", "me.equations", "me.modes"]),
+        report_sections=["summary", "structure", "requirements", "analysis", "behavior", "context", "open_points"]),
     "pm": Persona(
         "pm", "Project Manager", "Project Manager",
         "cares about scope, which requirements are met or at risk, verification status, dependencies "
@@ -58,7 +58,7 @@ DEFAULTS = {
         ["What is at risk for the schedule?",
          "Which requirements are unsatisfied or unverified?",
          "Can I trust this analysis? What was validated?"], order=2,
-        report_sections=["pm.scope", "pm.scorecard", "pm.readiness", "pm.gaps", "pm.dependencies"]),
+        report_sections=["summary", "requirements", "context", "structure", "behavior", "analysis", "open_points"]),
     "se": Persona(
         "se", "Systems Engineer", "Systems Eng.",
         "cares about requirement traceability, interfaces between subsystems, behavior and modes, "
@@ -66,7 +66,7 @@ DEFAULTS = {
         ["Where is traceability broken?",
          "Which interfaces connect which subsystems?",
          "What modes and transitions does the system have?"], order=3,
-        report_sections=["se.trace", "se.interfaces", "se.behavior", "se.consistency", "se.quality", "se.packages"]),
+        report_sections=["summary", "context", "requirements", "structure", "behavior", "analysis", "open_points"]),
 }
 
 

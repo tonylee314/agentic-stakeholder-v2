@@ -385,3 +385,14 @@ ensure that mechanical, electrical, software, and human elements work together t
 * Model-Based Systems Engineering (MBSE) tools (Cameo, Enterprise Architect, MagicDraw).
 * Requirements tools (DOORS, Jama Connect).
 * Standards: INCOSE guidelines, ISO/IEC/IEEE 15288.
+
+## 12. Sources for the version 2 report structure
+
+Added 2026-11-16 for the version 2 Final Report (plain-language summary with figures, one template per role; contract in
+[REPORT_SPEC.md](REPORT_SPEC.md)). The three pages were named by the researcher and opened in full for this work.
+
+| ID | Source | Link | Confidence | What was taken from it |
+|---|---|---|---|---|
+| S30 | OMG, "SysML v1" page (nine diagram types). | https://www.omg.org/sysml/sysmlv1/ | opened and read | The nine diagram types in four groups: structure (block definition, internal block, package), behavior (use case, activity, sequence, state machine), requirement (with satisfy and verify links to the elements that meet or test a requirement) and parametric (constraints on property values, linking design to analysis). The report's eight figure kinds map onto these; the sequence diagram is the one type the milk frother model has no content for. |
+| S31 | Samares Engineering, "From MBSE models to generated documents" (article). | https://www.samares-engineering.com/en/articles/mbse-models-to-generated-documents | opened and read | Fix each chapter's content and format (list, table, image) early, using example output: the reason for hand-rendered sample reports before any code. Keep static content in the template and pull dynamic content from the model; information the model does not hold is completed outside it: the reason for the static, template and model-note provenance and for "the model does not state". Include only what the reader needs. Generated documents serve readers who cannot read modeling notation: the reason for plain names and short figure captions. Its example specification has a context chapter (external actors and a diagram), an interfaces chapter (source, target, flow) and a components chapter (each with its functions and requirements): the reason the mechanical engineer report reads structure, then requirements by part. It also advises reviewing generated output and building reusable, parameterized templates. |
+| S32 | SysML.org, "SysML example tutorial" (Griffin Space Vehicle example). | https://sysml.org/tutorials/sysml-example-tutorial/ | opened and read | The order in which an example model is presented view by view: architecture (package diagrams and allocation tables), then requirements (requirement and use case diagrams), then system analysis (activity diagrams), then system design (block definition, sequence and state machine diagrams), then implementation and test (package diagrams only). The page shows no internal block or parametric diagrams. This order supports keeping the researcher's outline order for the systems engineer report. |

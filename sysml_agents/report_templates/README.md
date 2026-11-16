@@ -1,0 +1,121 @@
+# Report templates
+
+These files decide what the Final Report says, in what order, and with which figures. You can change them without
+touching the parser or any Python code. The full list of facts and the rules behind them are in
+[docs/REPORT_SPEC.md](../../docs/REPORT_SPEC.md); sample output is in [docs/report_samples/](../../docs/report_samples/).
+
+| File | What it is |
+|---|---|
+| `pm.md.j2` | The report for the project manager and leadership. |
+| `mechanical.md.j2` | The report for the mechanical engineer. |
+| `se.md.j2` | The report for the systems engineer. |
+| `_macros.j2` | Shared pieces: how names are printed, the definitions of SysML terms (`TERMS`), the figure captions (`CAPTIONS`), and the shared closing tables. |
+| `names/<model>.json` | The plain names for one model, for example `names/milk_frother.json`. |
+
+The templates use Jinja2, a common template language. Text outside `{{ }}` and `{% %}` is printed as written. `{{ ... }}`
+prints a fact. `{% if ... %}`, `{% for ... %}` and `{% set ... %}` decide what is printed. `{# ... #}` is a comment.
+
+## After every change
+
+Run `python test_sysml_agents.py`. It renders all three templates for both example models and for an empty model and reads the result for leftover template
+syntax, doubled spaces and similar slips. A typo stops the render with the file name, the line and what was wrong (for example `'requirement' is undefined`),
+and the report comes back with no body and that message under `checks.template_error`. Then run
+`python run_sysml.py report examples/milk_frother.sysml --role all --mock --out <folder>` and read the result.
+
+## Reword a sentence
+
+Find the sentence in the role's template and change the words outside the braces. Keep the braces whole.
+
+```
+Before:  The {{ m.n(r, "requirement") }} states: {{ r.doc|sentence|quote }}
+After:   The {{ m.n(r, "requirement") }} reads: {{ r.doc|sentence|quote }}
+```
+
+Names of model elements always go through `m.n(...)`. It prints the plain name with the technical name in brackets the
+first time the element appears in a section, for example "overheating (OverTemp)", and the plain name after that. Write
+operating modes with `m.q(...)`, which adds single quotes: 'heating'. Write a SysML term with `m.term("port")`; the sentence prints the term only, and the "Terms" table in the appendix
+lists its definition from `TERMS` in `_macros.j2`. A term you never wrap in `m.term` is not listed.
+
+Counts have helpers so the grammar stays right whatever the model holds: `count(n, "equation")` gives "two equations" or
+"no equations", `of(3, 4)` gives "3 of 4", and `words(n, "is", "are")` picks the form that agrees with n.
+
+## Keep the spaces right
+
+The renderer removes the newline after a block tag (`{% if %}`, `{% endif %}`, `{% for %}`). When a sentence of one paragraph is
+split over lines, end the conditional text with a space inside the tag: `{% if x %}Some words. {% endif %}`. The report joins the
+lines with one space. A marker such as `{{ m.fixed() }}` or `{{ m.figure("modes") }}` always starts a line of its own.
+
+## Reorder sections
+
+Each section starts with a line like `{{ m.section("context", "Operational context and stakeholder needs") }}` and runs to
+the next such line. Cut the whole block and paste it where you want it. The report numbers the sections in the order
+they appear, and figure numbers follow the order too. Keep `open_points` before `appendix`.
+
+## Change the depth of a section
+
+Delete sentences or paragraphs you do not want, or copy a paragraph from another role's template (the facts are the
+same for every role). For example, the systems engineer report lists every mode transition; the project manager report
+keeps one sentence about how the modes return to the start. Keep the `{% if %}` and `{% endif %}` lines that surround a
+paragraph together when you delete it.
+
+Every section should still say something when the model has nothing for it. That is what the `{% else %}` branches with
+`{{ m.fixed() }}` do, for example "The model contains no equations."
+
+## Add or remove a figure
+
+A figure needs two lines: a sentence that refers to it and the line that places it.
+
+```
+{% if figures.modes.available %}{{ m.fig_ref("modes") }} shows the modes and what switches between them.
+
+{{ m.figure("modes") }}
+{% endif %}
+```
+
+To remove a figure, delete both. To add one, copy the pair into any section. The figure kinds are `package`, `context`,
+`trace`, `parts`, `connections`, `flows`, `modes`, `steps` and `equations`. `connections` draws the parts with their ports (for engineers);
+`flows` draws one box per main part and one labeled arrow per connection or flow, with no ports (for the project manager). Captions are in `CAPTIONS` in `_macros.j2`; to use a
+different caption in one report only, write `{{ m.figure("modes", "Your caption (state machine diagram)") }}`.
+
+## Change the appendix
+
+The list right after the import line, `{{ tracker.set_appendix([...]) }}`, gives the appendix tables in order; each table
+gets the letter of its place in the list (A, B, C ...). If you add or remove a table, change this list too. Each table is a
+block that starts with `{% call m.table("id", "Title") %}` and ends with `{% endcall %}`, with an ordinary Markdown table
+inside.
+
+## Change a plain name
+
+Edit `names/<model>.json`. The key is the element's id without the top package, for example
+`"Behavior::OverTemp": "overheating"`. A plain name has at most four words, no numbers and no units, and no two elements
+share one (a part and the definition it uses may). The appendix of every report lists each plain name and where it came
+from.
+
+## Facts you can use
+
+Every template sees the same facts for its model. The main ones:
+
+| Fact | What it holds |
+|---|---|
+| `soi`, `model` | the system of interest and the model file |
+| `packages` | the top-level packages |
+| `requirements`, `verifications`, `limit_checks` | requirements with their links, limits and checks |
+| `parts`, `top_parts`, `attributes`, `ports`, `open_ports` | the part tree, design values and ports |
+| `connections`, `flows` | what passes between parts |
+| `use_cases`, `actors`, `stakeholders` | who uses the system and for what |
+| `state_machines`, `transitions`, `activities`, `steps` | operating modes and steps |
+| `equations`, `analysis_cases` | constraints, calculations and analysis cases |
+| `gaps`, `not_in_model`, `quality` | open points for this role, data the model lacks, model-quality checks |
+| `counts` | ready-made counts, for example `counts.requirements_verified` |
+| `notes`, `trust`, `figures` | the short notes written by the model (may be empty), what was checked, and which figures exist |
+
+Each element has `name` (technical), `plain` (plain name) and `doc` (its description in the model). In an appendix table, write a gap's sentence with `{{ m.gap_text(g) }}`. The full list, with
+types and milk frother examples, is in section 3 of [docs/REPORT_SPEC.md](../../docs/REPORT_SPEC.md).
+
+## Rules for the wording
+
+- Say "the model states" or "the model does not state". Say "meets" only where a limit check is computable.
+- Name the notation (SysML v2 text), never a modeling tool.
+- In the project manager template, write counts as "3 of 4" and never dates, costs, percentages of completion or
+  probabilities.
+- Do not write instructions to a language model in a template; the model only fills the notes.

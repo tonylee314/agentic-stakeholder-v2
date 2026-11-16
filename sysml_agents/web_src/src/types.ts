@@ -188,53 +188,51 @@ export interface Persona {
   starters: string[]
 }
 
-// ---- Final report (POST /api/report; contract in docs/REPORT_SPEC.md section 7.2) ----
-export type Prov = "parser" | "model" | "synthesis" | "static"
-export interface TextBlock { type: "text"; text: string; prov: Prov; ids?: string[]; source?: string; ref?: string }
-export interface TableBlock {
-  type: "table"
-  caption?: string
-  columns: string[]
-  rows: { cells: string[]; ids?: string[] }[]
-  prov: "parser"
-  source?: string
+// ---- Final report, version 2 (POST /api/report; contract in docs/REPORT_SPEC.md section 10) ----
+export type Prov = "template" | "static" | "model" | "synthesis" | "parser"
+export interface TextBlock { type: "text"; prov: Prov; text: string; field?: string }
+export interface ListBlock { type: "list"; prov: Prov; items: string[]; field?: string }
+export interface FigureBlock { type: "figure"; prov: "parser"; kind: string; n: number; caption: string; alt: string }
+export interface ReportTable { columns: string[]; rows: string[][] }
+export interface TableBlock { type: "table"; prov: "parser"; id: string; letter: string; title: string; tables: ReportTable[] }
+export type ReportBlock = TextBlock | ListBlock | FigureBlock | TableBlock
+export interface ReportSection {
+  id: string
+  /** Null for the appendix, which is not numbered. */
+  number: number | null
+  title: string
+  appendix: boolean
+  ids: string[]
+  blocks: ReportBlock[]
 }
-export interface EmptyBlock { type: "empty"; text: string; prov: "static" }
-export type ReportBlock = TextBlock | TableBlock | EmptyBlock
-export interface ReportSection { id: string; title: string; purpose?: string; blocks: ReportBlock[] }
-export interface FactSummary {
-  counts: Record<string, number>
-  fact_score: number | null
-  error: string
-  claims_capped?: boolean
-  checked?: boolean
+/** One figure of the report. `elements` are Cytoscape nodes and edges, as the other graphs use them. */
+export interface ReportFigure {
+  kind: string
+  /** Null for a kind this role's report does not place. */
+  n: number | null
+  caption: string
+  alt: string
+  available: boolean
+  layout: string
+  elements: Json[]
 }
-export interface ReportClaim { text: string; verdict: string; ids: string[]; evidence?: string; flags?: string[] }
 export interface Report {
   spec_version: string
   role: string
   header: {
     model_name: string
+    file: string
     source_sha256: string
     analysis_key: string
     analysis_date: string
     report_date: string
     audience: string
-    reader_baseline: string
-    trust: {
-      pillars_validated: string[]
-      pillars_failed: string[]
-      synthesis_validated: boolean
-      synthesis_check?: FactSummary
-      fact_check: FactSummary
-      parser_warnings: number
-      statements: { parser: number; model: number; synthesis: number; parser_share: number }
-    }
+    line: string
   }
   sections: ReportSection[]
-  glossary: { term: string; definition: string }[]
-  provenance: { section: string; prov: "model" | "synthesis"; text: string; ids: string[]; claims: ReportClaim[] }[]
+  figures: Record<string, ReportFigure>
   checks: Record<string, Json>
   usage: { model_calls: number; cached: boolean }
+  /** The finished Markdown export. */
   markdown: string
 }

@@ -1,810 +1,408 @@
-# Final Report specification
+# Final Report specification, version 2
 
-Status: approved by the researcher with all nine recommendations of section 10. The backend is built (2026-11-15): `sysml_agents/report.py`, `POST /api/report`, `python run_sysml.py report`. This file is the contract for the backend and the GUI.
-Evidence references point to [ARTIFACT_EVIDENCE.md](ARTIFACT_EVIDENCE.md): `S01` to `S29` are its source IDs, `E4.2` means its section 4.2.
+Status: approved by the researcher with three trims (section 13). The backend is built (2026-11-16); the UI for version 2 is still to do.
+Version 1 (tables per role, 2026-11-15) is replaced. Its parser helpers, narrative post-processing chain and claim check stay.
+Sample output: [report_samples/](report_samples/) (one report per role for the milk frother, rendered by the code on the mock backend).
+Templates: [../sysml_agents/report_templates/](../sysml_agents/report_templates/). Sources for the structure: [ARTIFACT_EVIDENCE.md](ARTIFACT_EVIDENCE.md), last section.
 
-## 1. What a Final Report is
+## 1. What the report is
 
-One document per role (mechanical engineer `mechanical`, project manager `pm`, systems engineer `se`) per analyzed model.
-It has a fixed skeleton shared by all roles and a fixed list of role sections. Export is Markdown and browser print.
+- A short, figure-led summary of one SysML v2 model for one reader: project manager (`pm`), mechanical engineer (`mechanical`) or systems engineer (`se`).
+- Six sections from the researcher's outline plus "Open points and next steps", then a reference appendix of plain tables.
+- Every sentence is template text filled with parser facts; a model call adds only a few short, checked notes.
+- Readers who want detail use the SysML Lens tabs; the report says what the model holds, in plain words with the technical name in brackets.
+- One editable template per role sets section order, depth, wording and figures. Changing a template needs no code change.
+
+## 2. Three layers
+
+```
+parser.py (unchanged) -> views.py and report.py helpers -> facts dictionary (report_facts.py), plain names (report_names.py)
+                      -> Jinja2 template per role (report_templates/*.md.j2) -> marked Markdown -> blocks (report_render.py) -> report JSON
+                      figures (report_figures.py) come from the same parser data
+```
+
+| Layer | File | Rule |
+|---|---|---|
+| Parser | `sysml_agents/parser.py` | Does not change. |
+| Views and helpers | `sysml_agents/views.py`, the helpers in `sysml_agents/report.py` | `views.py` does not change. `report.py` keeps `part_tree`, `interfaces`, `limit_checks`, `quality_checks`, `gap_list`, `not_in_model` (its rows now also carry `key`, `valued`, `design_hit`, `analysis_hit`), the `Facts` class, `notes_prompt`, `_postprocess`, the claim mapping, `build_report` and `to_markdown`; the v1 section builders (`_b_*`, `SECTIONS`), the glossary and the v1 Markdown renderer are deleted. |
+| Facts | `sysml_agents/report_facts.py` | One function `build_facts(index, final, role, labels, notes, trust) -> dict`. `labels` is `{ref: {label, source}}`. Plain data only (dicts, lists, strings, numbers, booleans, None). Every key in section 3 is always present, empty when the model has nothing. Two extra keys serve the code, not the templates: `entities` (every entity made, by id) and `figure_data` (the figure graphs). |
+| Plain names | `sysml_agents/report_names.py` | Override file, one cached model call, rule labels, guard rails (section 4). |
+| Rendering | `sysml_agents/report_render.py` | The sandboxed environment, the text helpers, the `tracker`, the parser of the marked Markdown, `TemplateError`. |
+| Figures | `sysml_agents/report_figures.py` | The nine figure graphs and their alternative text (section 6). |
+| Templates | `sysml_agents/report_templates/` | `_macros.j2`, `mechanical.md.j2`, `pm.md.j2`, `se.md.j2`, `README.md`, `names/<model file stem>.json`. |
+| `PIPELINE_VERSION` | `sysml_agents/pipeline.py` | Does not change. The report is built from a saved analysis and is not part of the analysis key. |
+
+## 3. The facts dictionary
+
+### 3.1 Entities
+
+Every element a template can name is an **entity**: a dict with at least these keys.
+
+| Key | Type | Meaning | Example |
+|---|---|---|---|
+| `id` | str | Full parser id. Used for tracking and grounding, never printed. | `MilkFrotherModel::Behavior::OverTemp` |
+| `ref` | str | Id without the single root package (the key of the names file). | `Behavior::OverTemp` |
+| `name` | str | Technical name as written in the file. | `OverTemp` |
+| `plain` | str | Plain label (section 4). | `overheating` |
+| `doc` | str | The element's `doc` comment, or `""`. | `""` |
+| `kind` | str | Parser kind. | `attribute def` |
+| `kind_plain` | str | Kind in words, for the names table. | `trigger event` |
+
+An entity used as a satisfier also has `is_system` (true for the system of interest). The entity also carries `source` (the label's source), `owner_name` and `ambiguous` (used for the names table). A connection entity's `id` is the interface element id when the connection is named (`Structure::MilkFrother::heating` exists as an element of kind `interface`), else `<source port id> -> <target port id>`, with the rule label "<from part> to <to part> connection" (that id is not a model element, so it never appears in a section's `ids` or in `labels`).
+
+### 3.2 Keys
+
+"Built from" names the existing function; anything else is a small addition in `report_facts.py`. Examples are the real milk frother values (parser run offline, source SHA-256 `a4758a452d98`, 91 elements, 73 relations, 0 warnings).
+
+| Key | Type | Built from | Example (milk frother) |
+|---|---|---|---|
+| `role`, `audience` | str | request | `pm`, `project manager` |
+| `model` | entity plus `file`, `sha12` | root package; file name; SHA-256 | `MilkFrotherModel`, "milk frother model", doc "System model of a countertop electric milk frother, the design challenge used in the frother_gabm fixation study." |
+| `soi` | entity or None | `views.guess_soi` | `MilkFrother`, "milk frother", doc "The system of interest." |
+| `packages` | list of entity plus `members` (int, direct members), `kinds_text` (str, number words to ten) | `views.package_tree` (the packages inside the single root package; a model whose root holds no package, such as the delivery drone, has none, so its package figure is unavailable), `report._kind_plural` | Requirements: 8 members, "four requirement definitions and four requirements" |
+| `imports` | list of {`name`, `library`} | `views.package_tree()["imports"]` | ScalarValues, ISQ (both library) |
+| `requirements` | list of requirement (next row) | `views.requirement_table`, `report._req_parts` | 4 |
+| requirement | entity plus `defined_by` (entity or None), `subject` (entity: the subject's definition, or None), `limits` (list of entity plus `value`, `unit`), `satisfied_by` (entities with `is_system`), `verified_by` (entities), `has_design`, `verified` (bool), `method` (str, "not stated" or a `VerificationMethodKind` value), `mentions_unlinked` (part entities named as whole words in `doc` that are not linked to it; the v1 consistency rule) | as above, `report._verification_methods` | cleanability: no satisfier, no verifier, `mentions_unlinked` = jug, whisk |
+| `verifications` | list of entity plus `verifies` (requirements), `method` | relations `verify` | FrothTest verifies frothQuality, method "not stated" |
+| `parts` | list of part: the usage as entity (the system row uses its definition; `doc` is the definition's doc when the usage has none) plus `path`, `depth` (0 = system), `is_system`, `definition` (entity), `contains` (part entities), `attributes` (attribute entities), `ports` (port entities), `requirements` (requirements whose satisfy link names this part's usage or definition) | `report.part_tree` | 6: MilkFrother, base, base.controller, jug, whisk, lid |
+| `top_parts` | parts with depth 1 | `part_tree` | base, jug, whisk, lid |
+| `attributes` | design attributes (owned by part, port and item definitions): entity plus `owner` (entity), `value` (str or None), `unit` (str or None: the bracketed unit when the model writes one, as in `10 [kg]`, with `value` then holding `10`; a quantity type alone gives no unit, because the model does not say which), `has_value` | `report._attr_groups` | 11; only `Jug::capacity` = "0.3", unit None |
+| `ports` | list of port: entity plus `owner` (part entity in the tree, else its definition), `port_def` (entity), `conjugated`, `connected` (bool), `connected_to` (port entity with `owner`, or None), `carries` (attribute entities plus `direction` seen from this port, `value`) | elements kind `port`, `report._payload`, relations `connect` | 5 |
+| `open_ports` | ports on part definitions with `connected` false | `views.rule_checks` "is never connected" | `PowerBase::mainsIn`, owner base, port_def PowerPort, carries voltage (in) |
+| `connections` | list: entity plus `named`, `from_part`, `to_part` (top-level part entities), `from_port`, `to_port`, `port_def` (entities), `carries` (attribute entities) | `report.interfaces` kind connection | heating: base.coilOut to jug.heatIn, HeatPort, carries heatFlow; unnamed: base.driveOut to whisk.driveIn, TorquePort, carries torque |
+| `flows` | list: {`id`, `item` (entity), `from_part`, `to_part`, `carries`} | `report.interfaces` kind flow | Milk from jug to whisk, carries volume, temperature |
+| `use_cases` | list: entity plus `subject` (entity), `actors` (entities), `linked_behavior` (entities reached by `includes` or `performs`) | elements kind `use case def`, `use case`; relations `subject`, `actor` | MakeFrothedMilk (doc "The user prepares hot frothed milk for a drink."), CleanFrother (no doc); both link to no behavior |
+| `actors` | list of actor definitions: entity plus `use_cases` | relations `actor`, resolved to the actor's type | User, in both use cases |
+| `stakeholders` | list of entity | elements kind `stakeholder`, `concern`, `concern def` | empty |
+| `state_machines` | list: entity plus `states` (entities), `initial` (state entity or None), `transitions` (list of transition) | `report._state_machines` | FrotherStates: off, heating, frothing, cooldown; initial off |
+| `transitions` | list over all machines: {`from` (state entity or None), `to`, `trigger` (entity or None), `machine`, `is_initial`} in file order | relations `initial`, `transition` | 6: entry to off; off to heating on StartPressed; heating to frothing on TempReached; frothing to cooldown on CycleDone; cooldown to off with no trigger; heating to off on OverTemp |
+| `modes` | all states: entity plus `machine`, `reachable` | `_state_machines`, `rule_checks` | 4, all reachable |
+| `activities` | list: entity plus `steps` (action entities in succession order) | relations `succession` (as `report._activities`) | Froth: fillJug, selectMode, heatAndSpin, serve |
+| `main_activity`, `steps` | the activity with most successions, and its steps | as above | Froth; 4 steps |
+| `interactions` | list | always empty: the parser files `message` under kind `flow`, so a message cannot be told from a flow | empty |
+| `behavior_links` | list of {`kind`, `from`, `to`} | `report._behavior_links` | empty |
+| `equations` | constraint and calculation **definitions**: entity plus `kind` ("constraint" or "calculation", replacing the parser kind), `expression` (str, verbatim; a calculation's return line as `name = expression`), `constants` (number literals in the expression, as written), `inputs`, `output` (entities), `used_in` (usage entities with `owner`), `bound` (list of {`param`, `attribute`, `equation`}), `unbound` (inputs no bind or value reaches in any usage), `is_bound` | `views.parametrics`, `report._unbound_analysis`, relations `bind` | HeatingEnergy `power * time == mass * 3900 * deltaT`, constants [3900], 4 inputs unbound; FoamRatio `ratio = 1 + 0.0004 * rpm * time / 60`, constants [1, 0.0004, 60], ratio bound to MilkFrother.foamRatio |
+| `analysis_cases` | list of entity | elements kind `analysis def`, `analysis` | empty |
+| `limit_checks` | list: {`requirement` (entity), `limit` (entity plus `value`), `attribute` (entity or None), `expression`, `design_value`, `computable` (bool), `result` ("meets", "does not meet" or None), `reason` (None, "no_value", "not_number", "limit_not_number", "no_attribute")} | `report.limit_checks` | 3 rows, none computable; frothQuality tied to foamRatio by `frother.foamRatio >= minVolumeRatio`, reason no_value |
+| `gaps` | gaps for **this role** only: {`ref`, `rank` (1 to 7), `type` (v1 words), `entities`, `params` (rank 4, else empty), `count`, `total` (ranks 6, 7), `text_plain` (one sentence with plain names, built in Python as `plain (Technical)`), `why`} | `report.gap_list`, filtered by `roles` | pm: G1 to G8; mechanical: G1 to G6, G8, G9; se: G1 to G9 |
+| `not_in_model` | rows for this role: {`item`, `short` (plain phrase), `status` (found, partial, not found, not in the model, needs a second model version), `status_plain` (words, with the matched elements by plain name), `detail`} | `report.not_in_model` | pm: 8 rows; "Schedule, milestones, dates" is "not in the model" |
+| `quality` | rows {`n`, `question`, `short`, `count`, `result`} | `report.quality_checks()["rows"]` | Q2 "requirements linked to design", "3 of 4", fail |
+| `counts` | dict of int (below) | `quality_checks()["counts"]` and list lengths | |
+| `figures` | dict kind to {`available` (bool), `alt` (str)} | section 6 | `figures.steps.available` true |
+| `notes` | {`lead` (str), `sections` (dict section id to str), `questions` (list of str)} | section 7; empty on the first render or after a failure | |
+| `trust` | {`pillars_validated` (list), `synthesis_validated`, `fact_check` {`supported`, `total`, `error`, plus `counts`, `fact_score`, `claims_capped`}, `parser_warnings`, `labels` {`override`, `model`, `rule`: the labels named in this report, by source}, `notes_present`, `note_count`} | `final`, `claims.check_claims` | parser_warnings 0 |
+| `synthesis` | str | validated `synthesis.overview`, or `""` | not used by the default templates (question 3 in section 12) |
+
+`counts` keys and milk frother values: `requirements` 4, `requirements_with_design` 3, `requirements_verified` 1, `requirement_hierarchy` 0, `top_parts` 4, `parts` 6, `connections` 2, `flows` 1, `ports` 5 (on part definitions), `ports_all` 5, `ports_connected` 4, `ports_typed` 5, `design_attributes` 11, `design_values` 1, `attributes` 21, `attributes_with_units` 0, `use_cases` 2, `actors` 1, `modes` 4, `modes_reachable` 4, `modes_terminal` 0, `transitions` 6, `steps` 4, `equations` 2, `equations_bound` 1, `limit_checks` 3, `limit_checks_computable` 0, `verifications` 1, `packages` 5, `behavior_links` 0, `key_elements` 60, `documented` 17.
+
+`not_in_model` short phrases (static, in `report_facts.py`): mass properties, coordinate systems, units, tolerances, dimensions, materials, mechanical loads, thermal conditions, electrical power values, interface responsibilities, review analyses, margins, verification methods, verification results, requirement owners, schedule, costs, risk ratings, work breakdown structure, trends, interface approval status, allocation history. Appendix tables show `short` with a capital first letter, not the longer v1 `item` wording.
+`quality` short phrases: requirement hierarchy, requirements linked to design, requirements verified, parts that carry behavior, ports connected, ports and flows typed, units on interface quantities, design values filled in, modes reachable, elements documented, parser read everything.
+
+### 3.3 Text helpers (template globals and filters)
+
+| Helper | Gives | Example |
+|---|---|---|
+| `num(n)` | number word to ten, digits above | `num(4)` "four", `num(11)` "11" |
+| `count(n, word, plural=None)` | number word and noun; "no" for zero | `count(2, "equation")` "two equations"; `count(2, "library", "libraries")` |
+| `words(n, singular, plural)` | the form that agrees with n | `words(1, "is", "are")` "is" |
+| `of(k, n)` | counts in the project-manager style | `of(3, 4)` "3 of 4" |
+| `join_and(items, conj="and")` | "a, b and c" (or "a, b or c") | |
+| filter `cap` | first letter upper case, rest untouched | "foam ratio formula" to "Foam ratio formula" |
+| filter `sentence` | adds a final period when missing | |
+| filter `quote` | curly double quotes | `“Milk shall be frothed to at least double its volume.”` |
+| filter `cell` | escapes `|` and line breaks for a Markdown table cell | |
+| filter `attr` | replaces `"` with `'` inside marker attributes (it replaces Jinja's built-in `attr` filter, which no template uses) | |
+| `tracker` | render-state object (5.3) | |
+
+## 4. Plain names
 
 | Rule | Detail |
 |---|---|
-| Reader baseline | One baseline for all roles: competent in their own discipline, basic modeling literacy. Each SysML term is explained once on first use. No experience levels. |
-| Faithfulness | Every table, count and check is built from the parser (`ModelIndex`) with no model call. The model writes only short narrative fields. |
-| Cost | One narrative call per role, then one claim-check call (`claims.check_claims`) on that text. The first report for a model adds one more claim check, on the system-brief synthesis paragraph; the second and third role find it in the LLM cache. So 3 calls for the first report and 2 for each other role (7 for all three). Nothing else calls a model. |
-| Input | Only validated pillars are used (as in `synthesizer.explain`) and the synthesis only when it validated (`explain` does not check that flag; the report does). |
-| Role views | The role sections are this project's own viewpoints. SysML v2 defines no role viewpoints (S10, E2). Each is documented in section 3 in ISO/IEC/IEEE 42010 terms (S12 clause 6, abstract only). |
-| "Leave out" choices | No source says what a role can skip (E0 finding 8, E3.3, E4.3, E5.3). Every "leave out" choice in this spec is **design judgment, to be tested in the pilot**. |
+| Writing rule | First mention of an element in a section: `plain (Technical)`. Later mentions in the same section: `plain`. The bracket is left out when the plain label equals the name apart from capital letters ("lid", "Lid"). Example: "In frother mode (FrotherStates), overheating (OverTemp) triggers the transition from 'heating' to 'off'." |
+| Modes and use case names | Written in single quotes ('heating'), with the same bracket rule. |
+| Appendix tables | Every cell names an element as `plain (Technical)`, since rows are read alone. |
+| Source order | 1. Override file `sysml_agents/report_templates/names/<model file stem>.json`, edited by the researcher; keys are entity `ref`s. 2. One model call per model, shared by all roles and cached, for elements the override file does not cover; it is skipped when the file covers every element a report can name. 3. A rule that splits the technical name: camel case and underscores to words, lower case, plus a short expansion table (temp to temperature, req to requirement, max to maximum, min to minimum). |
+| Guard rails on model labels | At most four words; letters, spaces, hyphens and apostrophes only (no numbers, no unit symbols, no unit words from a fixed list); not empty; no label shared by two elements, except a usage and the definition it is typed by (jug and Jug), or two usages typed by the same definition. A rejected label falls back to the rule label and is logged in `checks.labels_rejected`. The override file is checked with the same rules, plus "no such element in the model" for a key that matches nothing; a violation is reported in `checks.names_file_violations`, not silently fixed, and the label is still used. The unit words are a fixed list in `report_names.py`. |
+| Model call | Input: one line per element (`ref`, name, kind, doc, owner name). Output: `{"labels": [{"ref": "...", "label": "..."}]}`. First task line `TASK: labels`. At most 200 elements are asked about. The reply is cached with the other model calls. Mock reply in `mock.py` returns the rule labels. A failed call is logged in `checks.labels_error` and the rule labels are used. |
+| Shown to readers | The appendix table "Terms and plain names used in this report" lists every label used in the report with its technical name, kind and source ("researcher", "model" or "name rule"). |
+| Research record | `trust.labels` counts the labels named in the report by source; RQ1 reports the count, the share from the model, and the labels the researcher corrected. |
 
-## 2. Shared skeleton (identical for every role)
+## 5. Template language
 
-Section ids are stable; the GUI, the export and the study logs use them.
+### 5.1 Environment
 
-| # | id | Title | Built by | Content | Evidence |
-|---|---|---|---|---|---|
-| 0 | `header` | (no title) | parser and pipeline metadata | Model file name, source SHA-256 (first 12 hex), analysis key, analysis date (`final["created"]`), report date, audience label, reader-baseline line, trust block (2.1) | S12 clause 6 (stakeholder named); S16 App A (trust items) |
-| 1 | `bottom_line` | Bottom line | model | At most 3 sentences, 60 words: what the system is, the state of the model for this role, the first thing to act on | S15 1.2 p.6 (explanations are selected). Sentence count is design judgment (E8) |
-| 2 | `system_brief` | The system in brief | parser plus synthesis | Fact strip (parser) and one synthesis paragraph, the same text for every role (2.2) | S12 Introduction; design judgment |
-| 3 | role sections | (per role, section 4) | parser, plus one optional model sentence each | Tables and counts | per section |
-| 4 | `not_in_model` | Not in the model | parser | Role checklist of information the role's documents need, each item marked found, partial or not found (2.3) | E0 findings 2, 3, 5; E10 bullet 2 |
-| 5 | `next` | Next actions and questions | parser (actions) plus model (questions) | Up to 5 next actions from the ranked gap list (templates, 2.4) and 2 to 4 questions. Title for ME and PM: "Next actions and questions for the systems engineer". Title for SE: "Next actions and questions for the model author" | S15 1.2 (explanation is social); S09 (PM and SE communication) |
-| 6 | `glossary` | Terms used in this report | static dictionary | Only the SysML terms that appear in this report, from the fixed dictionary in 2.5 | S23 abstract (notation and domain readings interfere) |
-| 7 | `provenance` | About this report | parser | Appendix: every model-written and synthesis block with its element ids and fact-check verdicts | section 6 |
+`jinja2.sandbox.SandboxedEnvironment(loader=FileSystemLoader(report_templates), undefined=StrictUndefined, autoescape=False, trim_blocks=True, lstrip_blocks=True)`.
+Jinja2 (3.1 or later; the templates use `loop.previtem`, the `in` test and `sum(start=[])`) is a new line in `requirements_sysml.txt`.
+A missing key or a typo raises `UndefinedError`; the backend reports it as `template error in <file>, line <n>: <message>` in `checks.template_error` (the file is the innermost template, so an error in `_macros.j2` names that file) and returns no report body (`sections` is empty, the Markdown holds the message). A syntax error and any other render error are reported the same way. Attributes that start with `_` are blocked by the sandbox, so facts and helpers never use such names.
 
-### 2.1 Header trust block
+### 5.2 Macros in `_macros.j2`
 
-| Field | Source |
+Templates load them with `{% import "_macros.j2" as m with context %}`. Because `trim_blocks` removes the newline after a block tag, a line that ends in `{% endif %}` or `{% endfor %}` and is followed by more text of the same paragraph ends its conditional text with a space (`...quote }} {% endif %}`); the parser joins lines with one space.
+
+| Macro | Prints | Notes |
+|---|---|---|
+| `n(x, noun="")` | `plain noun (Technical)` the first time in the section, then `plain noun` | records `x.id` for the section |
+| `nn(xs, noun, article, conj)` | a joined list of `n` | `nn(top_parts, "", "the")` gives "the power base (base), the jug, the whisk and the lid" |
+| `full(x)` | always `plain (Technical)` | appendix cells |
+| `q(x)`, `qq(xs)` | 'plain' in single quotes, same bracket rule | modes and use case names |
+| `who(x)`, `who_list(xs)` | "the milk frother as a whole" for the system of interest, else "the lid" | satisfy links |
+| `term(key, form="")` | the term only (trim 1, section 13); it records the term, and the Terms table in the appendix lists its definition | definitions in `TERMS` inside `_macros.j2`, editable |
+| `value(a)` | "0.3, with no unit stated" or "0.3 kg" | |
+| `section(id, title)` | a section marker | ids below. Every marker macro puts the marker on a line of its own, whatever precedes it |
+| `fixed()` | a static marker for the next paragraph | |
+| `fig_ref(kind)` | "Figure 3" | number assigned at first reference or placement |
+| `figure(kind, caption="")` | a figure marker, or nothing when `figures[kind].available` is false | captions in `CAPTIONS`, editable |
+| `lead()`, `note(section_id)`, `questions(intro)` | the model notes with a note marker, or nothing | |
+| `table(id, title)` (call block), `table_ref(id)` | an appendix table marker and the Markdown table; "Appendix table C" | letters from `tracker.set_appendix([...])` |
+| `gap_action(rank, gaps, detail=False)` | one plain instruction per gap rank | |
+| `gap_text(g)` | the plain sentence of a gap for an appendix table, and records the elements it names | keeps the Terms and plain names table complete |
+| `names_table()`, `about_table()` | the two shared closing tables | |
+
+Section ids: `summary`, `context`, `requirements`, `structure`, `behavior`, `analysis`, `open_points`, `appendix`. Body sections are numbered by the backend in the order they appear; the appendix is not numbered.
+
+### 5.3 The `tracker` object
+
+A plain Python object in the render context. Methods return `""` or a value.
+
+| Method | Returns |
 |---|---|
-| Pillars validated, e.g. "4 of 4 (requirements, structure, behavior, packages)" | `final["pillars"][p]["validated"]` |
-| Synthesis validated (yes or no) | `final["synthesis"]["validated"]` |
-| Fact check of the model-written text: "N of M claims supported (score S)", or "fact check unavailable" | `check_claims(...)["counts"]`, `["fact_score"]`, `["error"]` |
-| Fact check of the system-brief synthesis paragraph, once per model (same format; "unavailable" when the check fails) | `check_claims` on the paragraph, recorded as `trust.synthesis_check` |
-| Parser warnings: count, with "constructs the parser could not read are listed in the validation details" | `len(index.warnings)` |
-| Statements built from the model file: "P of T" | computed (6.2) |
-| Fixed line: "Tables and counts come straight from the model file. Text marked *written by the model* was checked claim by claim." | static |
+| `start_section(id)` | `""`; resets first-mention tracking; starts a new id set for the section |
+| `first_mention(id)` | true the first time an id is named in the current section; records the id |
+| `first_term(key)` | true the first time a term is used in the report; records the key (`term()` calls it for the record only) |
+| `figure_number(kind)` | the figure's number (1, 2, ...), assigned on first call |
+| `set_appendix(ids)`, `table_letter(id)` | `""`; the letter of a table id in that list (A, B, ...); an unknown id raises an error |
+| `used_terms()`, `mentioned_labels()` | term keys used so far; label rows {`plain`, `name`, `kind_plain`, `source`} for ids named so far, in order of first mention. `name` adds the owner, as in "time (in HeatingEnergy)", when another element of the model has the same technical name. |
 
-This block replaces the plan's PM-only section "How far to trust this report" and is shown to every role.
+### 5.4 The rendered intermediate format
 
-### 2.2 System in brief
+The template renders Markdown with marker lines. A marker is a whole line: `<!--@kind key="value" ...-->`. The backend:
 
-| Part | Content | Source | Empty state |
-|---|---|---|---|
-| System of interest | Name and description | `views.guess_soi`, then `Element.name`, `Element.doc` | "The parser could not identify a system of interest." |
-| Top-level parts | Names of the direct part usages of the system of interest | `Element.children` of the system of interest, kind `part` | "No parts under the system of interest." |
-| Operating steps | The action chain of the action definition with the most successions, in order | `index.relations` kind `succession` (as in `views_text.behavior_view`) | Fall back to `synthesis.operational_story` (tagged `synthesis`); if absent, "The model defines no operating sequence." |
-| Uses | Use case names and their actors | elements kind `use case def`, `use case`; children kind `actor` | "No use cases in this model." |
-| Overview paragraph | `synthesis.soi.purpose` and `synthesis.overview` | `final["synthesis"]["output"]`, tagged `synthesis` | Omitted when the synthesis did not validate; the header says so |
+1. Collapses runs of blank lines to one and strips trailing spaces.
+2. Splits at `<!--@section` markers. Text before the first one is an error.
+3. Inside a section, splits at blank lines and marker lines. Each paragraph becomes a block; line breaks inside a paragraph become spaces and runs of spaces one; a line starting with `- ` ends the paragraph before it, and a run of such lines becomes a list block.
+4. Gives each block a provenance from the marker line directly before it.
 
-### 2.3 Not in the model (role checklist)
+| Marker | Block | Provenance |
+|---|---|---|
+| `<!--@section id="requirements" title="Requirements and traceability"-->` | starts a section | |
+| (none) | paragraph or list | `template` (template text filled from parser facts) |
+| `<!--@static-->` | next paragraph | `static` (fixed words) |
+| `<!--@note field="lead"-->`, `field="section.<id>"`, `field="questions"` | next paragraph or list (for questions, the intro line and the list that follows it, two blocks) | `model` (model-written note) |
+| `<!--@synthesis-->` | next paragraph | `synthesis` (validated synthesis text; the parser reads it, no template prints one) |
+| `<!--@figure kind="connections" n="4" caption="..." alt="..."-->` | figure | `parser` |
+| `<!--@table id="requirements" letter="A" title="..."-->` then one or more Markdown tables separated by a blank line | table | `parser` |
 
-One table per report: Item, Found in the model, Matched elements, Why this role needs it (static text), Evidence.
-Detection is mechanical and looks only at **design attributes** (attributes owned by part, port and item definitions) and **analysis
-parameters** (attributes owned by constraints and calculations). Requirement limits are excluded; they appear in the requirement tables.
+Each section also carries `ids`: every entity id named in it through `n`, `nn`, `q`, `full` or `who` (from the tracker). The note scope check (section 7) uses the union of the body sections.
 
-- **found**: a design attribute whose name or type matches the item's keywords has a value. A name matches when one of its camel-case segments (case-insensitive) equals a keyword or starts with it, so `temp` finds `temperature` and `targetTemp`. Only the owner and rationale row also searches requirement attributes;
-- **partial**: matches exist but have no value, or exist only as analysis parameters;
-- **not found**: no match. The report says "not found", never "absent", because keyword matching can miss differently named data.
-- "never in a model" items are always shown as "not in the model". Matched element ids are always shown so the reader can check.
+Example of rendered intermediate text (start of the project manager report):
 
-| Item | Keywords or rule | ME | PM | SE | Evidence |
-|---|---|---|---|---|---|
-| Mass properties | `mass`, `weight`, `inertia`; or type ending `MassValue` | yes | yes | | S01 App L 3.2.1; S06 Table 10 |
-| Coordinate systems | `coordinate`, `frame`, `origin`, `axis` | yes | | | S01 App L 3.1.3 |
-| Units | count of attributes typed by a quantity type (ISQ, SI, or a type ending `Value`) against all attributes | yes | | yes | S01 App L 3.1.4; S06 Table 29 |
-| Tolerances | `tolerance`, `tol` | yes | | | S01 App L 3.1.4 |
-| Dimensions | `length`, `width`, `height`, `diameter`, `radius`, `thickness` | yes | | | S02 Table G-6 entrance 6 (preliminary drawing tree) |
-| Materials | `material`; description text is not searched | yes | | | S02 Table G-7 criterion 13 |
-| Structural and mechanical loads | `load`, `force`, `torque`, `stress`, `stiffness`, `pressure` | yes | | | S01 App L 3.2; S05 PDR, CDR |
-| Thermal and environments | `temp`, `heat`, `thermal`, `environment`, `humidity`, `vibration` | yes | | | S01 App L 3.2; S05 |
-| Electrical power | `voltage`, `current`, `power` | yes | | | S01 App L 3.2 |
-| Interface responsibilities | never in a model | yes | | yes | S01 App L 3.1.2 |
-| Analyses expected at review (stress, thermal, margins) | never in a model; the row lists the model's constraints and calculations as "what the model has" | yes | | | S05; S02 Table G-7 criterion 13 |
-| Margins and allowances | `margin`, `allowance`, `contingency` | yes | yes | | S01 App J 7.4; S04 p.169 |
-| Verification method | see `se.trace` (4.3) | | | yes | S01 Table D-1 |
-| Verification success criteria, facility, phase, performing organization, results | never in a model | yes (results only) | | yes | S01 Table D-1 |
-| Requirement owner, rationale, verification lead and level | `owner`, `rationale` attributes | | | yes | S01 Table 4.2-2 |
-| Schedule, milestones, dates | never in a model | | yes | | S03 App H 2.3 to 2.5 |
-| Cost, budget, staffing | never in a model | | yes | | S03 App H 2.3 to 2.5 |
-| Risk likelihood, consequence, owner, closure date, mitigation | never in a model | | yes | | S08 2.3.4 |
-| Work breakdown structure | never in a model; the part tree is not the WBS | | yes | | S03 App H 2.2; S06 p.17 |
-| Trends (requirement, interface, verification) | always "needs a second model version" | | yes | | S03 App H; S04 p.169 |
-| ICD approval status, TBD and TBR burn-down | never in a model; design attributes without values are shown as a proxy count | | yes | yes | S04 p.169; S02 Table G-6 criterion 13 |
-| Allocation history | needs model versions | | | yes | S07 p.111 |
+```
+<!--@section id="summary" title="Executive summary and model organization"-->
+<!--@note field="lead"-->
+The model gives a clear outline of a countertop milk frother: ...
 
-### 2.4 Gap list, ranking rule and next-action templates
+This report summarizes the model of the milk frother (MilkFrother), written in SysML v2 text in the file
+milk_frother.sysml.
+...
+<!--@figure kind="package" n="1" caption="How the model is organized into packages (package diagram)" alt="Package diagram. ..."-->
+```
 
-All roles share one parser-built gap list (`G1`, `G2`, ...). The PM sees it as a table (`pm.gaps`); every role's `next` section shows the
-top five after the role filter. Gaps are **model gaps, not risks**: they carry no likelihood, consequence, owner or date (S08 2.3.4, E5.2).
+### 5.5 Render sequence
 
-**Ranking rule (printed in the report under the gap table):** by gap type in the order below, then by source line. The order is design
-judgment: a requirement with no design element has nothing accountable for it; one with no verification case has no planned evidence; an
-open port blocks integration; unbound analysis inputs block sizing; missing values are the most numerous and least specific.
+1. `build_facts` with empty `notes`; render once (first pass). Its mentioned ids define what the notes may cite.
+2. The notes call (section 7) and its checks. `trust.labels` is then set from the labels the first pass named.
+3. Render again with the checked `notes` and `trust`. Rendering is deterministic, so the two passes differ only in the note blocks and the "About this report" table.
 
-| Rank | Gap type | Detection | Next-action template (ME and PM add the prefix "Ask the systems engineer to") | ME | PM | SE |
+## 6. Figures
+
+All figures are drawn from parser data with no model call. The GUI renders them with the existing Cytoscape style (`web_src/src/components/graph.tsx`, `lib/graph-style.ts`) as a static image (`cy.png`, light palette, white background) for screen and print. Edge labels are drawn on the arrows, and a requirement nothing meets has a dashed outline. Each figure is laid out in the layouts `layout` names and in the others that suit it (layers left to right, top to bottom, and a force layout for figures with a cycle or boxes inside boxes); the picture with the fewest faults is kept: labels on boxes or on other labels, lines through boxes they do not join, crossing lines, then lines bent far to avoid those. Lines are bent sideways only as far as needed to clear boxes and labels. How: `web_src/README.md`. The Markdown export keeps the caption: `*Figure 4. Connections between the parts of the milk frother (internal block diagram).*`
+
+| Kind | SysML diagram | Built from | Available when | Default caption (`CAPTIONS`) | Alternative text pattern (`figures.<kind>.alt`) | Frother alternative text |
 |---|---|---|---|---|---|---|
-| 1 | Requirement not satisfied | `requirement_table` row with empty `satisfied_by` | "add a satisfy link from a part to {req}, or record why none applies" | yes | yes | yes |
-| 2 | Requirement not verified | `satisfied_by` not empty and `verified_by` empty (a requirement with neither is listed once, as rank 1) | "add a verification case for {req} and name its method" | yes | yes | yes |
-| 3 | Port never connected | `rule_checks` item "is never connected" | "connect {part}.{port} or state what it connects to outside the system" | yes | yes | yes |
-| 4 | Analysis input not bound | constraint or calc usage whose definition's `in` parameters have no `bind` relation | "bind {params} of {usage} to design attributes" | yes | yes | yes |
-| 5 | Behavior not linked to structure | no relation of kind `performs`, `exhibits` or `allocate` in the model | "assign actions or states to the parts that carry them" | | yes | yes |
-| 6 | Design attributes without values (one aggregated gap) | design attributes with `value` None | "give values with units to {first five names}" | yes | yes | yes |
-| 7 | No units (one aggregated gap) | all attributes (design, analysis and requirement limits) not typed by a quantity type | "type attributes with quantity types so units are stated" | yes | | yes |
+| `package` | package | new `package_figure(index)` in `report.py` from `views.package_tree`: packages to depth 2, member count in each label | the model has a package | How the model is organized into packages (package diagram) | "Package diagram. The model {root} holds {n} packages: {list with member counts}." | "Package diagram. The model MilkFrotherModel holds five packages: Requirements (8 elements), Structure (10), Parametrics (3), Behavior (9) and Traceability (1)." |
+| `context` | use case, with context | new `context_figure(index, soi)` in `report.py`: system box with the use cases inside, actors outside, open ports on the boundary | a use case or an actor exists | The {system}, its users and their goals (context and use case diagram) | "Context diagram. {system} with actors {list} and use cases {list}; ports not connected: {list}." | "Context diagram. MilkFrother with actor User and use cases MakeFrothedMilk and CleanFrother; port not connected: mainsIn on base." |
+| `trace` | requirement | `views.trace_graph`, requirement definitions folded into their usages. Each arrow is labeled in plain words: "meets" for a satisfy link (green, dashed), "checks" for a verify link (pink, dashed). A requirement no design element meets has a dashed outline and the line "no design element" under its name | a requirement exists | Requirements, the design elements that meet them and the checks planned for them; a dashed outline marks a requirement no design element meets (requirement diagram) | "Requirement diagram. {n} requirements. {name}: satisfied by {x}, verified by {y}; ..." | "Requirement diagram. Four requirements. frothQuality: satisfied by MilkFrother, verified by FrothTest; cycleTime: satisfied by MilkFrother, not verified; surfaceTemp: satisfied by Lid, not verified; cleanability: no links." |
+| `parts` | block definition | `views.bdd`, filtered to the definitions in the part tree | `parts` has more than one row | The parts of the {system} (block definition diagram) | "Block definition diagram. {system} is made of {parts with definitions}." | "Block definition diagram. MilkFrother is made of base (PowerBase, which contains controller), jug (Jug), whisk (MagneticWhisk) and lid (Lid)." |
+| `connections` | internal block | `views.ibd(index, soi)`. Used by the mechanical and systems engineer reports; layout `dagre-lr` (layers left to right) unless another layout has fewer faults | a connection or flow exists | Connections between the parts of the {system} (internal block diagram) | "Internal block diagram. {each link: from part.port to part.port, what crosses}; not connected: {ports}." | "Internal block diagram. base.coilOut to jug.heatIn (heating, HeatPort); base.driveOut to whisk.driveIn (TorquePort); Milk flows from jug to whisk; not connected: base.mainsIn." |
+| `flows` | none (a plain flow picture) | new `_flows` in `report_figures.py` from the facts `top_parts`, `connections`, `flows` and `open_ports`: one box per top-level part of the system of interest, one arrow per connection or flow between parts (an end inside a top-level part is drawn on that part), labeled in plain words with what passes (the carried attributes, the port definition if none, or the flowing item), and each inlet nothing is connected to as a short dashed stub labeled with its plain name and "not connected". No ports and no nesting. Layout `dagre-lr`. Used by the project manager report instead of `connections` | a connection or flow exists between top-level parts | What passes between the parts of the {system} | "Flow diagram. {system} has {n} parts: {list}. {part} passes {what} to {part}; ...; not connected: {port} on {part}." | "Flow diagram. MilkFrother has four parts: base, jug, whisk and lid. base passes heatFlow to jug; base passes torque to whisk; jug passes Milk to whisk; not connected: mainsIn on base." |
+| `modes` | state machine | `views.behavior_graph`: state definitions, states, `initial` and `transition` edges. Layout `dagre-lr` is tried first; modes that return to the start are also tried as a force layout, which closes the circle up and reads best at column width | a state machine exists | Operating modes of the {system} and what switches between them (state machine diagram) | "State machine diagram. {machine} starts in {s}. {from} to {to} on {trigger}; ..." | "State machine diagram. FrotherStates starts in off. off to heating on StartPressed; heating to frothing on TempReached; frothing to cooldown on CycleDone; cooldown to off; heating to off on OverTemp." |
+| `steps` | activity | `views.behavior_graph`: action definitions, actions and `succession` edges | an activity has a succession | Steps of the {activity} in order (activity diagram) | "Activity diagram. {activity}: {step} then {step} ..." | "Activity diagram. Froth: fillJug then selectMode then heatAndSpin then serve." |
+| `equations` | parametric | new `equation_figure(index)` in `report.py` from `views.parametrics`: definitions with their expression, usages, bind edges to design attributes, unbound inputs drawn hollow | an equation exists | Equations in the model and the design values they are tied to (parametric diagram) | "Parametric diagram. {equation}: {expression}; {bound or not bound} ..." | "Parametric diagram. HeatingEnergy: power * time == mass * 3900 * deltaT, no input bound; FoamRatio: ratio = 1 + 0.0004 * rpm * time / 60, ratio bound to MilkFrother.foamRatio." |
 
-The "why this kind of gap matters" column of `pm.gaps` uses the clause for that type from the ranking-rule paragraph (static text). Types 5 and 7 have no clause in the paragraph above, so the report uses: "Behavior that no part carries has no accountable owner." and "Without quantity types the units of a value are not stated."
-
-### 2.5 Glossary dictionary (static)
-
-An entry is included only if its term appears in the rendered report. Definitions are fixed and identical for all roles.
-
-| Term | Definition |
+| Case | What the template prints instead of the figure |
 |---|---|
-| part definition, part | A part definition is a reusable kind of component; a part is one use of it inside something else (the jug is a part defined by Jug). |
-| attribute | A named property of a part or port, optionally with a value. |
-| port | A named point on a part's boundary where something crosses. |
-| port definition | The kind of a port: what it carries and in which direction. |
-| conjugated port | A port that mirrors its definition, so what flows out of the definition flows in here. |
-| connection, interface | A link between two ports; an interface is a connection with a name. |
-| flow | Something (an item) that moves from one part to another. |
-| item | A thing that moves or is stored, such as milk. |
-| requirement | A statement the system shall meet, optionally with limit values. |
-| satisfy | A link saying which design element is meant to meet a requirement. |
-| verification case | A planned check that a requirement is met. |
-| verify | A link from a verification case to the requirement it checks. |
-| constraint | An equation or condition that values must obey. |
-| calculation | A formula that computes a value from inputs. |
-| bind | A link that makes two values equal, such as a formula output and a part attribute. |
-| state, transition, trigger | A state is an operating mode; a transition moves between modes when its trigger event occurs. |
-| action | A step of behavior; actions in sequence form an activity. |
-| use case | A goal a user reaches with the system. |
-| package | A folder that groups model elements. |
+| No use case and no actor | "The model defines no actors or use cases, so it does not say who uses the system or for what." |
+| No requirement | "The model holds no requirements, so there is nothing to trace." |
+| No parts under a system of interest | "The model defines no parts under a system of interest, so no structure figures are shown." |
+| No connection or flow | "The model defines no connections or flows between parts." |
+| No steps and no modes | "The model defines no steps or operating modes, so no behavior figure is shown." |
+| No equation | "The model contains no equations." |
+| Sequence diagram | Never drawn: `interactions` is always empty (the parser files messages as flows). Only the systems engineer report says so: "The model defines no messages between parts, so no sequence diagram (...) is drawn." |
 
-## 3. Role viewpoints in ISO 42010 terms
+## 7. Short model notes
 
-These are this project's own viewpoints, not standard ones (S10 defines none). Recorded as stakeholder, concerns and what the view shows.
-
-| Role | Stakeholder | Concerns (decisions made with the model) | View shows | Model kinds used |
-|---|---|---|---|---|
-| ME | Mechanical engineer designing parts of the system | Which parts and boundaries to design; what crosses each boundary; which limits apply to which part; which equations size what; what physical data is missing (E4.1) | Product breakdown, interface matrix, requirements by part, equations and limit checks, short mode table | structure, requirements, parametrics, state machine |
-| PM | Project manager responsible for scope and reviews | Is the model's scope covered by design elements and verification; what must be added before a review; which parts depend on each other; what to ask the SE (E5.1) | Counts, requirement scorecard, review readiness checks, ranked model gaps, part dependencies | requirements, structure (top level only) |
-| SE | Systems engineer who owns the model | Where traceability, interfaces and behavior are incomplete or inconsistent; which quality checks fail; what to edit next (E3.1) | Traceability matrix, interface inventory, behavior, consistency findings, quality checklist, package organization | all |
-
-## 4. Role sections
-
-"Source" names the parser field or function. "New helper" means a pure parser function the implementer adds to `report.py` (list in 7.1).
-Each role section may also carry one model-written sentence (`section_notes`, section 5); the tables never depend on it.
-The persona files list each role's section ids in order under `report_sections`.
-
-### 4.1 Mechanical engineer
-
-Sections: `me.parts`, `me.interfaces`, `me.requirements`, `me.equations`, `me.modes`.
-Leave out (design judgment): package organization, use case detail, model-quality checklist, validation mechanics.
-
-| id | Title | Purpose | Evidence |
-|---|---|---|---|
-| `me.parts` | Parts and their properties | Show the product breakdown and every value the model gives for each part | S01 4.2, App G Fig G.3-1; S06 Tables 20, 21 (E4.2 rows 1, 2) |
-| `me.interfaces` | What crosses each boundary | Show every part-to-part interface and every open port | S01 App L 3.1.1, 3.2; S06 Tables 28, 29; S10 interconnection and grid views; matrix, not N2 (E0 finding 10) |
-| `me.requirements` | Requirements on each part | Show which limits apply to which part and whether each is verified | S01 Table D-1 (E4.2 row 6) |
-| `me.equations` | Equations and limit checks | Show the equations, what they are bound to, and whether any limit can be checked | S01 App J 7.4; S06 Tables 8 to 10 (E4.2 rows 7, 8); E7 "margin check only when the model states a limit" |
-| `me.modes` | Operating modes | Short list of modes and triggers that can act on hardware | S02 Table G-7 entrance 6.e, weak (E7: "keep, but short") |
-
-**`me.parts`**
-
-| Column | Source | Notes |
-|---|---|---|
-| Part (path from the system of interest, e.g. `base.controller`) | new helper `part_tree(index, soi)`: same walk as `views.ibd` `expand` | First row is the system of interest itself |
-| Defined by | `typed_by` relation (`views._type_def`) | |
-| Contains | children kind `part` | |
-| Attributes | children kind `attribute` of the part definition: `name = value`, or `name (no value)`; type shown when not `Real` or `Integer` | Never add a unit the model does not state |
-| Ports | children kind `port` | |
-| Description | `Element.doc` of the part definition | |
-| Count line | "N parts; A part attributes, V with a value; U typed with units" | parser |
-| Outside the system tree | part usages and part definitions not under the system of interest, one line each with their role (actor, analysis context) | parser |
-
-Empty state: "The model defines no parts under the system of interest."
-
-**`me.interfaces`**
-
-1. Interface matrix: rows and columns are the top-level parts; a cell lists what crosses from row to column: the connection name, the port pair and the port definition name (for example "heating: coilOut to heatIn (HeatPort)"), or the item name and "(flow)". Empty cells
-   stay blank. Source: new helper `interfaces(index, soi)` from relations kind `connect` and `flow`, mapping `src_part` and `dst_part` (or
-   `src` and `dst` for part-to-part flows) up to the top-level part.
-2. Interface list:
-
-| Column | Source |
-|---|---|
-| From (part.port) | `Relation.src_part`, `Relation.src` |
-| To (part.port, "conjugated" when `Element.conjugated`) | `Relation.dst_part`, `Relation.dst` |
-| Name | `Relation.label` for `connect`; "(unnamed)" otherwise |
-| Kind (connection or flow) | `Relation.kind` |
-| What crosses | port definition attributes with direction and value (`Element.direction`, `Element.value`), or the flow item and its attributes |
-| Port definition | `Element.type` of the port |
-
-3. Open ports: part.port, port definition, what it would carry. Source: `views.rule_checks` items "is never connected".
-
-No interface-type labels (mechanical, fluid, power, signal) are inferred from names; the port definition name is shown instead.
-Empty states: "No connections or flows between parts are modeled." and "Every port is connected."
-
-**`me.requirements`**: grouped by satisfying element; a group "No part assigned" holds unsatisfied requirements.
-
-| Column | Source |
-|---|---|
-| Assigned to | `requirement_table` `satisfied_by` (shown by part path when the satisfier is the definition of a part in the tree) |
-| Requirement | `name` |
-| Statement | `doc` |
-| Limit | `limits` |
-| Verified by | `verified_by` names, or "not verified" |
-| Verification method | same rule as `se.trace`; "not stated" when the model names none |
-
-Do not show the `status` field: in `requirement_table` "satisfied" means satisfied **and** verified, which a reader will misread.
-A line under the table names tree parts that have no requirement. Empty state: "The model has no requirements."
-
-**`me.equations`**
-
-| Column | Source |
-|---|---|
-| Name | `views.parametrics` row `name` |
-| Kind (constraint or calculation) | row `kind` |
-| Equation | the expression line from row `body` (`views.snippet`), verbatim; a calculation's `return` line is shown as `name = expression` |
-| Inputs, output | row `params` with `dir` |
-| Used in | usages typed by the definition (`typed_by`) |
-| Bound to design attributes | `parametrics()["binds"]`; each unbound input listed as "not bound" |
-
-Limit checks (new helper `limit_checks(index)`), one row per requirement limit:
-
-| Column | Rule |
-|---|---|
-| Requirement, limit | `requirement_table` `limits` |
-| Constrained attribute | read the requirement's constraint text (`views.snippet` of its child of kind `constraint`) for `<subject>.<attr> <op> <limit>`; resolve `<attr>` on the subject's definition; else "no constraint names a design attribute" |
-| Design value | the attribute's `value`, or "none" |
-| Check | "meets" or "does not meet" only when both sides are plain numbers and the operator is `<`, `<=`, `>`, `>=` or `==`; otherwise "not computable" with the reason |
-
-Constants inside equations are shown verbatim and never interpreted (for example `3900` is not called a specific heat).
-Empty states: "The model has no constraints or calculations." and "No requirement states a limit value."
-
-**`me.modes`**: one table From, Trigger, To from relations kind `initial` and `transition` (`views_text.behavior_view` logic).
-Line under it: "No state or action is assigned to a part" when there is no `performs`, `exhibits` or `allocate` relation.
-Empty state: "The model defines no operating modes."
-
-### 4.2 Project manager
-
-Sections: `pm.scope`, `pm.scorecard`, `pm.readiness`, `pm.gaps`, `pm.dependencies`.
-Leave out (design judgment): equations and values, port attribute detail, state-machine detail, package organization.
-**Counts only.** No dates, costs, percentages of completion, probabilities, likelihood, consequence or status colors anywhere in a PM report.
-Colors need project thresholds the model lacks (S01 6.7.1.2, E5.2); trends need two versions (E0 finding 4). Counts are written "3 of 4".
-
-| id | Title | Purpose | Evidence |
-|---|---|---|---|
-| `pm.scope` | Scope at a glance | Counts of what the model contains, with the note "This is the model's structure, not a work breakdown structure." | S03 App H 1.3, 2.2; S06 p.17 (E5.2 row 1) |
-| `pm.scorecard` | Requirements scorecard | Which requirements have a design element and a verification case; snapshot only | S01 6.7.1.2; S03 App H; S04 p.169 (E5.2 rows 3 to 6) |
-| `pm.readiness` | Review readiness checks | Allocated-baseline tests a review asks about, as counts | S07 3.4 pp.67-71 (E5.2 row 11); S02 Table G-6 |
-| `pm.gaps` | Model gaps, ranked | The shared gap list with its stated ranking rule; not risks | S08 2.3.4 (E5.2 rows 9, 10; E7 "rename model gaps") |
-| `pm.dependencies` | Which parts depend on which | Top-level parts and what each receives from and gives to the others | S03 App H interface trends, weak (E7: "keep as a derived view") |
-
-| Section | Content and source | Empty state |
-|---|---|---|
-| `pm.scope` | Table Item, Count, Names (names only when 6 or fewer): top-level parts; all parts in the tree (`part_tree`); requirements (`requirement_table` rows); interfaces (relations `connect` plus `flow`); verification cases (kinds `verification def`, `verification`); use cases; operating modes (states). Line: "Counts as of this model file. Trends need a second model version." | "The model contains no parts or requirements." |
-| `pm.scorecard` | Table Requirement, Statement, Design element assigned (yes, with names), Verification case (yes, with names). Totals row: both, design element only, verification only, neither. Source: `requirement_table` `satisfied_by`, `verified_by`. | "The model has no requirements." |
-| `pm.readiness` | Table Check, Count, Complete (yes or no). Rows: requirements with a design element; requirements with a verification case; ports connected (ports on part definitions, as in `rule_checks`); ports typed by a port definition; design attributes with a value (TBD proxy, S02 Table G-6 criterion 13); behavior linked to parts. Source: new helper `quality_checks(index)`, shared with `se.quality`. | Rows with a zero denominator show "not applicable". |
-| `pm.gaps` | Table Rank, Gap, Elements (names), Gap type, Why this kind of gap matters (static, 2.4). Ranking rule printed under the table. "Why it matters here" is not a column: a table holds parser content only, so each model `gap_notes` entry (top 3 only) is a separate model-written line under the table, labeled with its G number. Source: new helper `gap_list(index)` filtered to PM types. | "The parser found no model gaps of the listed kinds." |
-| `pm.dependencies` | Table Part, Receives from, Gives to (part names, and what crosses in plain words: the item name or port definition name). Source: `interfaces(index, soi)` rolled up to top-level parts. | "No connections or flows between parts are modeled." |
-
-### 4.3 Systems engineer
-
-Sections: `se.trace`, `se.interfaces`, `se.behavior`, `se.consistency`, `se.quality`, `se.packages`.
-Leave out (design judgment): plain-language restatement of what the tables show. The SE owns the model, so little else is left out (E3.3).
-
-| id | Title | Purpose | Evidence |
-|---|---|---|---|
-| `se.trace` | Traceability matrix | Every requirement with its links, orphan flags and a verification method column | S01 Table D-1; S07 p.111; S10 grid view (E3.2 rows 1 to 4; E7 "add verification method column") |
-| `se.interfaces` | Interface inventory and port checks | Every port with type, payload, connection and checks | S06 Table 29; S01 App L (E3.2 rows 5 to 7) |
-| `se.behavior` | Behavior | States, transitions, triggers, reachability, activities, use cases and their links | S10 state transition and action flow views (E3.2 row 12) |
-| `se.consistency` | Cross-view consistency findings | Disagreements between requirements, structure, behavior and parametrics | S12 clause 6.9; S06 Tables 19, 22; S02 Table G-6 criteria 2, 3 (E3.2 rows 8, 9, 14) |
-| `se.quality` | Model-quality checklist | Pass or fail against model-completeness questions | S06 Tables 19, 22, 29; S02 Table G-6 criterion 13; S28 as precedent only (E0 finding 6; E7) |
-| `se.packages` | Package organization | Short tree with member counts and imports | S10 browser view (E7 "keep short") |
-
-| Section | Content and source | Empty state |
-|---|---|---|
-| `se.trace` | Columns: Requirement (id), Defined by, Statement, Limits, Subject, Satisfied by, Verified by, Verification method, Orphan flags ("no design element", "no verification"). Source: `requirement_table`. **Verification method** is filled only when the verifying element's source text (`views.snippet`) carries the SysML v2 verification-method metadata with one of `inspect`, `analyze`, `demo`, `test`; otherwise "not stated". The method is the library enum `VerificationMethodKind` (package `VerificationCases`), written `@VerificationMethod { kind = VerificationMethodKind::test; }`; the name was taken from the OMG issue tracker (SYSML2-483, SYSML2-554), not from the library file. The parser drops metadata, so the report reads the snippet with comments removed, and the word "test" in a doc comment is not a method. Note under the table: the parser records requirement containment only (no `derive` or `refine` kind yet). | "The model has no requirements." |
-| `se.interfaces` | Columns: Port (owner.port), Port definition (`~` when conjugated), Carries (attributes, direction, value), Connected to, Checks (connected, typed, units). Plus one row per part-to-part flow without ports. Source: elements kind `port`; relations `connect`, `flow`, `typed_by`; `rule_checks`. | "The model has no ports." |
-| `se.behavior` | Three tables. State machines: State, Incoming (from, trigger), Outgoing (to, trigger), Reachable, Terminal (relations `initial`, `transition`; `rule_checks` state items). Activities: action chain per action definition (relations `succession`). Use cases: Use case, Subject, Actors, Linked behavior (relations `includes`, `performs`). Line: counts of `performs`, `exhibits`, `allocate` relations. | "The model has no behavior." |
-| `se.consistency` | Table Finding, Elements, Rule. Parser rules: requirement with no design element; requirement text names a part (whole-word match on part usage names) that does not satisfy it; behavior not linked to structure; use case linked to no action or state; constraint or calc inputs not bound; requirement limit named in no constraint. Then synthesis `cross_checks`, tagged `synthesis`, dropped when their ids duplicate a parser finding. | "No cross-view inconsistencies found by the parser rules." |
-| `se.quality` | Table #, Question, Model count, Result (pass, fail, info), Source. Rows as in the worked SE outline (8.3). Source: `quality_checks(index)`, `index.warnings`. | Never empty. |
-| `se.packages` | Table Package, Members, Kinds of members; then imports, marked "(library)" when unresolved. Source: `views.package_tree`, `views_text.overview`. | "The model has no packages." |
-
-## 5. The one model call per role
-
-### 5.1 Rule
-
-- Input: `prompting.messages(index, task)` (shared prefix, so the server's prefix cache is reused). The task holds the persona body, the
-  reader baseline, this role's rendered parser sections as compact text with element ids, the gap list with `G` numbers, the validated
-  context as `synthesizer.explain` passes it (validated pillar summaries and findings, and the synthesis overview, story and
-  `cross_checks` when the synthesis validated), and the schema below. First task line: `TASK: report`. Element ids are shown without
-  the single root package that holds the model.
-- The narrative may only refer to facts present in those rendered sections, and may not state numbers that are not in them.
-- The output goes through, in order: `extract_json`; length enforcement (cut at the last whole sentence inside the limit; log in
-  `checks.truncated_fields`); `validate.ground_ids`; a **table-scope check** (every cited id must appear in this report's rendered sections;
-  others go to `checks.out_of_scope_ids` and are removed from `ids`); the PM rule filter (5.3); then `claims.check_claims` on all model text
-  concatenated (one validator call). The synthesis paragraph is checked once per model with the same function (one more validator call,
-  cached for the other roles).
-- A failed or malformed reply never breaks the report: the tables are returned, the error is recorded as `checks.narrative_error`, and
-  the empty-state texts below are shown. A text longer than its limit with no whole sentence inside it is cut at the last word and
-  ends with an ellipsis.
-- Mock (`mock.py`): a canned reply for `TASK: report` that fills every field with valid ids.
-- Cache: the LLM cache keys on the full request, so a persona or spec change costs fresh calls.
-
-### 5.2 Output schema
+One call per role (cached), replacing the v1 narrative call. Input: the persona body, the reader baseline, the first-pass rendered report as compact text with the ids of each section, the validated context (as in v1), and the schema. First task line: `TASK: report_notes`. The first-pass body goes in as one block per section, each followed by a `|| ids:` line (at most 30 ids).
 
 ```json
 {
   "type": "object",
-  "required": ["bottom_line", "section_notes", "gap_notes", "questions"],
+  "required": ["lead", "section_notes", "questions"],
   "properties": {
-    "bottom_line": {"type": "object", "required": ["text", "ids"],
-      "properties": {"text": {"type": "string", "maxLength": 420, "description": "at most 3 sentences, 60 words"},
+    "lead": {"type": "object", "required": ["text", "ids"],
+      "properties": {"text": {"type": "string", "maxLength": 520, "description": "executive summary lead, at most 80 words"},
                      "ids": {"type": "array", "items": {"type": "string"}, "maxItems": 6}}},
-    "section_notes": {"type": "array", "maxItems": 6, "items": {"type": "object", "required": ["section", "text", "ids"],
-      "properties": {"section": {"type": "string", "description": "a role section id from report_sections"},
-                     "text": {"type": "string", "maxLength": 200, "description": "1 sentence, 30 words: what this section means for the reader"},
+    "section_notes": {"type": "array", "maxItems": 7, "items": {"type": "object", "required": ["section", "text", "ids"],
+      "properties": {"section": {"type": "string", "description": "a body section id of this report"},
+                     "text": {"type": "string", "maxLength": 200, "description": "one sentence, at most 30 words: what this section means for you"},
                      "ids": {"type": "array", "items": {"type": "string"}, "maxItems": 4}}}},
-    "gap_notes": {"type": "array", "maxItems": 3, "items": {"type": "object", "required": ["ref", "text", "ids"],
-      "properties": {"ref": {"type": "string", "pattern": "^G[0-9]+$"},
-                     "text": {"type": "string", "maxLength": 200, "description": "1 sentence, 30 words: why this gap matters to this reader"},
-                     "ids": {"type": "array", "items": {"type": "string"}, "maxItems": 4}}}},
-    "questions": {"type": "array", "minItems": 2, "maxItems": 4, "items": {"type": "object", "required": ["text", "ids"],
-      "properties": {"text": {"type": "string", "maxLength": 170, "description": "one question, 25 words"},
-                     "ref": {"type": "string", "description": "G number or empty"},
+    "questions": {"type": "array", "minItems": 2, "maxItems": 3, "items": {"type": "object", "required": ["text", "ids"],
+      "properties": {"text": {"type": "string", "maxLength": 170, "description": "one question, at most 25 words"},
                      "ids": {"type": "array", "items": {"type": "string"}, "maxItems": 4}}}}
   }
 }
 ```
 
-The keys `section` and `ref` are not in `validate.ID_KEYS`, so `ground_ids` touches only `ids`. The whole reply stays near 300 words, which
-keeps the claim count inside `claims.MAX_CLAIMS` (15). If the checker returns 15 claims, the header adds "first 15 claims checked".
-
-| Report field filled | From |
+| Rule | Detail |
 |---|---|
-| `bottom_line` section | `bottom_line` |
-| One sentence under each role section | `section_notes` (a missing note shows nothing) |
-| `pm.gaps`: a labeled line under the table per note; for ME and SE, a sentence under the matching next action | `gap_notes` |
-| Questions in `next` | `questions` |
+| Existing chain | `extract_json`; length enforcement (`_fit`, log in `checks.truncated_fields`); `validate.ground_ids`; scope check (ids must be among the ids the first pass rendered in the body; others go to `checks.out_of_scope_ids`); the project-manager counts-only filter (`pm_rule_violation`: removed, never edited, logged in `checks.pm_rule_removed`); `validator.numeric_hints`; `claims.check_claims` on all note text (one call). `_normalize`, `_postprocess` and `_map_claims` are reused with the new field names (`lead` replaces `bottom_line`; `gap_notes` is dropped). A note that contains a template marker (`<!--`) is dropped. Fewer than two questions: all questions are dropped. Section notes are accepted for body sections only. |
+| Wording asked of the model | Plain names as the report shows them, technical name in brackets once; no number, unit or relation that is not in the report; "the model states" and "the model does not state"; for `pm`, counts only. |
+| Display | Each note is set in italics with the label *written by the model*. |
+| Failure | Notes are optional. A failed or rejected call leaves `notes` empty, `checks.notes_error` says why (`notes unavailable: ...`), and the report is complete without them. |
+| Cost | Two calls per role (notes, claim check), six for three roles, plus one shared plain-names call per model only when the override file is incomplete. The synthesis claim check of v1 is dropped while no template prints `synthesis`. |
 
-Empty states: a missing or rejected `bottom_line` shows "Summary unavailable; the tables below are complete." Fewer than two questions
-after filtering show "No questions generated." The tables never wait for or depend on the model call.
+## 8. Appendix tables
 
-### 5.3 PM rule filter
+Fewer columns than v1, plain headers, `plain (Technical)` in every cell, words instead of codes. Removed from view: the evidence column, gap codes (G1 ...), the ranking-rule paragraph, element ids, the "Open in Inspector" column (the GUI keeps a small link per row on screen, nothing in print). Letters follow each template's `set_appendix` list.
 
-A PM model field is removed (not edited, and not flagged in place) when it contains: a year or date (`\b(19|20)\d{2}\b` unless that number occurs in the model
-file, month names, `Q[1-4]`), a currency symbol or code (`$`, `€`, `£`, `USD`, `EUR`), a percentage (`%`, `percent`), or a probability word
-(`likely`, `likelihood`, `probability`, `chance`, `risk of`). Nothing is shown in its place (the empty-state texts of 5.2 apply when the bottom line or the questions go) and
-`checks.pm_rule_removed` keeps the text, the field and the reason. For every role, numbers in the narrative also go through `validator.numeric_hints`; flags are
-shown next to the claim in the appendix.
+| Table id | Title | Columns | pm | mechanical | se |
+|---|---|---|---|---|---|
+| `requirements` | Requirements at a glance (se: Traceability matrix) | Requirement, What it asks, Linked design element, Verification case; mechanical adds Limit; se: Requirement, What it asks, Definition and limits, Linked design element, Verification case, Method, Open | A | C | A |
+| `connections` | Connections and open ports (se: Ports and links) | From, To, Through, What passes; se: Port or link, Port definition, Carries, Connected to | | B | B |
+| `parts` | Parts and known values | Part, Defined as, Contains, Values, Ports (se without Ports) | | A | C |
+| `equations` | Equations and limit checks | Equation, Kind, Expression, Tied to a design value (se: Bound, Not bound); then Requirement, Limit, Compared with, Result | | D | D |
+| `modes` | Operating modes | From, Trigger, To | | E | E |
+| `quality` | Model-quality checklist | Check, Count in the model, Result | | | F |
+| `open_points` | Open points in the model | #, What is open, Why it matters | B | F | G |
+| `not_in_model` | What the model does not hold (mechanical: Physical data the model does not hold) | Item, In the model? | C | G | H |
+| `names` | Terms and plain names used in this report | Term, Meaning; then Plain name, Technical name, Kind, Source of the plain name | D | H | I |
+| `about` | About this report | Item, Detail: model file and source hash, what was built from the parser, analysis checks passed, parser warnings, plain-name sources, model-written notes and their fact check | E | I | J |
 
-## 6. Provenance
+The header above section 1 shrinks to one line: model file, source hash, report date, audience, and "Built from the model file; notes marked *written by the model* were fact-checked." The rest is in "About this report".
 
-### 6.1 Tags
+## 9. Honesty rules for template authors
 
-| Tag | Meaning | Counts toward |
+| Rule | Write | Never write |
 |---|---|---|
-| `parser` | Table row, count or check built from `ModelIndex` with no model call | parser share |
-| `model` | Written by this report's narrative call; carries `ids`; fact-checked | parser-share denominator and fact score |
-| `synthesis` | Taken from the validated synthesis (system-brief paragraph, `cross_checks`); carries `ids`; the paragraph is claim-checked once per model, the `cross_checks` are not | parser-share denominator |
-| `static` | Fixed text from this spec: headings, empty states, glossary, "why this kind of gap matters", caveat lines | nothing |
+| Source | "the model states", "the model describes X as", "the model does not state" | "the design has", "the frother will" |
+| Results | "meets" or "does not meet" only inside `{% if lc.computable %}` | "confirms", "proves", "meets", "satisfies the requirement" anywhere else |
+| Links | "is linked by a satisfy link to", "has a verification case", "verified by" (the researcher's phrasing for a verify link) | "is met by", "passes" |
+| Results of checks | "The model records which verification case checks a requirement, not the result of that check." | "verified" as a claim that a test passed |
+| Notation | "SysML v2 text" | the name of any modeling tool the file does not name |
+| Analysis | Section 6 says plainly when `analysis_cases` is empty: "The model holds no analysis cases, so it records no simulation results or trade studies." | "the analysis shows" |
+| Constants | numbers inside equations as written | an interpretation (3900 is not called a specific heat) |
+| Units | "with no unit stated" when `unit` is None | a unit the model does not attach to the value, even one found in the requirement text |
+| Project manager | counts written with `of(k, n)` ("3 of 4") | dates, costs, percentages of completion, probabilities, risk ratings, status colors |
+| Gaps | "These are gaps in the model, not a risk assessment." | "risk", "critical", "severity" |
+| Instructions | none | any text addressed to a language model |
 
-### 6.2 Statements and metrics
+## 10. Report JSON and Markdown export
 
-- A statement is one table row, one count line, or one sentence of `model` or `synthesis` text.
-- Parser share = `parser` statements / (`parser` + `model` + `synthesis` statements). Shown in the header and logged for RQ1.
-- Each fact-check claim is mapped to the `model` block whose `ids` include all of the claim's ids; a claim with no ids, or with ids no block holds, goes to the block whose words overlap it by at least 60 percent. Claims that match no block are listed in
-  `checks.unmapped_claims`. No change to `claims.py` is needed.
-- Role-specificity (RQ1): Jaccard overlap of the sets of element ids cited anywhere in two reports on the same model.
-
-### 6.3 Display
-
-- GUI and Markdown: model text is set in italics with the label *written by the model*; synthesis text with *from the model summary*.
-- Element ids are not shown in the body. The `provenance` appendix lists each model and synthesis block: section, text, ids, claim verdicts.
-
-## 7. Report object and export
-
-### 7.1 Helpers the implementer adds (pure parser functions in `report.py`)
-
-| Helper | Returns | Built from |
-|---|---|---|
-| `part_tree(index, soi)` | nested parts with path, definition, attributes, ports, doc | `views.ibd` walk, `typed_by` |
-| `interfaces(index, soi)` | connect and flow list with ends, payload and top-level part pair | relations `connect`, `flow`; port definition attributes |
-| `limit_checks(index)` | rows of the 4.1 limit checks | `requirement_table`, `views.snippet` |
-| `quality_checks(index)` | `{"rows": se.quality rows, "readiness": pm.readiness rows, "counts": raw counts}` | parser counts |
-| `gap_list(index)` | ranked `G` list with type, ids, template | 2.4 |
-| `not_in_model(index, role)` | checklist rows of 2.3 | element names and types |
-| `glossary(rendered_text)` | dictionary entries whose term occurs | 2.5 |
-
-### 7.2 `POST /api/report`
-
-Request: `{"key": "<analysis key>", "role": "mechanical|pm|se"}`. Errors: 404 when the analysis is missing, 400 for an unknown role. A failed model call is not an error: the tables are returned and `checks.narrative_error` or `trust.fact_check.error` says what failed. The response is the JSON below plus one extra field, `markdown`: the string `to_markdown(report)` returns (7.3), so the GUI and `run_sysml.py report` share one renderer. Response:
+`POST /api/report` request is unchanged (`{"key", "role"}`). Response:
 
 ```json
 {
-  "type": "object",
-  "required": ["spec_version", "role", "header", "sections", "glossary", "provenance", "checks", "usage"],
-  "properties": {
-    "spec_version": {"const": "1"},
-    "role": {"enum": ["mechanical", "pm", "se"]},
-    "header": {"type": "object", "required": ["model_name", "source_sha256", "analysis_key", "analysis_date", "report_date",
-                                              "audience", "reader_baseline", "trust"],
-      "properties": {
-        "model_name": {"type": "string"}, "source_sha256": {"type": "string"}, "analysis_key": {"type": "string"},
-        "analysis_date": {"type": "string"}, "report_date": {"type": "string"},
-        "audience": {"type": "string"}, "reader_baseline": {"type": "string"},
-        "trust": {"type": "object", "properties": {
-          "pillars_validated": {"type": "array", "items": {"type": "string"}},
-          "pillars_failed": {"type": "array", "items": {"type": "string"}},
-          "synthesis_validated": {"type": "boolean"},
-          "synthesis_check": {"type": "object", "description": "fact check of the system-brief paragraph: counts, fact_score, error, checked"},
-          "fact_check": {"type": "object", "properties": {"counts": {"type": "object"}, "fact_score": {"type": ["number", "null"]},
-                                                          "error": {"type": "string"}, "claims_capped": {"type": "boolean"}}},
-          "parser_warnings": {"type": "integer"},
-          "statements": {"type": "object", "properties": {"parser": {"type": "integer"}, "model": {"type": "integer"},
-                                                          "synthesis": {"type": "integer"}, "parser_share": {"type": "number"}}}}}}},
-    "sections": {"type": "array", "items": {"type": "object", "required": ["id", "title", "blocks"],
-      "properties": {"id": {"type": "string"}, "title": {"type": "string"}, "purpose": {"type": "string"},
-                     "blocks": {"type": "array", "items": {"$ref": "#/$defs/block"}}}}},
-    "glossary": {"type": "array", "items": {"type": "object", "properties": {"term": {"type": "string"}, "definition": {"type": "string"}}}},
-    "provenance": {"type": "array", "items": {"type": "object", "properties": {
-      "section": {"type": "string"}, "prov": {"enum": ["model", "synthesis"]}, "text": {"type": "string"},
-      "ids": {"type": "array", "items": {"type": "string"}},
-      "claims": {"type": "array", "items": {"type": "object"}}}}},
-    "checks": {"type": "object", "properties": {
-      "ungrounded_ids": {"type": "array"}, "out_of_scope_ids": {"type": "array"}, "pm_rule_removed": {"type": "array"},
-      "numeric_flags": {"type": "array"}, "truncated_fields": {"type": "array"}, "unmapped_claims": {"type": "array"},
-      "narrative_error": {"type": "string", "description": "present only when the narrative call failed"},
-      "unknown_sections": {"type": "array", "description": "persona section ids the report has no builder for"}}},
-    "usage": {"type": "object", "properties": {"model_calls": {"type": "integer", "description": "fresh model calls this report made"}, "cached": {"type": "boolean", "description": "true when every call came from the cache"}}},
-    "markdown": {"type": "string", "description": "added by the endpoint, not by build_report"}
-  },
-  "$defs": {"block": {"oneOf": [
-    {"type": "object", "required": ["type", "text", "prov"], "properties": {"type": {"const": "text"}, "text": {"type": "string"},
-      "prov": {"enum": ["parser", "model", "synthesis", "static"]}, "ids": {"type": "array"}, "source": {"type": "string"}}},
-    {"type": "object", "required": ["type", "columns", "rows", "prov"], "properties": {"type": {"const": "table"},
-      "caption": {"type": "string"}, "columns": {"type": "array", "items": {"type": "string"}},
-      "rows": {"type": "array", "items": {"type": "object", "properties": {"cells": {"type": "array", "items": {"type": "string"}},
-                                                                          "ids": {"type": "array"}}}},
-      "prov": {"const": "parser"}, "source": {"type": "string", "description": "helper or views function name"}}},
-    {"type": "object", "required": ["type", "text", "prov"], "properties": {"type": {"const": "empty"}, "text": {"type": "string"},
-      "prov": {"const": "static"}}}]}}
+  "spec_version": "2",
+  "role": "pm",
+  "header": {"model_name": "the plain label of the model", "file": "...", "source_sha256": "12 characters", "analysis_key": "...", "analysis_date": "...", "report_date": "...",
+             "audience": "project manager", "line": "Built from the model file; notes marked written by the model were fact-checked."},
+  "sections": [{"id": "summary", "number": 1, "title": "...", "appendix": false, "ids": ["..."],
+                "blocks": [{"type": "text", "prov": "template|static|model|synthesis", "text": "...", "field": "lead"},
+                           {"type": "list", "prov": "template|model", "items": ["..."], "field": "questions"},
+                           {"type": "figure", "prov": "parser", "kind": "connections", "n": 4, "caption": "...", "alt": "..."},
+                           {"type": "table", "prov": "parser", "id": "requirements", "letter": "A", "title": "...",
+                            "tables": [{"columns": ["..."], "rows": [["..."]]}]}]}],
+  "figures": {"connections": {"kind": "connections", "n": 4, "caption": "...", "alt": "...", "available": true, "layout": "dagre-lr",
+                           "elements": ["Cytoscape elements, as views.ibd returns them, with plain labels"]}},
+  "labels": [{"id": "...", "name": "...", "plain": "...", "kind_plain": "...", "source": "override|model|rule"}],
+  "provenance": [{"section": "...", "field": "...", "text": "...", "ids": ["..."], "claims": []}],
+  "trust": {"...": "as facts.trust, plus statements: {template, static, model, synthesis, figure, table, parser_share}"},
+  "checks": {"ungrounded_ids": [], "out_of_scope_ids": [], "pm_rule_removed": [], "numeric_flags": [], "truncated_fields": [],
+             "unmapped_claims": [], "labels_rejected": [], "names_file_violations": [], "notes_error": "", "template_error": ""}
+  "usage": {"model_calls": 0, "cached": true},
+  "markdown": "added by build_report"
 }
 ```
 
-`checks.pm_rule_removed` entries are `{field, reason, text}`. `sections` holds, in order: `bottom_line`, `system_brief`, the role sections in `report_sections` order, `not_in_model`, `next`.
-`header` and `glossary` are separate fields because their layout is fixed.
+A statement is one sentence of a text block, one list item, one table row or one figure. Parser share = (template, figure and table statements) / (all statements except static). `checks` also gets `labels_error` when the plain-name call failed. `figures` holds all eight kinds; `n` is null for a kind the role's report does not place, and `caption` then is empty. `labels` and each section's `ids` list real model element ids only. Section `number` is null for the appendix. Role specificity (RQ1) keeps the v1 measure: Jaccard overlap of the entity ids named in two reports.
 
-### 7.3 Markdown export layout
+Markdown export (`to_markdown`):
 
 ```
-# Final Report: <model_name> for the <audience>
-<model_name> · source <sha12> · analysis <analysis_key> of <analysis_date> · report <report_date>
-Reader: <reader_baseline>
-Trust: <n> of 4 pillars validated (<names>) · synthesis validated <yes|no> · fact check <N> of <M> claims supported · parser warnings <W> · <P> of <T> statements built from the model file
-Tables and counts come straight from the model file. Text marked *written by the model* was checked claim by claim.
+# Final Report: <model name> for the <audience>
+<model file> · source <sha12> · report <date> · Built from the model file; notes marked *written by the model* were fact-checked.
 
-## Bottom line
-*<text>* (written by the model)
+## <number>. <title>            body sections in template order
+<paragraphs>
+*<note text>* (written by the model)
+*Figure <n>. <caption>.*
+- <list items>
 
-## The system in brief
-<fact strip as a two-column table>
-*<synthesis paragraph>* (from the model summary)
-
-## <role section title>            one per role section, in report_sections order
-<table or tables>
-*<section note>* (written by the model)
-
-## Not in the model
-<checklist table>
-
-## Next actions and questions for <the systems engineer | the model author>
-1. <action>
-   *<gap note, if any>* (written by the model)
-- *<question>* (written by the model)
-
-## Terms used in this report
-**<term>**: <definition>
-
-## About this report
-| Section | Text | Elements | Fact check |
+## Reference appendix
+### Table <letter>. <title>
+<Markdown table>
 ```
 
-Print uses the same order with a print stylesheet (WP5); table rows do not split across pages.
+The Markdown title uses `header.model_name`. Print uses the same order; figures print as images; table rows do not split across pages.
 
-## 8. Worked example: `examples/milk_frother.sysml`
+## 11. What differs between the three reports
 
-Facts below come from `parse_sysml` and `views.build_views`, run offline on 2026-11-15 with no model call. Source SHA-256 begins
-`a4758a452d98`. Parser: 91 elements, 73 relations, 0 warnings, 0 unresolved references. The analysis key, dates and fact-check numbers
-depend on the run and are shown as `<...>`. Model-written text is marked **SAMPLE**; it is invented for illustration, not real output.
-
-### 8.1 Mechanical engineer report (full)
-
-> **Final Report: milk_frother.sysml for the Mechanical Engineer**
-> milk_frother.sysml · source a4758a452d98 · analysis `<key>` · report `<date>`
-> Reader: competent in their own discipline, basic modeling literacy; SysML terms are explained once.
-> Trust: 4 of 4 pillars validated · synthesis validated yes · fact check `<N>` of `<M>` claims supported · parser warnings 0 · `<P>` of `<T>` statements built from the model file
-
-**Bottom line**
-*SAMPLE: The model describes a countertop frother made of a base, a jug, a whisk and a lid, with heat and torque passing from the base and
-milk passing from the jug to the whisk. The only physical value it gives your parts is a jug capacity of 0.3, with no unit. Start with the
-lid: it is the only part assigned the 45 surface-temperature limit, and nothing verifies it.* (written by the model)
-ids: `Structure::MilkFrother`, `Structure::Jug::capacity`, `Structure::Lid`, `Requirements::surfaceTemp`
-
-**The system in brief**
-
-| Item | From the model |
-|---|---|
-| System of interest | MilkFrother: "The system of interest." |
-| Top-level parts | base, jug, whisk, lid |
-| Operating steps (Froth) | fillJug, then selectMode, then heatAndSpin, then serve |
-| Uses | MakeFrothedMilk (actor: user), CleanFrother (actor: user) |
-
-`<synthesis.soi.purpose and synthesis.overview>` (from the model summary)
-
-**Parts and their properties** (`me.parts`)
-
-| Part | Defined by | Contains | Attributes | Ports | Description |
-|---|---|---|---|---|---|
-| MilkFrother (system) | MilkFrother | base, jug, whisk, lid | foamRatio (no value), cycleTime (no value), surfaceTemp (no value) | none | The system of interest. |
-| base | PowerBase | controller | none | mainsIn, coilOut, driveOut | Mains-connected base with the controller and induction coil. |
-| base.controller | Controller | none | targetTemp (no value) | none | Microcontroller that runs the frothing modes and the thermal cut-off. |
-| jug | Jug | none | capacity = 0.3 | heatIn | Removable stainless steel jug that holds the milk. |
-| whisk | MagneticWhisk | none | rpm (no value) | driveIn | Whisk driven through the jug wall by a magnetic coupling. |
-| lid | Lid | none | none | none | Insulated lid that limits spills and heat loss. |
-
-6 parts; 6 part attributes, 1 with a value; 0 typed with units (all `Real`).
-Outside the system tree: User (actor in both use cases); frotherAnalysis (analysis context defined by MilkFrother, in Parametrics).
-
-*SAMPLE: Only the jug has a stated value, so none of your parts can be sized from this model yet.* (written by the model)
-
-**What crosses each boundary** (`me.interfaces`)
-
-Interface matrix (row gives to column):
-
-| from \ to | base | jug | whisk | lid |
-|---|---|---|---|---|
-| base | | heating: coilOut to heatIn (HeatPort) | driveOut to driveIn (TorquePort) | |
-| jug | | | Milk (flow) | |
-| whisk | | | | |
-| lid | | | | |
-
-| From | To | Name | Kind | What crosses | Port definition |
-|---|---|---|---|---|---|
-| base.coilOut | jug.heatIn (conjugated) | heating | connection | heatFlow, out of base, no value | HeatPort |
-| base.driveOut | whisk.driveIn (conjugated) | (unnamed) | connection | torque, out of base, no value | TorquePort |
-| jug | whisk | (unnamed) | flow | Milk: volume, temperature, no values | none (part to part) |
-
-Open ports:
-
-| Port | Port definition | Would carry |
-|---|---|---|
-| base.mainsIn | PowerPort | voltage, into base, no value |
-
-**Requirements on each part** (`me.requirements`)
-
-| Assigned to | Requirement | Statement | Limit | Verified by | Verification method |
-|---|---|---|---|---|---|
-| MilkFrother (whole system) | frothQuality | Milk shall be frothed to at least double its volume. | minVolumeRatio = 2.0 | FrothTest | not stated |
-| MilkFrother (whole system) | cycleTime | A full frothing cycle shall complete within 120 s. | maxCycleTime = 120.0 | not verified | not stated |
-| lid | surfaceTemp | Outer surface temperature shall stay below 45 C for safe handling. | maxSurfaceTemp = 45.0 | not verified | not stated |
-| No part assigned | cleanability | The jug and whisk shall be removable for washing. | none | not verified | not stated |
-
-No requirement is assigned directly to base, base.controller, jug or whisk.
-
-**Equations and limit checks** (`me.equations`)
-
-| Name | Kind | Equation | Inputs | Output | Used in | Bound to design attributes |
-|---|---|---|---|---|---|---|
-| HeatingEnergy | constraint | `power * time == mass * 3900 * deltaT` | power, time, mass, deltaT | none | frotherAnalysis.heatBalance | no input is bound |
-| FoamRatio | calculation | `ratio = 1 + 0.0004 * rpm * time / 60` | rpm, time | ratio | frotherAnalysis.foam | ratio to MilkFrother.foamRatio; rpm and time not bound |
-
-| Requirement | Limit | Constrained attribute | Design value | Check |
-|---|---|---|---|---|
-| frothQuality | minVolumeRatio = 2.0 | MilkFrother.foamRatio (from `frother.foamRatio >= minVolumeRatio`) | none | not computable: foamRatio has no value |
-| cycleTime | maxCycleTime = 120.0 | no constraint names a design attribute | none | not computable |
-| surfaceTemp | maxSurfaceTemp = 45.0 | no constraint names a design attribute | none | not computable |
-
-**Operating modes** (`me.modes`)
-
-| From | Trigger | To |
-|---|---|---|
-| (start) | none | off |
-| off | StartPressed | heating |
-| heating | TempReached | frothing |
-| heating | OverTemp | off |
-| frothing | CycleDone | cooldown |
-| cooldown | none | off |
-
-No state or action is assigned to a part.
-
-**Not in the model** (ME checklist; the "why" and evidence columns from 2.3 are omitted here for width)
-
-| Item | Found in the model | Matched elements |
-|---|---|---|
-| Mass properties | partial: `mass` is an input of HeatingEnergy only; no part has a mass attribute | HeatingEnergy::mass |
-| Coordinate systems | not found | |
-| Units | not found: 0 of 21 attributes are typed by a quantity type | |
-| Tolerances | not found | |
-| Dimensions | not found | |
-| Materials | not found as an attribute | |
-| Structural and mechanical loads | partial: torque on TorquePort, no value | TorquePort::torque |
-| Thermal and environments | partial: no values; no environment defined | HeatPort::heatFlow, Controller::targetTemp, Milk::temperature, MilkFrother::surfaceTemp |
-| Electrical power | partial: voltage on PowerPort (base.mainsIn, never connected), no value; `power` input of HeatingEnergy | PowerPort::voltage, HeatingEnergy::power |
-| Interface responsibilities | not in the model | |
-| Analyses expected at review | not in the model; the model has HeatingEnergy and FoamRatio | |
-| Margins and allowances | not found | |
-| Verification results | not in the model | |
-
-**Next actions and questions for the systems engineer** (`next`)
-
-1. Ask the systems engineer to add a satisfy link from a part to cleanability, or record why none applies. (G1)
-2. Ask the systems engineer to add a verification case for cycleTime and name its method. (G2)
-3. Ask the systems engineer to add a verification case for surfaceTemp and name its method. (G3)
-   *SAMPLE: surfaceTemp is the only limit assigned to the lid, so without a check nothing shows the lid meets it.* (written by the model)
-4. Ask the systems engineer to connect base.mainsIn or state what it connects to outside the system. (G4)
-5. Ask the systems engineer to bind power, time, mass, deltaT of heatBalance to design attributes. (G5)
-
-- *SAMPLE: Which parts should satisfy cleanability, given that its statement names the jug and the whisk?* (written by the model)
-- *SAMPLE: What unit and reference condition does the jug capacity of 0.3 use?* (written by the model)
-- *SAMPLE: Besides the lid, which parts must keep the outer surface below the 45 limit, and how will that be tested?* (written by the model)
-
-**Terms used in this report**: part definition and part; attribute; port; port definition; conjugated port; connection and interface;
-flow; item; requirement; satisfy; verification case; constraint; calculation; bind; state, transition and trigger; action; use case.
-Definitions from 2.5.
-
-**About this report**: one row per SAMPLE block above with its section, ids and claim verdicts.
-
-### 8.2 Project manager report (outline)
-
-Same header, bottom line, system brief and glossary pattern as 8.1. One filled table per section.
-
-`pm.scope` Scope at a glance. "This is the model's structure, not a work breakdown structure."
-
-| Item | Count | Names |
-|---|---|---|
-| Top-level parts | 4 | base, jug, whisk, lid |
-| All parts in the system tree | 6 | adds MilkFrother and base.controller |
-| Requirements | 4 | frothQuality, cycleTime, surfaceTemp, cleanability |
-| Interfaces | 3 | 2 connections, 1 flow |
-| Verification cases | 1 | FrothTest |
-| Use cases | 2 | MakeFrothedMilk, CleanFrother |
-| Operating modes | 4 | off, heating, frothing, cooldown |
-
-Counts as of this model file. Trends need a second model version.
-
-`pm.scorecard` Requirements scorecard.
-
-| Requirement | Design element assigned | Verification case |
-|---|---|---|
-| frothQuality | yes (MilkFrother) | yes (FrothTest) |
-| cycleTime | yes (MilkFrother) | no |
-| surfaceTemp | yes (Lid) | no |
-| cleanability | no | no |
-| **Totals** | both 1 · design element only 2 · verification only 0 · neither 1 | |
-
-`pm.readiness` Review readiness checks.
-
-| Check | Count | Complete |
-|---|---|---|
-| Requirements with a design element | 3 of 4 | no |
-| Requirements with a verification case | 1 of 4 | no |
-| Ports connected | 4 of 5 | no |
-| Ports typed by a port definition | 5 of 5 | yes |
-| Design attributes with a value | 1 of 11 | no |
-| Behavior linked to parts | 0 links | no |
-
-`pm.gaps` Model gaps, ranked (ranking rule printed under the table, 2.4). G9 (no units) is a type-7 gap and is not shown to the PM.
-
-| Rank | Gap | Elements | Gap type |
+| Dimension | Project manager | Mechanical engineer | Systems engineer |
 |---|---|---|---|
-| G1 | cleanability has no design element | cleanability | requirement not satisfied |
-| G2 | cycleTime has no verification case | cycleTime | requirement not verified |
-| G3 | surfaceTemp has no verification case | surfaceTemp | requirement not verified |
-| G4 | base.mainsIn is never connected | base.mainsIn | port never connected |
-| G5 | inputs power, time, mass, deltaT of heatBalance are not bound to design attributes | heatBalance | analysis input not bound |
-| G6 | inputs rpm, time of foam are not bound to design attributes | foam | analysis input not bound |
-| G7 | no action or state is assigned to a part | Froth, FrotherStates | behavior not linked to structure |
-| G8 | 10 of 11 design attributes have no value | PowerPort.voltage, TorquePort.torque, HeatPort.heatFlow, Milk.volume, Milk.temperature (and 5 more) | attributes without values |
+| Section order | summary, requirements, context, structure, behavior, analysis, open points | summary, structure, requirements (by part), analysis, behavior, context, open points | summary, context, requirements, structure, behavior, analysis, open points |
+| Full depth | requirements | structure, analysis | all |
+| Short (two to four sentences) | summary (lead, one paragraph of counts, one sentence for Figure 1), context, structure, behavior, analysis | summary, context, behavior (modes only) | none |
+| Figures | package, trace, context, flows, steps, equations (6) | package, parts, connections, trace, equations, modes, context (7) | package, context, trace, parts, connections, steps, modes, equations (8) |
+| Unit of attention | counts and requirements | parts, values, limits | links, completeness, model quality |
+| Numbers shown | counts ("3 of 4") and requirement text | values, limits, equation expressions | values, limits, expressions, quality counts |
+| Requirements written as | statement and links, two requirements per paragraph | grouped by the part they apply to, then limits, then verification | per requirement: statement, definition, limits, links |
+| Behavior | the steps in order and how the modes return to the start | every mode transition | activity, every transition, reachability, links to structure, sequence note |
+| Open points | gap instructions, planning data the model lacks | gap instructions naming unbound inputs, physical data the model lacks | quality summary, gap edits, data the model cannot hold |
+| Appendix tables | 5 | 9 | 10 |
+| Measured by (RQ1) | section order and depth; figure set; Jaccard overlap of entity ids named between two reports; parser share; fact score of the notes | same | same |
 
-`pm.dependencies` Which parts depend on which.
+Departures from the plan's starting table, and why:
+1. **Mechanical order puts requirements before analysis** (plan: analysis, then requirements). The limit checks in section 6 compare design values with requirement limits, so the reader should meet the limits first. The Samares example document also presents each component with its requirements.
+2. **Project manager behavior uses the steps (activity) figure, not the modes figure.** An ordered list of user steps needs no notation knowledge; the Samares article notes that many readers of generated documents do not read modeling notation. The modes appear in one sentence.
+3. **Project manager structure shows the flows figure only**, not the parts or connections figure: one picture shows the parts and what passes between them in plain words, with no ports, which keeps the report near two pages.
+4. **The systems engineer keeps the outline order**, which matches the order of the sysml.org example model (architecture and packages, then requirements with use cases, then analysis with activities, then design with blocks, sequence and state machines).
 
-| Part | Receives from | Gives to |
-|---|---|---|
-| base | nothing in the model (mainsIn is open) | jug (HeatPort), whisk (TorquePort) |
-| jug | base (HeatPort) | whisk (Milk) |
-| whisk | base (TorquePort), jug (Milk) | nothing in the model |
-| lid | nothing in the model | nothing in the model |
+## 12. Open questions for the researcher
 
-`not_in_model` (PM checklist): schedule and milestones, cost and staffing, risk likelihood and consequence, owners, work breakdown
-structure, ICD approval status: "not in the model". Trends: "needs a second model version". Mass: partial (only an analysis input).
-Margins: not found. TBD proxy: 10 of 11 design attributes have no value.
-
-### 8.3 Systems engineer report (outline)
-
-`se.trace` Traceability matrix.
-
-| Requirement | Defined by | Limits | Subject | Satisfied by | Verified by | Verification method | Orphan flags |
-|---|---|---|---|---|---|---|---|
-| Requirements::frothQuality | FrothQualityReq | minVolumeRatio = 2.0 | MilkFrother | Structure::MilkFrother | Traceability::FrothTest | not stated | none |
-| Requirements::cycleTime | CycleTimeReq | maxCycleTime = 120.0 | MilkFrother | Structure::MilkFrother | none | not stated | no verification |
-| Requirements::surfaceTemp | SurfaceTempReq | maxSurfaceTemp = 45.0 | MilkFrother | Structure::Lid | none | not stated | no verification |
-| Requirements::cleanability | CleanabilityReq | none | MilkFrother | none | none | not stated | no design element, no verification |
-
-Note: parent and child requirement links are not parsed (containment only); none found.
-
-`se.interfaces` Interface inventory and port checks.
-
-| Port | Port definition | Carries | Connected to | Checks |
-|---|---|---|---|---|
-| PowerBase::mainsIn | PowerPort | voltage (in) | none | not connected; typed; no units |
-| PowerBase::coilOut | HeatPort | heatFlow (out) | Jug::heatIn via heating | connected; typed; no units |
-| PowerBase::driveOut | TorquePort | torque (out) | MagneticWhisk::driveIn | connected; typed; no units |
-| Jug::heatIn | ~HeatPort | heatFlow (conjugated) | PowerBase::coilOut | connected; typed; no units |
-| MagneticWhisk::driveIn | ~TorquePort | torque (conjugated) | PowerBase::driveOut | connected; typed; no units |
-| flow jug to whisk | item Milk | volume, temperature | not via ports | typed by item; no units |
-
-`se.behavior` Behavior (state machine table shown; the activity and use case tables follow the same pattern).
-
-| State | Incoming | Outgoing | Reachable | Terminal |
-|---|---|---|---|---|
-| off | initial; heating on OverTemp; cooldown (no trigger) | heating on StartPressed | yes | no |
-| heating | off on StartPressed | frothing on TempReached; off on OverTemp | yes | no |
-| frothing | heating on TempReached | cooldown on CycleDone | yes | no |
-| cooldown | frothing on CycleDone | off (no trigger) | yes | no |
-
-Links between behavior and structure: 0 perform, 0 exhibit, 0 allocate. Use cases MakeFrothedMilk and CleanFrother link to no action or state.
-
-`se.consistency` Cross-view consistency findings.
-
-| Finding | Elements | Rule |
-|---|---|---|
-| Requirement has no design element | cleanability | requirement not satisfied |
-| Requirement text names parts that do not satisfy it ("jug", "whisk") | cleanability, MilkFrother::jug, MilkFrother::whisk | text mention |
-| Behavior is not linked to structure | Froth, FrotherStates | no perform, exhibit or allocate |
-| Use cases link to no action or state | MakeFrothedMilk, CleanFrother | no include or perform |
-| Constraint inputs not bound | frotherAnalysis::heatBalance (power, time, mass, deltaT) | analysis input not bound |
-| Calculation inputs not bound | frotherAnalysis::foam (rpm, time) | analysis input not bound |
-| Requirement limits named in no constraint | maxCycleTime, maxSurfaceTemp | limit not constrained |
-
-`se.quality` Model-quality checklist.
-
-| # | Question | Model count | Result | Source |
-|---|---|---|---|---|
-| Q1 | Does each requirement have a parent or child requirement? | 0 of 4 (containment only is parsed) | fail | S06 Table 19 |
-| Q2 | Is each requirement allocated to structure (satisfied)? | 3 of 4 | fail | S06 Table 19; S02 Table G-6 criterion 2 |
-| Q3 | Is each requirement verified? | 1 of 4 | fail | S01 Table D-1 |
-| Q4 | Does each part perform a function (action or state)? | 0 of 6 | fail | S06 Table 22 |
-| Q5 | Are all ports connected? | 4 of 5 | fail | S06 Table 29 |
-| Q6 | Are all ports and flows typed? | 5 of 5 ports, 1 of 1 flow | pass | S06 Table 29 |
-| Q7 | Do interface quantities have units? | 0 of 3 port attributes | fail | S06 Table 29; S01 App L 3.1.4 |
-| Q8 | Design attributes without a value (TBD proxy) | 10 of 11 | info | S02 Table G-6 criterion 13 |
-| Q9 | Are all states reachable, with no dead ends? | 4 of 4 reachable, 0 terminal | pass | parser rule |
-| Q10 | Are key elements documented? | 17 of 60 | info | design judgment |
-| Q11 | Did the parser read every construct? | 0 warnings | pass | parser |
-
-`se.packages` Package organization.
-
-| Package | Members | Kinds |
-|---|---|---|
-| MilkFrotherModel | 5 | 5 packages |
-| Requirements | 8 | 4 requirement definitions, 4 requirements |
-| Structure | 10 | 3 port definitions, 1 item definition, 6 part definitions |
-| Parametrics | 3 | 1 constraint definition, 1 calculation definition, 1 part |
-| Behavior | 9 | 1 part definition, 2 use case definitions, 1 action definition, 1 state definition, 4 attribute definitions |
-| Traceability | 1 | 1 verification definition |
-
-Imports: ScalarValues (library), ISQ (library). ISQ is imported but no ISQ type is used.
-
-## 9. What differs between the three reports on the same model
-
-| Dimension | ME | PM | SE |
-|---|---|---|---|
-| Role sections, in order | parts, interfaces, requirements by part, equations and limit checks, modes | scope, scorecard, readiness, gaps, dependencies | traceability, interfaces, behavior, consistency, quality, packages |
-| Shared sections | identical structure; `not_in_model` and `next` filtered by role | same | same |
-| Unit of the tables | part | count | element id |
-| Element kinds cited | parts, ports, attributes, requirements, constraints, calculations, states | requirements, top-level parts, verification cases, mostly as counts | every kind, including packages, use cases, actions and triggers |
-| Values and equations | shown verbatim | never shown | shown as limits and in checks |
-| Behavior | mode table only | none (one readiness count) | full |
-| Gap types used | 1 to 4, 6, 7 | 1 to 6 | 1 to 7 |
-| Not-in-model checklist | physical data (S01 App L, S05) | project data (S03, S08) | verification matrix columns, owners, units |
-| Next-action wording | "Ask the systems engineer to ..." | "Ask the systems engineer to ..." | direct model edits |
-| Narrative focus (persona) | what can and cannot be sized | coverage and readiness in counts | what to edit next |
-| Measured by (RQ1) | Jaccard overlap of cited ids between reports; section list and order; first element kind cited; parser share; fact score | same | same |
-
-## 10. Open questions for the researcher
-
-Decision record: the researcher approved all nine recommendations below, and the sections above follow them.
+Questions 2 and 3 are decided (section 13, and no template prints `synthesis`). The others are still open.
 
 | # | Question | Recommendation |
 |---|---|---|
-| 1 | The synthesis paragraph in "The system in brief" is model-written but not claim-checked in the report. Check it once per model (one extra validator call shared by all three roles)? | Yes for the pilot model. It is the only unchecked model text participants read. |
-| 2 | PM narrative that breaks the counts-only rule is removed and logged, not shown with a flag. Accept removal? | Yes. A participant should never read an invented date or probability; the log keeps it for RQ1. |
-| 3 | Should model-written text carry a visible label (*written by the model*) in the study, or only in the appendix? | Visible label. It supports trust calibration and matches how the tool works outside the study. |
-| 4 | Keep one `section_notes` sentence per role section, or only the bottom line, gap notes and questions? | Keep them; they carry most of the role shaping RQ1 measures. Drop them first if the 15-claim cap is reached. |
-| 5 | "Not in the model" uses keyword matching on attribute names and types. Accept, with matched ids shown and the wording "not found"? | Accept for the pilot; review the frother result by hand once. |
-| 6 | Implement the limit check (reads `subject.attr op limit` in requirement constraints) now, or defer? | Now, in its minimal form; on the frother it already shows why no limit can be checked. |
-| 7 | The PM report shows no behavior and the ME report shows modes only. Confirm these "leave out" choices for the pilot (design judgment)? | Confirm, and add one debrief question asking whether anything was missing. |
-| 8 | The frother model names no verification method, so that column reads "not stated" in every row. Add method metadata to the study model? | No. The column then shows a real gap, and the Cameo model stays element-for-element equal. |
-| 9 | (Added in review.) As specified, the report uses the parser plus one narrative call. The four pillar agents, the validator and the synthesizer reach the reader only through the system-brief paragraph and the `cross_checks`. RQ1 asks about an agentic system, so should the narrative call also read the validated pillar summaries and findings? | Yes. Add them to the narrative call's input, as `synthesizer.explain` already does. It costs input tokens only, no extra call, and the table-scope check still limits what the narrative may cite. |
+| 1 | Approve the frother plain-name list (`names/milk_frother.json`) as the frozen override file for the pilot? Labels I was unsure of: "ease of cleaning" (cleanability), "heat outlet" (coilOut), "heated mass" (mass), "temperature change" (deltaT), "rotational speed" (FoamRatio rpm), "frothing procedure" (Froth), "frother cycle time" and "frother surface temperature" (design attributes that share a name with requirements). | Review the list once and freeze it, so no plain-names model call runs in the study. |
+| 2 | The root package doc mentions "the frother_gabm fixation study", and every report quotes it as the model's own description. Keep it? | Keep it in the systems engineer report; delete the one `model.doc` line from the other two templates, since it describes the study rather than the frother. |
+| 3 | The validated synthesis paragraph is available as `synthesis` but no template prints it. Use it? | No. It is model-written, the notes already carry the model's voice, and leaving it out saves one claim-check call per model. |
+| 4 | Six figures in a two-page project manager report. Drop the package and equations figures for that role? | Keep all six for the pilot (the researcher asked for a diagram per section); add a debrief question on which figures helped. |
+| 5 | Quiz fit: each role's 10 questions in `study_sets/final_quiz.json` must be answerable from the report body, figures or appendix. | Check right after this checkpoint, before code; redraw any question that is not answerable, or tell participants the GUI tabs are part of the "after" condition. |
+| 6 | Model notes: keep the lead, one note per section and two or three questions (about 300 words), or only the lead and the questions? | Keep the section notes; they carry much of the role shaping RQ1 measures. Drop them first if the claim-check cap (15 claims) is reached. |
+
+## 13. Approved trims (2026-11-16)
+
+The researcher approved the samples with three trims, applied in the templates:
+
+1. **Term definitions leave the sentences.** `term()` prints the term only. It still records the term, so the "Terms" table in the appendix lists its definition (`TERMS` in `_macros.j2`). A template must call `m.term()` for a term to be listed (the project manager report does this for the verification case in section 2).
+2. **The model's own description is not quoted** in the project manager and mechanical engineer reports ("The model describes itself as ..."). The systems engineer report keeps it. The descriptions of packages, use cases, parts and verification cases stay.
+3. **The project manager report is shorter.** Its body before the appendix is about 900 words or fewer for the milk frother (801 words of template text, 872 with the mock notes; it was about 1,330). Section 1 is the lead note, one short paragraph of counts and one sentence that introduces Figure 1 (it also names the packages). The traceability sentence, the "model describes itself" sentence, the "summary for planning and review" sentence and the description of the verification case in section 2 were removed. No section, figure or honesty statement ("the model does not state ...") was removed.
+
+## 14. Where the build differs from the first draft of this file
+
+- `build_facts` takes `(index, final, role, labels, notes, trust)`, not `(index, role, labels, final)`.
+- The Markdown is built by `build_report` (field `markdown`); the endpoint returns the report as is.
+- `status_plain` in `not_in_model`, `text_plain` in `gaps` and `kinds_text` in `packages` are built in Python; the alternative text of the equations figure follows the spec example (it names the bound inputs and the inputs drawn hollow are not listed in the text).
+- The header `model_name` is the plain label of the model; the file name is `header.file`.
+- `checks.names_file_violations` and `checks.labels_error` are new; `trust.fact_check` carries `counts`, `fact_score` and `claims_capped` as well.
+- The role-specificity measure (Jaccard overlap of the entity ids two reports name) is not computed by the report code; the study analysis computes it from the section `ids` of the report JSON.
+- `personas/*.md` still carry the version 1 `report_sections` lists. The version 2 backend does not read them; the section order is the template's.
