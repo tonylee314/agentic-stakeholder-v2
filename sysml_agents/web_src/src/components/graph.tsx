@@ -1,25 +1,13 @@
 import { useEffect, useRef } from "react"
-import cytoscape from "cytoscape"
-import dagre from "cytoscape-dagre"
-import fcose from "cytoscape-fcose"
+import type cytoscape from "cytoscape"
 import { Maximize2, ZoomIn, ZoomOut } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import { Empty } from "@/components/bits"
 import { useIsDark } from "@/hooks/use-dark"
+import { cytoscape as cy0, LAYOUTS } from "@/lib/cy"
 import { DARK, LIGHT, graphStyle } from "@/lib/graph-style"
 import type { Json } from "@/types"
-
-cytoscape.use(dagre)
-cytoscape.use(fcose)
-
-const LAYOUTS: Record<string, cytoscape.LayoutOptions> = {
-  dagre: { name: "dagre", rankDir: "TB", nodeSep: 30, rankSep: 60, padding: 20 } as cytoscape.LayoutOptions,
-  "dagre-lr": { name: "dagre", rankDir: "LR", nodeSep: 24, rankSep: 70, padding: 20 } as cytoscape.LayoutOptions,
-  fcose: { name: "fcose", quality: "proof", animate: false, randomize: true, nodeDimensionsIncludeLabels: true,
-    nodeRepulsion: 30000, idealEdgeLength: 110, nodeSeparation: 90, nestingFactor: 0.4, gravity: 0.15,
-    gravityCompound: 1.2, numIter: 4000, padding: 24, packComponents: true, tile: true } as cytoscape.LayoutOptions,
-}
 
 interface Props { elements: Json[]; layout: keyof typeof LAYOUTS; selected: string | null; onSelect: (id: string) => void }
 
@@ -33,7 +21,7 @@ export function Graph({ elements, layout, selected, onSelect }: Props) {
 
   useEffect(() => {
     if (!host.current || !elements.length) return
-    const c = cytoscape({ container: host.current, elements, style: graphStyle(dark ? DARK : LIGHT),
+    const c = cy0({ container: host.current, elements, style: graphStyle(dark ? DARK : LIGHT),
       wheelSensitivity: 0.25, minZoom: 0.2, maxZoom: 3 })
     try { c.layout(LAYOUTS[layout]).run() } catch { c.layout({ name: "cose", animate: false, padding: 20 } as cytoscape.LayoutOptions).run() }
     c.on("tap", "node", (e) => { const r = e.target.data("ref"); if (r) pick.current(r) })

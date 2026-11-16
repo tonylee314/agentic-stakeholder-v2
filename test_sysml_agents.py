@@ -8,6 +8,8 @@ from __future__ import annotations
 import asyncio
 import json
 import os
+import re
+import shutil
 import tempfile
 
 from sysml_agents.agents import PILLAR_SPECS
@@ -697,12 +699,19 @@ def test_role_lists_in_make_quiz_sets_name_the_new_kinds():
     assert all(k in se for k in ("req_status", "req_count", "req_of"))
 
 
-# ---- Final Report (docs/REPORT_SPEC.md) --------------------------------------------------------------
+# ---- Final Report version 2 (docs/REPORT_SPEC.md) ------------------------------------------------------
 
 ROLES3 = ("mechanical", "pm", "se")
-REPORT_REQUIRED = ("spec_version", "role", "header", "sections", "glossary", "provenance", "checks", "usage")
-HEADER_REQUIRED = ("model_name", "source_sha256", "analysis_key", "analysis_date", "report_date", "audience",
-                   "reader_baseline", "trust")
+SECTION_ORDER = {"pm": ["summary", "requirements", "context", "structure", "behavior", "analysis", "open_points", "appendix"],
+                 "mechanical": ["summary", "structure", "requirements", "analysis", "behavior", "context", "open_points",
+                                "appendix"],
+                 "se": ["summary", "context", "requirements", "structure", "behavior", "analysis", "open_points",
+                        "appendix"]}
+REPORT_REQUIRED = ("spec_version", "role", "header", "sections", "figures", "labels", "provenance", "trust", "checks",
+                   "usage", "markdown")
+EMPTY = "package Empty {\n    doc /* nothing here */\n}\n"
+LONELY = "part def Lonely;\n"
+SYNTAX = ("{{", "}}", "{%", "%}", "<!--", "-->")
 
 
 class _ReportEnv:
@@ -717,9 +726,9 @@ class _ReportEnv:
         self.vclient, self.vcfg = make_validator_llm(self.cfg, self.client)
         self.index = parse_sysml(src)
 
-    def report(self, role):
+    def report(self, role, **kw):
         from sysml_agents.report import build_report
-        return build_report(self.client, self.vclient, self.cfg, self.vcfg, self.index, self.final, role)
+        return build_report(self.client, self.vclient, self.cfg, self.vcfg, self.index, self.final, role, **kw)
 
     def __enter__(self):
         return self
@@ -728,128 +737,97 @@ class _ReportEnv:
         self._d.cleanup()
 
 
-def _block_ids(report):
-    for s in report["sections"]:
+class _Cfg:
+    seed, synth_model, json_mode = 1, "", True
+
+
+class _Client:
+    """Stands in for a model client: answers with `reply`, or raises when `reply` is None."""
+
+    def __init__(self, reply=None):
+        self.reply, self.n_calls, self.n_cached = reply, 0, 0
+
+    def chat(self, messages, seed, json_mode=True, model=None):
+        self.n_calls += 1
+        if self.reply is None:
+            raise AssertionError("no model call was expected")
+        return json.dumps(self.reply)
+
+
+def _facts_for(src, role="pm", stem="milk_frother", names_dir=None, filename=None):
+    """(index, facts) with the labels resolved and no model call."""
+    from sysml_agents.report_facts import build_facts
+    from sysml_agents.report_names import count_sources, resolve_labels
+    index = parse_sysml(src)
+    labels, _ = resolve_labels(index, stem, None, _Cfg(), names_dir)
+    trust = {"pillars_validated": [], "synthesis_validated": False, "parser_warnings": len(index.warnings),
+             "fact_check": {"supported": 0, "total": 0, "error": "none"}, "labels": count_sources(labels),
+             "notes_present": False, "note_count": 0}
+    final = {"filename": filename or f"{stem}.sysml", "source": src, "pillars": {}, "synthesis": {}}
+    return index, build_facts(index, final, role, labels, None, trust)
+
+
+def _render_sections(src, role, **kw):
+    from sysml_agents.report_render import parse_report, render
+    index, facts = _facts_for(src, role, **kw)
+    text, tracker = render(facts, role)
+    return index, facts, parse_report(text, tracker)
+
+
+def _section_text(sec):
+    out = []
+    for b in sec["blocks"]:
+        if b["type"] == "text":
+            out.append(b["text"])
+        elif b["type"] == "list":
+            out += b["items"]
+        elif b["type"] == "figure":
+            out += [b["caption"], b["alt"]]
+        else:
+            out += [c for t in b["tables"] for r in t["rows"] for c in r]
+    return "\n".join(out)
+
+
+def _prose(sec):
+    return "\n".join(b["text"] if b["type"] == "text" else " ".join(b["items"]) for b in sec["blocks"]
+                     if b["type"] in ("text", "list"))
+
+
+def _body_text(rep):
+    return "\n".join(_section_text(s) for s in rep["sections"] if not s["appendix"])
+
+
+def _words(rep) -> int:
+    n = 0
+    for s in rep["sections"]:
+        if s["appendix"]:
+            continue
         for b in s["blocks"]:
-            for i in ([x for r in b["rows"] for x in r["ids"]] if b["type"] == "table" else b.get("ids", [])):
-                yield i
+            n += len(b["text"].split()) if b["type"] == "text" else sum(len(i.split()) for i in b["items"]) \
+                if b["type"] == "list" else 0
+    return n
 
 
-def _table_of(report, section_id, n=0):
-    sec = next(s for s in report["sections"] if s["id"] == section_id)
-    return [b for b in sec["blocks"] if b["type"] == "table"][n]
+def _model_blocks(rep):
+    return [b for s in rep["sections"] for b in s["blocks"] if b["prov"] == "model"]
 
 
-def _cells(table):
-    return [r["cells"] for r in table["rows"]]
+def _figure_refs(rep):
+    for fig in rep["figures"].values():
+        for el in fig["elements"]:
+            if el["data"].get("ref"):
+                yield el["data"]["ref"]
 
 
-def _patched_narrative(env, role, reply):
-    """The report built while the narrative call returns `reply` (a dict, or a callable standing in for the call)."""
+def _patched_notes(env, role, reply, **kw):
+    """The report built while the notes call returns `reply` (a dict, or a callable standing in for the call)."""
     from sysml_agents import report
     real = report.call_json
     report.call_json = reply if callable(reply) else (lambda *a, **k: json.dumps(reply))
     try:
-        return env.report(role)
+        return env.report(role, **kw)
     finally:
         report.call_json = real
-
-
-def test_report_shape_and_section_order_per_role():
-    from sysml_agents import personas
-    with _ReportEnv(FROTHER) as env:
-        for role in ROLES3:
-            rep = env.report(role)
-            assert all(k in rep for k in REPORT_REQUIRED) and rep["spec_version"] == "1" and rep["role"] == role
-            assert all(k in rep["header"] for k in HEADER_REQUIRED)
-            assert [s["id"] for s in rep["sections"]] == (["bottom_line", "system_brief"]
-                                                          + personas.get(role).report_sections + ["not_in_model", "next"])
-            assert rep["header"]["source_sha256"] == "a4758a452d98"
-            for s in rep["sections"]:
-                assert s["title"] and s["blocks"], s["id"]
-                for b in s["blocks"]:
-                    assert b["type"] in ("text", "table", "empty") and b["prov"] in ("parser", "model", "synthesis", "static")
-                    if b["type"] == "table":
-                        assert b["prov"] == "parser" and all(len(r["cells"]) == len(b["columns"]) for r in b["rows"])
-            t = rep["header"]["trust"]
-            assert t["pillars_validated"] and not t["pillars_failed"] and t["synthesis_validated"]
-            assert set(t["statements"]) == {"parser", "model", "synthesis", "parser_share"}
-            assert set(rep["checks"]) >= {"ungrounded_ids", "out_of_scope_ids", "pm_rule_removed", "numeric_flags",
-                                          "truncated_fields", "unmapped_claims"}
-            assert [p for p in rep["provenance"] if p["prov"] == "synthesis"]
-            json.dumps(rep)                                           # the whole report is plain JSON
-
-
-def test_report_calls_per_role_and_cache():
-    with _ReportEnv(FROTHER) as env:
-        first = env.report("mechanical")
-        # one narrative call, one claim check, and the summary paragraph check (shared by the other roles)
-        assert first["usage"]["model_calls"] == 3 and not first["usage"]["cached"]
-        assert env.report("pm")["usage"]["model_calls"] == 2
-        assert env.report("se")["usage"]["model_calls"] == 2
-        again = env.report("mechanical")
-        assert again["usage"] == {"model_calls": 0, "cached": True}
-        assert again["sections"] == first["sections"]                  # same tables and same model text
-
-
-def test_report_tables_match_the_frother_worked_example():
-    from sysml_agents import report
-    with _ReportEnv(FROTHER) as env:
-        me, pm, se = (env.report(r) for r in ROLES3)
-        reqs = _cells(_table_of(pm, "pm.scorecard"))
-        assert [c[0] for c in reqs][:4] == ["frothQuality", "cycleTime", "surfaceTemp", "cleanability"]
-        assert reqs[0][2:] == ["yes (MilkFrother)", "yes (FrothTest)"]            # the one verified requirement
-        assert [c[2].startswith("yes") for c in reqs[:4]] == [True, True, True, False]      # 3 of 4 have a design element
-        assert [c[3].startswith("yes") for c in reqs[:4]] == [True, False, False, False]    # 1 of 4 is verified
-        assert "both 1 · design element only 2 · verification only 0 · neither 1" in reqs[4][1]
-        ready = {c[0]: c[1:] for c in _cells(_table_of(pm, "pm.readiness"))}
-        assert ready["Requirements with a design element"] == ["3 of 4", "no"]
-        assert ready["Requirements with a verification case"] == ["1 of 4", "no"]
-        assert ready["Ports connected"] == ["4 of 5", "no"] and ready["Ports typed by a port definition"] == ["5 of 5", "yes"]
-        assert ready["Design attributes with a value"] == ["1 of 11", "no"] and ready["Behavior linked to parts"] == ["0 links", "no"]
-        # parts: 6 in the tree, 6 part attributes with 1 value, 0 typed with units
-        parts = _table_of(me, "me.parts")
-        assert [c[0] for c in _cells(parts)] == ["MilkFrother (system)", "base", "base.controller", "jug", "whisk", "lid"]
-        counts = next(b for b in next(s for s in me["sections"] if s["id"] == "me.parts")["blocks"] if b["type"] == "text")
-        assert counts["text"].startswith("6 parts; 6 part attributes, 1 with a value; 0 typed with units")
-        # interfaces: the matrix, three interface rows and the one open port
-        matrix = _cells(_table_of(me, "me.interfaces", 0))
-        assert matrix[0][:2] == ["base", ""] and "coilOut to heatIn" in matrix[0][2] and "driveOut to driveIn" in matrix[0][3]
-        assert matrix[1][3] == "Milk (flow)" and not any(matrix[3][1:]) and not any(matrix[2][1:])
-        assert len(_cells(_table_of(me, "me.interfaces", 1))) == 3
-        assert _cells(_table_of(me, "me.interfaces", 2)) == [["base.mainsIn", "PowerPort", "voltage, into base, no value"]]
-        # six mode transitions (the initial one included)
-        modes = {tuple(c) for c in _cells(_table_of(me, "me.modes"))}
-        assert modes == {("(start)", "none", "off"), ("off", "StartPressed", "heating"), ("heating", "TempReached", "frothing"),
-                         ("heating", "OverTemp", "off"), ("frothing", "CycleDone", "cooldown"), ("cooldown", "none", "off")}
-        # requirements by part, equations and limit checks
-        by_part = {c[1]: c[0] for c in _cells(_table_of(me, "me.requirements"))}
-        assert by_part == {"frothQuality": "MilkFrother (whole system)", "cycleTime": "MilkFrother (whole system)",
-                           "surfaceTemp": "lid", "cleanability": "No part assigned"}
-        assert all(c[5] == "not stated" for c in _cells(_table_of(me, "me.requirements")))
-        eq = {c[0]: c for c in _cells(_table_of(me, "me.equations", 0))}
-        assert eq["HeatingEnergy"][2] == "power * time == mass * 3900 * deltaT" and eq["HeatingEnergy"][6] == "no input is bound"
-        assert eq["FoamRatio"][6] == "ratio to MilkFrother.foamRatio; rpm and time not bound"
-        lim = {c[0]: c for c in _cells(_table_of(me, "me.equations", 1))}
-        assert lim["frothQuality"][2].startswith("MilkFrother.foamRatio") and lim["frothQuality"][4] == "not computable: foamRatio has no value"
-        assert lim["cycleTime"][2] == "no constraint names a design attribute"
-        # "not in the model": units 0 of 21, interface responsibilities never in a model
-        nim = {c[0]: c[1] for c in _cells(_table_of(me, "not_in_model"))}
-        assert nim["Units"].startswith("not found") and "0 of 21" in nim["Units"]
-        assert nim["Interface responsibilities"] == "not in the model" and nim["Coordinate systems"] == "not found"
-        assert nim["Mass properties"].startswith("partial") and len(nim) == 13
-        # the gap list, in the stated rank order, and what each role sees of it
-        gaps = report.gap_list(env.index)
-        assert [(g["ref"], g["rank"]) for g in gaps] == [("G1", 1), ("G2", 2), ("G3", 2), ("G4", 3), ("G5", 4), ("G6", 4),
-                                                         ("G7", 5), ("G8", 6), ("G9", 7)]
-        assert [c[0] for c in _cells(_table_of(pm, "pm.gaps"))] == [f"G{n}" for n in range(1, 9)]          # no type 7 for the PM
-        assert [b["ref"] for b in next(s for s in me["sections"] if s["id"] == "next")["blocks"]
-                if b.get("source") == "gap_list"] == ["G1", "G2", "G3", "G4", "G5"]
-        # traceability and the quality checklist for the SE
-        tr = _cells(_table_of(se, "se.trace"))
-        assert tr[3][-1] == "no design element, no verification" and tr[0][6] == "Traceability::FrothTest"
-        q = {r[0]: r[3] for r in _cells(_table_of(se, "se.quality"))}
-        assert q["Q2"] == "fail" and q["Q6"] == "pass" and q["Q9"] == "pass" and q["Q11"] == "pass" and len(q) == 11
 
 
 def test_verification_method_is_read_only_from_the_library_metadata():
@@ -870,25 +848,348 @@ def test_limit_check_is_computed_only_for_plain_numbers():
     assert "not a plain number" in check("3 * 2")
 
 
-def test_report_never_cites_an_invented_id():
-    with _ReportEnv(FROTHER) as env:
+def test_facts_equal_the_parser_facts_for_the_milk_frother():
+    index, f = _facts_for(FROTHER)
+    c = f["counts"]
+    assert (c["requirements"], c["requirements_with_design"], c["requirements_verified"]) == (4, 3, 1)
+    assert [r["name"] for r in f["requirements"] if r["verified"]] == ["frothQuality"]
+    assert [v["name"] for v in f["requirements"][0]["verified_by"]] == ["FrothTest"]
+    assert [r["has_design"] for r in f["requirements"]] == [True, True, True, False]
+    assert [x["name"] for x in f["requirements"][3]["mentions_unlinked"]] == ["jug", "whisk"]
+    assert [p["name"] for p in f["parts"]] == ["MilkFrother", "base", "controller", "jug", "whisk", "lid"]
+    assert [p["name"] for p in f["top_parts"]] == ["base", "jug", "whisk", "lid"]
+    assert (c["ports"], c["ports_connected"]) == (5, 4)
+    assert [(p["name"], p["owner"]["name"]) for p in f["open_ports"]] == [("mainsIn", "base")]
+    assert (c["design_attributes"], c["design_values"]) == (11, 1) and c["attributes"] == 21
+    valued = [a for a in f["attributes"] if a["has_value"]]
+    assert [(a["name"], a["value"], a["unit"]) for a in valued] == [("capacity", "0.3", None)]
+    assert len(f["transitions"]) == 6 == c["transitions"]
+    assert [(t["from"]["name"] if t["from"] else None, t["to"]["name"], t["trigger"]["name"] if t["trigger"] else None)
+            for t in f["transitions"]] == [(None, "off", None), ("off", "heating", "StartPressed"),
+                                           ("heating", "frothing", "TempReached"), ("frothing", "cooldown", "CycleDone"),
+                                           ("cooldown", "off", None), ("heating", "off", "OverTemp")]
+    assert c["equations"] == 2 and c["equations_bound"] == 1
+    eq = {e["name"]: e for e in f["equations"]}
+    assert eq["HeatingEnergy"]["expression"] == "power * time == mass * 3900 * deltaT" and eq["HeatingEnergy"]["constants"] == ["3900"]
+    assert len(eq["HeatingEnergy"]["unbound"]) == 4 and not eq["HeatingEnergy"]["is_bound"]
+    assert [(b["param"]["name"], b["attribute"]["name"]) for b in eq["FoamRatio"]["bound"]] == [("ratio", "foamRatio")]
+    assert eq["FoamRatio"]["expression"] == "ratio = 1 + 0.0004 * rpm * time / 60"
+    assert [u["name"] for u in eq["FoamRatio"]["unbound"]] == ["rpm", "time"]
+    assert (c["modes"], c["modes_reachable"], c["steps"], c["connections"], c["flows"], c["packages"]) == (4, 4, 4, 2, 1, 5)
+    assert [(p["name"], p["members"]) for p in f["packages"]] == [("Requirements", 8), ("Structure", 10), ("Parametrics", 3),
+                                                                  ("Behavior", 9), ("Traceability", 1)]
+    assert f["soi"]["name"] == "MilkFrother" and f["soi"]["plain"] == "milk frother"
+    assert [u["name"] for u in f["use_cases"]] == ["MakeFrothedMilk", "CleanFrother"] and f["interactions"] == []
+    assert [g["ref"] for g in f["gaps"]] == [f"G{n}" for n in range(1, 9)]                   # no type 7 for the PM
+    assert len(f["quality"]) == 11 and f["limit_checks"] and not any(x["computable"] for x in f["limit_checks"])
+    assert set(f["entities"]) >= {p["id"] for p in f["parts"]}
+    assert all(f["figures"][k]["available"] for k in f["figures"]) and len(f["figures"]) == 9
+
+
+def test_every_template_renders_for_both_examples_and_for_empty_models_without_leftovers():
+    for src in (FROTHER, DRONE, EMPTY, LONELY):
+        for role in ROLES3:
+            index, facts, sections = _render_sections(src, role, stem="no_names_file")
+            assert [s["id"] for s in sections] == SECTION_ORDER[role]
+            for s in sections:
+                text = _section_text(s)
+                assert text.strip(), (role, s["id"])
+                for bad in SYNTAX:
+                    assert bad not in text, (role, s["id"], bad)
+                bad = re.search(r"\bNone\b(?! of)|\(\s*\)|  |\s[,.;:]|\.\.|[,;]\s*[,;]", text)
+                assert not bad, (role, s["id"], text[max(0, bad.start() - 40):bad.end() + 40])
+                assert s["appendix"] or not re.search(r"\b\d+ of 0\b", text), (role, s["id"])
+                assert not re.search(r"\b1 \w+ (?:are|have)\b", text.replace("1 of", "")), (role, s["id"])
+
+
+def test_section_order_numbers_and_letters_match_the_spec():
+    with _ReportEnv(FROTHER, "milk_frother.sysml") as env:
         for role in ROLES3:
             rep = env.report(role)
-            ids = set(_block_ids(rep)) | {i for p in rep["provenance"] for i in p["ids"]}
-            assert ids and ids <= set(env.index.elements), ids - set(env.index.elements)
+            assert all(k in rep for k in REPORT_REQUIRED) and rep["spec_version"] == "2" and rep["role"] == role
+            assert [s["id"] for s in rep["sections"]] == SECTION_ORDER[role]
+            assert [s["number"] for s in rep["sections"]] == [1, 2, 3, 4, 5, 6, 7, None]
+            assert rep["sections"][-1]["appendix"] and rep["header"]["file"] == "milk_frother.sysml"
+            assert rep["header"]["source_sha256"] == "a4758a452d98" and rep["header"]["model_name"] == "milk frother model"
+            figs = [b for s in rep["sections"] for b in s["blocks"] if b["type"] == "figure"]
+            assert [b["n"] for b in figs] == list(range(1, len(figs) + 1))        # numbered in order of appearance
+            assert len(figs) == {"pm": 6, "mechanical": 7, "se": 8}[role]
+            tables = [b for b in rep["sections"][-1]["blocks"] if b["type"] == "table"]
+            assert [t["letter"] for t in tables] == [chr(65 + i) for i in range(len(tables))]
+            assert len(tables) == {"pm": 5, "mechanical": 9, "se": 10}[role]
+            for line in re.findall(r"Appendix tables? ([A-Z])", _body_text(rep)):    # references point at real tables
+                assert line in [t["letter"] for t in tables]
+            titles = {t["id"]: t["letter"] for t in tables}
+            if role == "pm":
+                assert "Appendix table " + titles["not_in_model"] in _body_text(rep)
+            json.dumps(rep)                                                     # plain JSON all the way
 
 
-def test_narrative_ids_are_grounded_and_kept_inside_the_report():
+def test_plain_name_then_technical_name_only_on_the_first_mention_in_a_section():
+    with _ReportEnv(FROTHER, "milk_frother.sysml") as env:
+        for role in ROLES3:
+            rep = env.report(role)
+            names = {}
+            for e in env.index.elements.values():
+                names[e.name] = names.get(e.name, 0) + 1
+            for s in rep["sections"]:
+                if s["appendix"]:
+                    continue
+                text = _prose(s)
+                for e in env.index.elements.values():
+                    lab = next((x for x in rep["labels"] if x["id"] == e.id), None)
+                    if lab and names[e.name] == 1 and lab["plain"].lower() != e.name.lower():
+                        assert text.count(f"({e.name})") <= 1, (role, s["id"], e.name)
+        pm = env.report("pm")
+        req = next(s for s in pm["sections"] if s["id"] == "requirements")
+        text = _prose(req)
+        assert text.count("ease of cleaning requirement (cleanability)") == 1 and text.count("cleanability") == 1
+        assert "In the model, it is linked by a satisfy link to the milk frother (MilkFrother) as a whole" in text
+        beh = _section_text(next(s for s in env.report("mechanical")["sections"] if s["id"] == "behavior"))
+        assert "Overheating (OverTemp) triggers the transition from 'heating' to 'off'." in beh
+        assert "On temperature reached (TempReached), it moves from 'heating' to 'frothing'." in beh
+
+
+def test_the_three_trims_hold():
+    with _ReportEnv(FROTHER, "milk_frother.sysml") as env:
+        reps = {r: env.report(r) for r in ROLES3}
+        for role, rep in reps.items():
+            body = _body_text(rep)
+            assert "(a verification case is" not in body and "is a planned check that a requirement is met" not in body
+            assert "(a package is" not in body and "(a port is" not in body
+            appendix = _section_text(rep["sections"][-1])
+            assert "a verification case is a planned check that a requirement is met" in appendix       # in the Terms table
+            assert ("The model describes itself as" in body) == (role == "se")
+        assert _words(reps["pm"]) <= 900, _words(reps["pm"])
+        summary = reps["pm"]["sections"][0]["blocks"]
+        assert [b["type"] for b in summary[:4]] == ["text", "text", "text", "figure"]      # lead, counts, intro, figure
+        assert [b["prov"] for b in summary] == ["model", "template", "template", "parser", "model"]
+        assert summary[0]["field"] == "lead" and summary[3]["kind"] == "package"
+        assert "Figure 1 shows" in summary[2]["text"]
+        assert "so this report cannot say whether any requirement is met" in _body_text(reps["pm"])
+        assert "the model does not show what it connects to outside" in _body_text(reps["pm"])
+
+
+
+
+def test_a_template_typo_gives_a_clear_error_and_no_crash():
+    from sysml_agents import report_render
+    from sysml_agents.report_render import TemplateError, render
+    index, facts = _facts_for(FROTHER, "pm")
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as d:
+        shutil.copytree(report_render.TEMPLATE_DIR, d, dirs_exist_ok=True, ignore=shutil.ignore_patterns("names"))
+        path = os.path.join(d, "pm.md.j2")
+        good = open(path, encoding="utf-8", newline="").read()
+        for what, edit in [("a typo in a fact", lambda s: s.replace("counts.requirements_verified", "counts.requirements_verifed", 1)),
+                           ("an unclosed block", lambda s: s.replace("{% endif %}", "", 1)),
+                           ("an unknown macro", lambda s: s.replace("m.lead()", "m.leadd()", 1)),
+                           ("a private attribute", lambda s: s.replace("model.file", "model.__class__", 1))]:
+            open(path, "w", encoding="utf-8", newline="").write(edit(good))
+            try:
+                render(facts, "pm", d)
+                raise AssertionError(f"{what}: expected a TemplateError")
+            except TemplateError as e:
+                assert str(e).startswith("template error in pm.md.j2, line ") and e.line and e.file == "pm.md.j2", (what, str(e))
+        open(path, "w", encoding="utf-8", newline="").write(good)
+        macros = os.path.join(d, "_macros.j2")
+        text = open(macros, encoding="utf-8", newline="").read()
+        open(macros, "w", encoding="utf-8", newline="").write(text.replace("x.plain }}", "x.plainn }}", 1))
+        try:
+            render(facts, "pm", d)
+            raise AssertionError("expected a TemplateError")
+        except TemplateError as e:
+            assert e.file == "_macros.j2" and "plainn" in str(e) and e.line
+        open(macros, "w", encoding="utf-8", newline="").write(text)
+        open(path, "w", encoding="utf-8", newline="").write(good.replace("counts.requirements_verified", "counts.requirements_verifed", 1))
+        with _ReportEnv(FROTHER, "milk_frother.sysml") as env:                              # the whole report: a message, no body, no crash
+            rep = env.report("pm", template_dir=d)
+            assert rep["sections"] == [] and rep["checks"]["template_error"].startswith("template error in pm.md.j2, line ")
+            assert "requirements_verifed" in rep["checks"]["template_error"] and "template error" in rep["markdown"]
+            assert rep["usage"]["model_calls"] == 0 and rep["spec_version"] == "2"
+            assert env.report("se", template_dir=d)["sections"]          # the other roles still render
+
+
+def test_label_guard_rails_reject_long_numbered_and_duplicate_labels():
+    from sysml_agents.report_names import check_override, label_problem, resolve_labels
+    assert label_problem("one two three four five") and label_problem("tank2") and label_problem("")
+    assert label_problem("speed in rpm") and label_problem("heat/flow") and label_problem("10 kg limit")
+    assert not label_problem("mains power inlet") and not label_problem("owner's choice") and not label_problem("off-peak mode")
+    index = parse_sysml(FROTHER)
+    ref = lambda n: "Structure::" + n       # noqa: E731
+    bad = check_override(index, {ref("Jug"): "jug", ref("MilkFrother::jug"): "jug",          # a usage and its definition may share
+                                 ref("Lid"): "the very long lid label here", ref("Controller"): "controller 2",
+                                 ref("PowerBase"): "base unit", ref("MilkFrother::base"): "base unit",
+                                 ref("MagneticWhisk"): "base unit", "Nope::Missing": "ghost"})
+    assert {b["ref"]: b["reason"] for b in bad} == {
+        ref("Lid"): "more than 4 words", ref("Controller"): "letters, spaces, hyphens and apostrophes only",
+        ref("MagneticWhisk"): "same label as Structure::PowerBase", "Nope::Missing": "no such element in the model"}
+    # a model reply that breaks the rules is rejected and logged; the rule label is used instead
+    reply = {"labels": [{"ref": "Structure::Lid", "label": "one two three four five"},
+                        {"ref": "Structure::Jug", "label": "vessel"}, {"ref": "Structure::Milk", "label": "vessel"},
+                        {"ref": "Structure::PowerPort", "label": "port 1"},
+                        {"ref": "Structure::HeatPort", "label": "heat port"}, {"ref": "Made::Up", "label": "invented"}]}
+    labels, checks = resolve_labels(index, "no_names_file", _Client(reply), _Cfg())
+    assert {r["ref"]: r["reason"] for r in checks["labels_rejected"]} == {
+        "Structure::Lid": "more than 4 words", "Structure::Milk": "same label as Structure::Jug",
+        "Structure::PowerPort": "letters, spaces, hyphens and apostrophes only"}
+    assert labels["Structure::Lid"] == {"label": "lid", "source": "rule"}
+    assert labels["Structure::PowerPort"]["label"] == "power port" and labels["Structure::Milk"]["label"] == "milk"
+    assert labels["Structure::HeatPort"] == {"label": "heat port", "source": "model"} and "Made::Up" not in labels
+
+
+def test_the_override_file_is_used_and_makes_no_model_call_when_complete():
+    from sysml_agents import report_names
+    index = parse_sysml(FROTHER)
+    client = _Client()                                                       # raises if it is ever called
+    labels, checks = report_names.resolve_labels(index, "milk_frother", client, _Cfg())
+    assert client.n_calls == 0 and checks["names_file_violations"] == [] and checks["labels_rejected"] == []
+    assert {v["source"] for v in labels.values()} == {"override"} and labels["Behavior::OverTemp"]["label"] == "overheating"
+    assert len(labels) == len(report_names.universe(index))                  # the file covers every element a report can name
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as d:       # a file with gaps: one call for the gaps only
+        full = json.load(open(os.path.join(report_names.NAMES_DIR, "milk_frother.json"), encoding="utf-8"))
+        full["labels"].pop("Behavior::OverTemp")
+        full["labels"].pop("Structure::Lid")
+        json.dump(full, open(os.path.join(d, "milk_frother.json"), "w", encoding="utf-8"))
+        client = _Client({"labels": [{"ref": "Behavior::OverTemp", "label": "overtemperature"}]})
+        labels, checks = report_names.resolve_labels(index, "milk_frother", client, _Cfg(), d)
+        assert client.n_calls == 1
+        assert labels["Behavior::OverTemp"] == {"label": "overtemperature", "source": "model"}
+        assert labels["Structure::Lid"] == {"label": "lid", "source": "rule"}       # not answered: the rule label
+        with _ReportEnv(FROTHER, "milk_frother.sysml") as env:               # shared by all roles through the cache
+            first, second = env.report("mechanical", names_dir=d), env.report("pm", names_dir=d)
+            assert first["usage"]["model_calls"] == 3 and second["usage"]["model_calls"] == 2
+        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as e:   # a file that breaks the rules is reported, and used
+            full["labels"]["Structure::Lid"] = "lid 1"
+            json.dump(full, open(os.path.join(e, "milk_frother.json"), "w", encoding="utf-8"))
+            labels, checks = report_names.resolve_labels(index, "milk_frother", _Client({"labels": []}), _Cfg(), e)
+            assert [v["ref"] for v in checks["names_file_violations"]] == ["Structure::Lid"]
+            assert labels["Structure::Lid"] == {"label": "lid 1", "source": "override"}
+
+
+def test_report_calls_per_role_with_the_complete_override_file_and_the_cache():
+    with _ReportEnv(FROTHER, "milk_frother.sysml") as env:
+        for role in ROLES3:                                                  # the notes call and the claim check, nothing else
+            rep = env.report(role)
+            assert rep["usage"] == {"model_calls": 2, "cached": False}, role
+            assert rep["checks"]["names_file_violations"] == [] and rep["trust"]["labels"]["model"] == 0
+        again = env.report("mechanical")
+        assert again["usage"] == {"model_calls": 0, "cached": True}
+
+
+def test_every_figure_has_real_refs_or_is_marked_unavailable():
+    for src in (FROTHER, DRONE, EMPTY, LONELY):
+        with _ReportEnv(src) as env:
+            for role in ROLES3:
+                rep = env.report(role)
+                assert set(rep["figures"]) == {"package", "context", "trace", "parts", "connections", "flows", "modes", "steps", "equations"}
+                for kind, fig in rep["figures"].items():
+                    assert fig["kind"] == kind and fig["layout"] in ("dagre", "dagre-lr", "fcose")
+                    assert fig["available"] == bool(fig["elements"]) and (fig["alt"] != "") == fig["available"]
+                    for el in fig["elements"]:
+                        d = el["data"]
+                        assert d["id"] and "label" in d
+                        if d.get("ref"):
+                            assert d["ref"] in env.index.elements, (kind, d["ref"])
+                    ids = {e["data"]["id"] for e in fig["elements"] if "source" not in e["data"]}
+                    assert all(e["data"]["source"] in ids and e["data"]["target"] in ids
+                               for e in fig["elements"] if "source" in e["data"]), kind
+                placed = {b["kind"]: b["n"] for s in rep["sections"] for b in s["blocks"] if b["type"] == "figure"}
+                assert {k: v["n"] for k, v in rep["figures"].items() if v["n"]} == placed
+    with _ReportEnv(FROTHER, "milk_frother.sysml") as env:
+        figs = env.report("se")["figures"]
+        assert all(f["available"] for f in figs.values())
+        labels = {k: {e["data"]["label"] for e in v["elements"] if "source" not in e["data"]} for k, v in figs.items()}
+        assert {"power base", "jug"} <= labels["parts"] and "MilkFrother" not in " ".join(labels["parts"])
+        assert {"off", "heating", "frothing", "cooldown"} <= labels["modes"] and "mains power inlet" in labels["context"]
+        assert not any(e["data"]["kind"] == "requirement def" for e in figs["trace"]["elements"] if "source" not in e["data"])
+        assert figs["package"]["alt"].startswith("Package diagram. The model MilkFrotherModel holds five packages: "
+                                                 "Requirements (8 elements), Structure (10)")
+        assert figs["steps"]["alt"] == "Activity diagram. Froth: fillJug then selectMode then heatAndSpin then serve."
+
+
+def test_requirement_arrows_say_meets_or_checks_and_an_unmet_requirement_stands_apart():
+    with _ReportEnv(FROTHER, "milk_frother.sysml") as env:
+        els = env.report("pm")["figures"]["trace"]["elements"]
+        edges = [e["data"] for e in els if "source" in e["data"]]
+        assert {e["kind"]: e["label"] for e in edges} == {"satisfy": "meets", "verify": "checks"}
+        assert sorted(e["label"] for e in edges) == ["checks", "meets", "meets", "meets"]
+        nodes = {e["data"]["ref"].split("::")[-1]: e["data"] for e in els if "source" not in e["data"]}
+        assert nodes["cleanability"]["unmet"] and nodes["cleanability"]["label"] == "ease of cleaning\nno design element"
+        assert not any(nodes[k].get("unmet") for k in ("frothQuality", "cycleTime", "surfaceTemp"))
+        assert "a dashed outline marks a requirement no design element meets" in env.report("pm")["figures"]["trace"]["caption"]
+
+
+def test_flows_figure_is_one_box_per_top_part_with_plain_arrows_and_a_stub_for_the_open_inlet():
+    with _ReportEnv(FROTHER, "milk_frother.sysml") as env:
+        figs = env.report("pm")["figures"]
+        fig = figs["flows"]
+        assert fig["kind"] == "flows" and fig["layout"] == "dagre-lr" and fig["available"]
+        nodes = {e["data"]["id"]: e["data"] for e in fig["elements"] if "source" not in e["data"]}
+        edges = [e["data"] for e in fig["elements"] if "source" in e["data"]]
+        assert sorted(d["label"] for d in nodes.values() if d["kind"] == "part") == ["jug", "lid", "power base", "whisk"]
+        assert not any(d["kind"] in ("port", "root") or d.get("parent") for d in nodes.values())     # no ports, no nesting
+        label = {k.split("::")[-1]: d["label"] for k, d in nodes.items()}
+        moves = sorted((label[d["source"].split("::")[-1]], d["label"], label[d["target"].split("::")[-1]])
+                       for d in edges if d["kind"] == "passes")
+        assert moves == [("jug", "milk", "whisk"), ("power base", "drive torque", "whisk"), ("power base", "heat flow", "jug")]
+        stub = next(d for d in nodes.values() if d["kind"] == "stub")
+        assert stub["label"] == "mains power inlet\nnot connected"
+        assert [(d["kind"], label[d["target"].split("::")[-1]]) for d in edges if d["source"] == stub["id"]] == [("open", "power base")]
+        assert fig["alt"].startswith("Flow diagram. MilkFrother has four parts: base, jug, whisk and lid.")
+        assert "base passes heatFlow to jug" in fig["alt"] and fig["alt"].endswith("not connected: mainsIn on base.")
+        # the project manager report draws this figure instead of the connections figure; the other two roles keep connections
+        placed = {r: [b["kind"] for s in env.report(r)["sections"] for b in s["blocks"] if b["type"] == "figure"] for r in ROLES3}
+        assert "flows" in placed["pm"] and "connections" not in placed["pm"]
+        assert all("connections" in placed[r] and "flows" not in placed[r] for r in ("mechanical", "se"))
+        assert figs["flows"]["caption"] == "What passes between the parts of the milk frother" and figs["connections"]["caption"] == ""
+        assert "Figure 4 shows the parts and what passes between them." in _body_text(env.report("pm"))
+        assert any(e["data"]["kind"] == "port" for e in env.report("se")["figures"]["connections"]["elements"] if "source" not in e["data"])
+    with _ReportEnv(DRONE) as env:
+        drone = env.report("pm")["figures"]["flows"]
+        assert drone["available"] and not any(e["data"]["kind"] == "stub" for e in drone["elements"])
+        assert sorted(e["data"]["label"] for e in drone["elements"] if e["data"].get("kind") == "passes") == ["position", "thrust cmd", "watts"]
+
+
+def test_operating_modes_are_laid_out_left_to_right_first():
+    with _ReportEnv(FROTHER, "milk_frother.sysml") as env:
+        assert env.report("se")["figures"]["modes"]["layout"] == "dagre-lr"
+        assert env.report("se")["figures"]["connections"]["layout"] == "dagre-lr"
+
+
+def test_mechanical_report_names_the_type_that_crosses_the_heating_interface():
+    with _ReportEnv(FROTHER, "milk_frother.sysml") as env:
+        me = _section_text(next(s for s in env.report("mechanical")["sections"] if s["id"] == "structure"))
+        assert "through the heating interface (heating), which carries a heat port (HeatPort)," in me
+        assert me.count("(HeatPort)") == 1
+        se = _section_text(next(s for s in env.report("se")["sections"] if s["id"] == "structure"))
+        assert "using the heat port (HeatPort) definition" in se
+
+
+def test_report_never_cites_an_invented_id():
+    for src in (FROTHER, DRONE):
+        with _ReportEnv(src) as env:
+            for role in ROLES3:
+                rep = env.report(role)
+                ids = {i for s in rep["sections"] for i in s["ids"]} | {i for p in rep["provenance"] for i in p["ids"]}
+                ids |= {x["id"] for x in rep["labels"]} | set(_figure_refs(rep))
+                assert ids and ids <= set(env.index.elements), ids - set(env.index.elements)
+
+
+def test_notes_ids_are_grounded_and_kept_inside_the_report_body():
     with _ReportEnv(FROTHER) as env:
-        reply = {"bottom_line": {"text": "The model has four requirements.",
-                                 "ids": ["Requirements::cleanability", "Structure::WarpDrive", "Structure::Jug::capacity"]},
-                 "section_notes": [], "gap_notes": [],
+        reply = {"lead": {"text": "The model has four requirements.",
+                          "ids": ["Requirements::cleanability", "Structure::WarpDrive", "Structure::Jug::capacity"]},
+                 "section_notes": [{"section": "appendix", "text": "Not a body section.", "ids": []},
+                                   {"section": "requirements", "text": "Read this one.", "ids": ["Requirements::frothQuality"]}],
                  "questions": [{"text": "Which part satisfies cleanability?", "ids": []}, {"text": "Why?", "ids": []}]}
-        rep = _patched_narrative(env, "pm", reply)       # the PM report never shows Jug::capacity (it has a value)
-        bl = rep["sections"][0]["blocks"][0]
-        assert bl["prov"] == "model" and bl["ids"] == ["MilkFrotherModel::Requirements::cleanability"]
+        rep = _patched_notes(env, "pm", reply)       # the PM body never names Jug::capacity (it has a value)
+        lead = rep["provenance"][0]
+        assert lead["field"] == "lead" and lead["ids"] == ["MilkFrotherModel::Requirements::cleanability"]
         assert rep["checks"]["ungrounded_ids"] == ["Structure::WarpDrive"]
         assert rep["checks"]["out_of_scope_ids"] == ["MilkFrotherModel::Structure::Jug::capacity"]
+        assert [p["field"] for p in rep["provenance"]][:2] == ["lead", "section.requirements"]
+        assert "Not a body section." not in rep["markdown"] and "Read this one." in rep["markdown"]
+        assert rep["trust"]["note_count"] == 4 and rep["trust"]["notes_present"]
 
 
 def test_pm_filter_removes_dates_money_percent_and_probability():
@@ -903,63 +1204,64 @@ def test_pm_filter_removes_dates_money_percent_and_probability():
     assert report.pm_rule_violation("The file mentions 2031.", parse_sysml("part def A { doc /* built 2031 */ }")) == ""
     bad = ["The review is due in March 2027.", "Fixing this costs $5000.", "About 80 percent are done.",
            "This is likely to slip."]
-    reply = {"bottom_line": {"text": "Only 1 of 4 requirements has a verification case.", "ids": []},
+    reply = {"lead": {"text": "Only 1 of 4 requirements has a verification case.", "ids": []},
              "section_notes": [{"section": s, "text": t, "ids": []} for s, t in
-                               zip(("pm.scope", "pm.scorecard", "pm.readiness", "pm.dependencies"), bad)],
-             "gap_notes": [{"ref": "G1", "text": "G1 matters. It is likely to slip.", "ids": []}],
+                               zip(("summary", "requirements", "context", "behavior"), bad)],
              "questions": [{"text": "Who owns it?", "ids": []}, {"text": "When in Q2 is the review?", "ids": []},
                            {"text": "Which part comes first?", "ids": []}]}
     with _ReportEnv(FROTHER) as env:
-        rep = _patched_narrative(env, "pm", reply)
-        model_text = [b["text"] for s in rep["sections"] for b in s["blocks"] if b["prov"] == "model"]
-        assert model_text == ["Only 1 of 4 requirements has a verification case.", "Who owns it?", "Which part comes first?"]
+        rep = _patched_notes(env, "pm", reply)
+        shown = [b.get("text") or " ".join(b["items"]) for b in _model_blocks(rep)]
+        assert shown == ["Only 1 of 4 requirements has a verification case.", "Questions to put to the systems engineer:",
+                         "Who owns it? Which part comes first?"]
         removed = rep["checks"]["pm_rule_removed"]
-        assert {r["text"] for r in removed} == set(bad) | {"G1 matters. It is likely to slip.", "When in Q2 is the review?"}
-        assert not any("(removed" in b.get("text", "") for s in rep["sections"] for b in s["blocks"])   # removed, not flagged
-        assert not _patched_narrative(env, "mechanical", reply)["checks"]["pm_rule_removed"]            # only the PM rule
+        assert {r["text"] for r in removed} == set(bad) | {"When in Q2 is the review?"}
+        assert {r["reason"] for r in removed} == {"date", "currency", "percentage", "probability word"}
+        assert not _patched_notes(env, "mechanical", reply)["checks"]["pm_rule_removed"]            # only the PM rule
 
 
-def test_overlong_narrative_is_cut_at_a_sentence():
+def test_overlong_notes_are_cut_at_a_sentence():
     from sysml_agents import report
     assert report._fit("One short sentence. " + "word " * 100, 60) == "One short sentence."
     assert report._fit("word " * 100, 60).endswith("…") and len(report._fit("word " * 100, 60)) <= 61
     long = "A first sentence about the frother. " + "Another sentence that keeps going and going. " * 20
-    reply = {"bottom_line": {"text": long, "ids": []}, "section_notes": [], "gap_notes": [],
+    reply = {"lead": {"text": long, "ids": []}, "section_notes": [],
              "questions": [{"text": "Which part comes first?", "ids": []}, {"text": "Who owns it?", "ids": []}]}
     with _ReportEnv(FROTHER) as env:
-        rep = _patched_narrative(env, "se", reply)
-        text = rep["sections"][0]["blocks"][0]["text"]
-        assert len(text) <= 420 and text.endswith(".")
-        assert rep["checks"]["truncated_fields"][0]["field"] == "bottom_line"
+        rep = _patched_notes(env, "se", reply)
+        text = rep["provenance"][0]["text"]
+        assert len(text) <= 520 and text.endswith(".")
+        assert rep["checks"]["truncated_fields"][0]["field"] == "lead"
 
 
-def test_a_failed_or_malformed_model_reply_still_gives_a_complete_report():
-    from sysml_agents import report
+def test_a_failed_or_malformed_notes_reply_still_gives_a_complete_report():
     def boom(*a, **k):
         raise RuntimeError("endpoint down")
     with _ReportEnv(FROTHER) as env:
         baseline = env.report("se")
-        no_model = lambda rep: [[b for b in s["blocks"] if b["prov"] != "model"]    # noqa: E731
-                                for s in rep["sections"] if s["id"] not in ("bottom_line", "next")]
+        no_model = lambda rep: [[b for b in s["blocks"] if b["prov"] != "model"] for s in rep["sections"]    # noqa: E731
+                                if not s["appendix"]]
         tables = no_model(baseline)
+        marker = {"lead": {"text": '<!--@section id="x" title="y"-->', "ids": []}, "section_notes": [], "questions": []}
         replies = {"not json at all": lambda *a, **k: "I cannot do that.", "an error": boom,
-                   "a list": lambda *a, **k: "[1, 2]", "wrong shapes": lambda *a, **k: '{"bottom_line": 5, "questions": "x"}'}
+                   "a list": lambda *a, **k: "[1, 2]", "wrong shapes": lambda *a, **k: '{"lead": 5, "questions": "x"}',
+                   "a marker in a note": lambda *a, **k: json.dumps(marker)}
         for what, fn in replies.items():
-            rep = _patched_narrative(env, "se", fn)
+            rep = _patched_notes(env, "se", fn)
             assert [s["id"] for s in rep["sections"]] == [s["id"] for s in baseline["sections"]], what
             assert no_model(rep) == tables, what
-            assert rep["sections"][0]["blocks"] == [{"type": "empty", "text": report.SUMMARY_UNAVAILABLE, "prov": "static"}]
-            nxt = rep["sections"][-1]["blocks"]
-            assert nxt[-1]["text"] == report.NO_QUESTIONS and [b["prov"] for b in nxt].count("model") == 0
-            assert not [p for p in rep["provenance"] if p["prov"] == "model"]
-            if what != "wrong shapes":
-                assert rep["checks"]["narrative_error"].startswith("narrative unavailable"), what
-            assert rep["header"]["trust"]["fact_check"]["fact_score"] is None
-            assert "fact check unavailable" in report.to_markdown(rep)
+            assert not _model_blocks(rep) and not rep["provenance"], what
+            assert rep["trust"]["notes_present"] is False and rep["trust"]["note_count"] == 0
+            if what in ("not json at all", "an error", "a list"):
+                assert rep["checks"]["notes_error"].startswith("notes unavailable"), what
+            assert rep["checks"]["template_error"] == "" and "Questions for the model author" not in rep["markdown"]
+            assert "none in this report" in rep["markdown"]
+            for s in baseline["sections"]:
+                assert s["title"] in rep["markdown"] or s["appendix"]
 
 
 def test_fact_check_outage_is_recorded_not_raised():
-    from sysml_agents import claims, report
+    from sysml_agents import claims
     with _ReportEnv(FROTHER) as env:
         real = claims.call_json
         claims.call_json = lambda *a, **k: (_ for _ in ()).throw(RuntimeError("validator down"))
@@ -967,41 +1269,44 @@ def test_fact_check_outage_is_recorded_not_raised():
             rep = env.report("mechanical")
         finally:
             claims.call_json = real
-        t = rep["header"]["trust"]
-        assert t["fact_check"]["error"].startswith("fact check unavailable") and t["synthesis_check"]["error"]
-        assert "fact check unavailable" in report.to_markdown(rep)
+        t = rep["trust"]["fact_check"]
+        assert t["error"].startswith("fact check unavailable") and rep["sections"]
+        assert "fact check: unavailable" in rep["markdown"] or "fact check: unavailable" in _section_text(rep["sections"][-1])
 
 
-def test_to_markdown_has_every_title_and_the_labels():
+def test_to_markdown_has_every_section_title_and_the_labels():
     from sysml_agents.report import to_markdown
-    with _ReportEnv(FROTHER) as env:
+    with _ReportEnv(FROTHER, "milk_frother.sysml") as env:
         for role in ROLES3:
             rep = env.report(role)
-            md = to_markdown(rep)
+            md = rep["markdown"]
+            assert md == to_markdown(rep)
+            assert md.startswith("# Final Report: milk frother model for the ") and "\n## Reference appendix\n" in md
             for s in rep["sections"]:
-                assert f"## {s['title']}" in md, s["id"]
-            assert md.startswith("# Final Report: r.sysml for the ") and "## About this report" in md
-            assert "(written by the model)" in md and "(from the model summary)" in md
-            assert "Tables and counts come straight from the model file." in md and "a4758a452d98" in md
-            assert "\n1. " in md and "\n5. " in md                           # the five next actions are numbered
-        assert "Next actions and questions for the model author" in to_markdown(env.report("se"))
+                assert s["title"] in md or s["appendix"], s["id"]
+                if not s["appendix"]:
+                    assert f"## {s['number']}. {s['title']}\n" in md
+            tables = [b for b in rep["sections"][-1]["blocks"] if b["type"] == "table"]
+            assert all(f"### Table {t['letter']}. {t['title']}\n" in md for t in tables)
+            assert "(written by the model)" in md and "a4758a452d98" in md and "*Figure 1. " in md
+            assert "milk_frother.sysml · source a4758a452d98 · report " in md and "|---|" in md
+        assert "Questions for the model author:" in to_markdown(env.report("se"))
 
 
-def test_delivery_drone_builds_for_all_three_roles():
+def test_drone_and_empty_models_build_for_all_three_roles():
+    for src, name in ((DRONE, "d.sysml"), (EMPTY, "e.sysml"), (LONELY, "l.sysml")):
+        with _ReportEnv(src, name) as env:
+            for role in ROLES3:
+                rep = env.report(role)
+                assert all(k in rep for k in REPORT_REQUIRED) and rep["checks"]["template_error"] == ""
+                assert rep["checks"]["notes_error"] == "" and [s["id"] for s in rep["sections"]] == SECTION_ORDER[role]
+                assert set(rep["trust"]["labels"]) == {"override", "model", "rule"}
+                assert rep["trust"]["labels"]["override"] == 0                # no names file for these models
     with _ReportEnv(DRONE, "d.sysml") as env:
-        reps = {r: env.report(r) for r in ROLES3}
-        for rep in reps.values():
-            assert all(k in rep for k in REPORT_REQUIRED) and "narrative_error" not in rep["checks"]
-            assert not rep["checks"]["unknown_sections"] and set(_block_ids(rep)) <= set(env.index.elements)
-        parts = [c[0] for c in _cells(_table_of(reps["mechanical"], "me.parts"))]
-        assert parts[:2] == ["Drone (system)", "battery"] and "motors [4]" in parts
-        scorecard = _cells(_table_of(reps["pm"], "pm.scorecard"))
-        assert [c[0] for c in scorecard[:3]] == ["payload", "range", "geofence"] and "neither 1" in scorecard[3][1]
-        nim = {c[0]: c[1] for c in _cells(_table_of(reps["mechanical"], "not_in_model"))}
-        assert nim["Mass properties"] == "found: values given for PayloadBay::maxMass"      # keyword match on a limit name
-        assert nim["Electrical power"].startswith("partial") and nim["Dimensions"].startswith("not found")
-        ifaces = _cells(_table_of(reps["se"], "se.interfaces"))
-        assert any(c[0] == "Battery::powerOut" and c[3].startswith("Motor::powerIn") for c in ifaces)
+        pm = env.report("pm")
+        assert "three requirements" in _body_text(pm) and "2 of 3" in _body_text(pm)
+        assert env.report("mechanical")["usage"]["model_calls"] == 2         # the plain-names call is cached by the first role
+        assert env.report("se")["usage"]["model_calls"] == 2
 
 
 def test_the_experience_level_is_gone_from_the_python_side():
@@ -1017,12 +1322,15 @@ def test_the_experience_level_is_gone_from_the_python_side():
             synthesizer.call_json = real
         assert out["answer"] == "ok" and "LEVEL" not in seen[0] and synthesizer.READER_BASELINE in seen[0]
     pub = personas.load_personas()["pm"].public()
-    assert pub["report_sections"] == ["pm.scope", "pm.scorecard", "pm.readiness", "pm.gaps", "pm.dependencies"]
-    assert [personas.get(r).report_sections[0] for r in ROLES3] == ["me.parts", "pm.scope", "se.trace"]
+    assert pub["report_sections"] == ["summary", "requirements", "context", "structure", "behavior", "analysis", "open_points"]
+    assert [personas.get(r).report_sections for r in ROLES3] == [
+        ["summary", "structure", "requirements", "analysis", "behavior", "context", "open_points"],
+        ["summary", "requirements", "context", "structure", "behavior", "analysis", "open_points"],
+        ["summary", "context", "requirements", "structure", "behavior", "analysis", "open_points"]]
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as d:       # a file without the list keeps the default
         with open(os.path.join(d, "pm.md"), "w", encoding="utf-8") as f:
             f.write("---\nlabel: Lead\n---\nBe brief.\n")
-        assert personas.load_personas(d)["pm"].report_sections[0] == "pm.scope"
+        assert personas.load_personas(d)["pm"].report_sections[0] == "summary"
 
 
 def test_server_report_and_explain_endpoints():
@@ -1032,7 +1340,8 @@ def test_server_report_and_explain_endpoints():
         app = create_app(env.cfg)
         ep = {r.path: r.endpoint for r in app.routes if hasattr(r, "endpoint")}
         out = asyncio.run(ep["/api/report"](ReportReq(key=env.final["key"], role="pm")))
-        assert out["role"] == "pm" and out["markdown"].startswith("# Final Report: ")
+        assert out["role"] == "pm" and out["spec_version"] == "2" and out["markdown"].startswith("# Final Report: ")
+        assert set(out["figures"]) and out["sections"][0]["blocks"][0]["field"] == "lead"
         for bad in (ReportReq(key="nope", role="pm"), ReportReq(key=env.final["key"], role="cook")):
             try:
                 asyncio.run(ep["/api/report"](bad))
@@ -1045,6 +1354,23 @@ def test_server_report_and_explain_endpoints():
         pers = asyncio.run(ep["/api/personas"]())
         assert pers["levels"] == [] and [p["id"] for p in pers["personas"]] == ["mechanical", "pm", "se"]
         assert all(p["report_sections"] for p in pers["personas"])
+
+
+def test_cli_report_command_writes_markdown_and_json_on_the_mock():
+    import argparse
+    import sys
+    sys.path.insert(0, HERE)
+    import run_sysml
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as d:
+        cfg = SysmlConfig(backend="mock", cache_dir=d, results_dir=d).resolve()
+        out = os.path.join(d, "out")
+        path = os.path.join(HERE, "examples", "milk_frother.sysml")
+        run_sysml.report_command(cfg, argparse.Namespace(file=path, role="all", out=out), FROTHER)
+        for role in ROLES3:
+            base = os.path.join(out, f"milk_frother_{role}")
+            md, js = open(base + ".md", encoding="utf-8").read(), json.load(open(base + ".json", encoding="utf-8"))
+            assert md == js["markdown"] and md.startswith("# Final Report: milk frother model for the ")
+            assert js["spec_version"] == "2" and js["role"] == role
 
 
 if __name__ == "__main__":

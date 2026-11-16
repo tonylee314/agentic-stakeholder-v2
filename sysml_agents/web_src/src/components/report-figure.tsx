@@ -1,0 +1,93 @@
+import { useEffect, useRef, useState } from "react"
+import { Button } from "@/components/ui/button"
+import { useApp } from "@/lib/app-context"
+import { MAX_FIGURE_HEIGHT, renderFigure, type FigureImages } from "@/lib/static-figure"
+import type { FigureBlock, ReportFigure } from "@/types"
+
+/** The existing tab that shows the same thing as each figure, as a tab key and the name on that tab. */
+const VIEW: Record<string, { tab: string; name: string }> = {
+  package: { tab: "packages", name: "Packages" },
+  context: { tab: "behavior", name: "Behavior" },
+  modes: { tab: "behavior", name: "Behavior" },
+  steps: { tab: "behavior", name: "Behavior" },
+  trace: { tab: "requirements", name: "Requirements" },
+  parts: { tab: "structure", name: "Structure" },
+  connections: { tab: "structure", name: "Structure" },
+  flows: { tab: "structure", name: "Structure" },
+  equations: { tab: "structure", name: "Structure" },
+}
+
+/** One finished drawing per figure, graph shape and column width, so switching tabs or the audience back and forth does not draw again. */
+const drawn = new WeakMap<object, Map<string, Promise<FigureImages>>>()
+function draw(f: ReportFigure, target: number): Promise<FigureImages> {
+  let m = drawn.get(f.elements)
+  if (!m) drawn.set(f.elements, (m = new Map()))
+  const key = `${f.layout}:${target}`
+  let p = m.get(key)
+  if (!p) {
+    p = renderFigure(f.elements, f.layout, target)
+    p.catch(() => m.delete(key))
+    m.set(key, p)
+  }
+  return p
+}
+
+/** A column width in 40 px steps, so a small resize does not draw the figure again. */
+const bucket = (w: number) => Math.max(160, Math.min(720, Math.floor(w / 40) * 40))
+
+type State = { status: "wait" } | { status: "done"; img: FigureImages } | { status: "fail" }
+
+/** A report figure: the backend's graph drawn once by Cytoscape (no pan, zoom or selection) and shown as a picture. */
+export function ReportFigureView({ block, figure }: { block: FigureBlock; figure: ReportFigure }) {
+  const { setMainTab } = useApp()
+  const box = useRef<HTMLDivElement>(null)
+  const [target, setTarget] = useState(0)
+  const [state, setState] = useState<State>({ status: "wait" })
+
+  useEffect(() => {                                   // follow the column width
+    const el = box.current
+    if (!el) return
+    let t: ReturnType<typeof setTimeout> | undefined
+    const read = () => { const w = el.clientWidth; if (w > 0) setTarget((old) => (old === bucket(w) ? old : bucket(w))) }
+    read()
+    const ro = new ResizeObserver(() => { clearTimeout(t); t = setTimeout(read, 150) })
+    ro.observe(el)
+    return () => { clearTimeout(t); ro.disconnect() }
+  }, [])
+
+  useEffect(() => {
+    if (!target) return
+    let live = true
+    draw(figure, target).then((img) => { if (live) setState({ status: "done", img }) }).catch(() => { if (live) setState({ status: "fail" }) })
+    return () => { live = false }
+  }, [figure, target])
+
+  const view = VIEW[block.kind]
+  const img = state.status === "done" ? state.img : null
+  const pic = (src: string, cls: string) => (
+    <img src={src} alt={block.alt} data-font-px={img ? img.fontPx.toFixed(1) : undefined} data-layout={img?.layout} data-issues={img ? `${img.issues.labels}/${img.issues.hits}/${img.issues.crossings}/${img.issues.bend}` : undefined} width={img?.width} height={img?.height}
+      style={{ width: img?.width, maxWidth: "100%", height: "auto", maxHeight: MAX_FIGURE_HEIGHT }} className={cls} />
+  )
+  return (
+    <figure className="report-figure my-8 max-w-[46rem]">
+      <div ref={box} className="min-w-0">
+        {img && (
+          <div className="inline-block max-w-full border align-top">
+            {pic(img.light, "fig-light")}
+            {pic(img.dark, "fig-dark")}
+          </div>
+        )}
+        {state.status === "wait" && <div role="status" className="border px-3 py-10 text-sm text-muted-foreground">Drawing the figure</div>}
+        {state.status === "fail" && <div className="border px-3 py-6 text-sm text-muted-foreground">The figure could not be drawn. {block.alt}</div>}
+      </div>
+      <figcaption className="mt-2 text-sm leading-relaxed text-muted-foreground [overflow-wrap:anywhere]">Figure {block.n}. {block.caption}.</figcaption>
+      {view && (
+        <div data-no-print className="mt-1">
+          <Button type="button" variant="link" size="xs" className="h-auto px-0 py-1 text-xs" onClick={() => setMainTab(view.tab)}>
+            Open this view<span className="sr-only"> of Figure {block.n} in the {view.name} tab</span>
+          </Button>
+        </div>
+      )}
+    </figure>
+  )
+}

@@ -23,11 +23,12 @@ from sysml_agents.config import load_config
 
 def report_command(cfg, a, text):
     """Write <name>_<role>.md and .json for a file that `analyze` has already processed (or, with --mock, run the
-    mock analysis first). The tables cost no model call; each role's narrative and fact checks are cached."""
+    mock analysis first). The text comes from the role templates and costs no model call; the notes, the claim check and (without a complete
+    names file) the plain names are cached model calls."""
     import os
     from sysml_agents.parser import parse_sysml
     from sysml_agents.pipeline import file_key, load_final, make_llm, make_validator_llm, run_pipeline
-    from sysml_agents.report import ROLES, build_report, to_markdown
+    from sysml_agents.report import ROLES, build_report
 
     final = load_final(cfg, file_key(text, cfg))
     if not final and cfg.backend == "mock":
@@ -45,11 +46,11 @@ def report_command(cfg, a, text):
         rep = build_report(client, vclient, cfg, vcfg, index, final, role)
         base = os.path.join(out_dir, f"{stem}_{role}")
         with open(base + ".md", "w", encoding="utf-8") as f:
-            f.write(to_markdown(rep))
+            f.write(rep["markdown"])
         with open(base + ".json", "w", encoding="utf-8") as f:
             json.dump(rep, f, indent=1)
-        t = rep["header"]["trust"]
-        err = rep["checks"].get("narrative_error", "")
+        t = rep["trust"]
+        err = rep["checks"]["template_error"] or rep["checks"]["notes_error"]
         print(f"{role:10} fact score {t['fact_check']['fact_score']}  parser share {t['statements']['parser_share']}  "
               f"model calls {rep['usage']['model_calls']}  {('NOTE ' + err) if err else ''}")
         print(f"           wrote {base}.md and .json")

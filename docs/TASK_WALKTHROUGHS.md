@@ -19,7 +19,7 @@ power base and the jug, and whether the surface-temperature requirement is cover
 | Step | Expected action | What to watch for |
 |---|---|---|
 | 1 | Pick **milk frother**; wait for the analysis | Do they know how long to wait? Do they read the progress checklist? |
-| 2 | Set **I am a** to Mechanical Engineer if it is not set; read the **Final report** (it opens first), then open **Structure** → internal structure | Do they read the report or leave it at once? Do they find the diagram without being told? Do they try to click parts? |
+| 2 | Set **I am a** to Mechanical Engineer if it is not set; read the **Final report** (it opens first; start with its "System structure and interfaces" section), then open **Structure** → internal structure | Do they read the report or leave it at once? Do they find the diagram without being told? Do they try to click parts? |
 | 3 | Click `jug`; read the Inspector (relations) | Do they notice the Inspector opened on the right? |
 | 4 | Open **Requirements**, find `surfaceTemp` | Do they use the table, the filter chips or the graph? |
 | 5 | In the guide ask "Which parts do I own?" or use a starter question | Do they notice the audience menu in the top bar? Do they use a starter question or type their own? |
@@ -39,7 +39,7 @@ Finishes in about 5 minutes with no help.
 | 1 | Pick the example; the **Final report** for the audience in the top bar opens first | Do they read the status line under the top bar? |
 | 2 | Read the **Validation** line ("4 of 4 pillars validated") and decide whether to trust the result | Do they open it? Can they say what "validated" means? |
 | 3 | **Requirements** tab → filter **Unsatisfied** then **Unverified** | Do they see the filter chips? Do they read the status badges correctly? |
-| 4 | Top bar: **Project Manager**; read the report's scorecard and gap list, then in the guide ask "What is at risk for the schedule?" | Is the answer in language they can repeat to a manager? |
+| 4 | Top bar: **Project Manager**; read the report's "Requirements and traceability" and "Open points and next steps" sections, then in the guide ask "What is at risk for the schedule?" | Is the answer in language they can repeat to a manager? |
 
 **Success (parser facts).** Names `cleanability` as unsatisfied, and `cycleTime` and `surfaceTemp` as satisfied but unverified.
 Can say whether the analysis was validated and what that did and did not check. Finishes in about 4 minutes.
@@ -55,7 +55,7 @@ Can say whether the analysis was validated and what that did and did not check. 
 | 1 | Pick the example; open the status line's **Details**, then **Validation → Show details** | Do they find the details? Do they understand the two gates? |
 | 2 | Read **Findings** on the Overview | Can they tell rule-based findings from agent findings (the small source tag)? |
 | 3 | **Requirements** → trace graph; **Behavior** → state machine | Do they find the triggers on the transitions (`StartPressed`, `TempReached`, `CycleDone`, `OverTemp`)? |
-| 4 | Top bar: **Systems Engineer**; read the report's traceability and consistency sections, then in the guide ask "Which interfaces connect which subsystems?" | Do they check the answer against the diagram or the Source tab? |
+| 4 | Top bar: **Systems Engineer**; read the report's "Requirements and traceability" and "Open points and next steps" sections, then in the guide ask "Which interfaces connect which subsystems?" | Do they check the answer against the diagram or the Source tab? |
 
 **Success (parser facts).** Finds the unconnected `mainsIn` port, the unsatisfied `cleanability`, the two unverified requirements,
 and the `heating → off` transition on `OverTemp`. Opens the Source tab at least once to confirm a claim.

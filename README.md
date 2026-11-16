@@ -19,7 +19,7 @@ every edit. SysML Lens tries to do that explaining, and to show how far each sta
 Run every command from the folder that contains `run_sysml.py`.
 
 ```
-python -m pip install -r requirements_sysml.txt
+python -m pip install -r requirements_sysml.txt   # includes Jinja2 (3.1 or later), which renders the Final Report templates
 cp .env.example .env              # PowerShell: copy .env.example .env. Then add your ARC key (see docs/ARC_SETUP.md)
 python run_sysml.py check         # must print "endpoint OK" and list models
 python run_sysml.py serve         # open http://127.0.0.1:8080
@@ -78,7 +78,7 @@ python test_sysml_agents.py                                    # offline tests
 | [docs/STATUS.md](docs/STATUS.md) | current state, open to-dos, planned next, evaluation numbers, changelog |
 | [docs/TASK_WALKTHROUGHS.md](docs/TASK_WALKTHROUGHS.md) | three role-based task scripts, observation sheet, interface audit |
 | [docs/STUDY_PROTOCOL.md](docs/STUDY_PROTOCOL.md) | the pilot study for RQ2 |
-| [docs/REPORT_SPEC.md](docs/REPORT_SPEC.md) | the per-role Final Report format (approved; backend built, UI in progress), with a worked milk frother example |
+| [docs/REPORT_SPEC.md](docs/REPORT_SPEC.md) | the per-role Final Report format (version 2, approved with three trims; backend built, UI in progress), with the facts, the template language and a rendered milk frother sample |
 | [docs/ARTIFACT_EVIDENCE.md](docs/ARTIFACT_EVIDENCE.md) | the documents each role relies on, with sources: the evidence behind the report sections |
 | [docs/PRESENTATION_MATERIALS.md](docs/PRESENTATION_MATERIALS.md) | slide notes (a dated snapshot) |
 | [sysml_agents/web_src/README.md](sysml_agents/web_src/README.md) | UI development commands and tokens |

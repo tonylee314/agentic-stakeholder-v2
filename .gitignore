@@ -5,6 +5,9 @@
 cache_sysml/
 results_sysml/
 
+# pilot quiz sets hold the answer keys; keep them out of the repo
+study_sets/
+
 __pycache__/
 .DS_Store
 

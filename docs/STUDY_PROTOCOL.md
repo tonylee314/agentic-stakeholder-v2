@@ -13,7 +13,7 @@ disagreed, so check it against the original before the first session.
 ## 1. Purpose, research questions and measures
 
 SysML models are hard for people who do not model to read. SysML Lens reads a SysML v2 textual model and produces a
-role-specific Final Report, views, and a question guide for three roles: mechanical engineer (ME), project manager
+role-specific Final Report (a short summary of paragraphs and figures), views, and a question guide for three roles: mechanical engineer (ME), project manager
 (PM) and systems engineer (SE).
 
 - **RQ1.** Can an agentic system generate faithful, role-specific explanations of SysML models for the SE, ME and PM roles?
@@ -24,24 +24,25 @@ studies the milk frother model (`examples/milk_frother.sysml`) as a Cameo view. 
 with their role's Final Report. This is a feasibility pilot that sets up a counterbalanced study. It supports
 descriptive reporting only (section 10).
 
+**The Final Report the participant sees (version 2, `docs/REPORT_SPEC.md`).** A summary for the reader's role: six
+sections of paragraphs, each with at least one figure, an "Open points and next steps" section, and a reference
+appendix of plain tables. The three roles differ in section order, depth and emphasis, not in what the model holds.
+Elements are named in plain words with the technical name in parentheses on first mention in a section. Detail beyond
+the summary is in the appendix and in the other SysML Lens tabs.
+
 NASA-TLX and the Creativity Support Index are not used. If "less overwhelming" needs evidence, item SF3 in section 6
 covers perceived effort.
 
 | RQ | Construct | Instrument | When collected | How scored |
 |---|---|---|---|---|
-| RQ2 | Comprehension and accuracy on model questions | Multiple-choice quiz, two matched sets (A before, B after), section 3 | A after the Cameo view, B after the SysML Lens exposure | Percent correct overall, counts by question kind, percent on role-relevant kinds; gain = B minus A |
+| RQ2 | Comprehension and accuracy on model questions | Multiple-choice quiz, one set of 10 per role, the same questions after each exposure, section 3 | After the Cameo view and after the SysML Lens exposure | Percent correct; which questions changed from wrong to right or right to wrong; gain = after minus before |
 | RQ2 | Confidence in understanding the model and answering questions about it | Task-specific self-efficacy scale adapted from the New General Self-Efficacy scale, 8 items, section 4 | Before and after the SysML Lens exposure (pre right after quiz A, post right after quiz B) | Mean of 8 items (1 to 5); post minus pre |
 | Context for RQ2 | Usability of the tool | System Usability Scale, 10 items, section 5 | After, once | SUS score 0 to 100 |
-| Context for RQ2 | Perceived usefulness, intention to use | TAM-based items (Davis 1989) plus two study-written intention items, section 6 | After, once | Item level and construct mean |
-| Context for RQ2 | Trust in the tool | Four items from the Hoffman et al. trust scale, section 6 | After, once | Item level and mean (one item reversed) |
-| Context for RQ2 | Satisfaction with the explanation | Seven items from the Hoffman et al. Explanation Satisfaction Scale, section 6 | After, once | Item level and mean |
-| Context for RQ1 and RQ2 | Role fit, perceived faithfulness, perceived effort | Three study-written items (SF1 to SF3), section 6 | After, once | Item level only, reported separately |
-| Context for RQ1 and RQ2 | What helped, what did not, adoption conditions | Eight open questions, section 7 | After, once | Themes with quotes |
-| RQ1 | Faithfulness to the model | Fact-check score per role report (section 8a) | Before sessions, no participant | supported / (supported + contradicted + unsupported) |
-| RQ1 | Provenance | Share of report content built directly from the parser (8b) | Before sessions | Parser-built statements / all statements |
-| RQ1 | Error detection | Planted-error test on each report (8c) | Before sessions | Planted errors flagged / planted; false alarms |
-| RQ1 | Role differentiation | Overlap of cited model elements between the three reports (8d) | Before sessions | Jaccard overlap per pair |
-| RQ1 | Expert judgment | One SE expert rates each report: correct, complete for the role, relevant, nothing invented (8e) | Before sessions | 1 to 5 per criterion with anchors |
+| Context for RQ2 | Perceived usefulness | One item from the Davis (1989) usefulness scale (PU4), section 6 | After, once | Item level |
+| Context for RQ2 | Willingness to adopt | One study-written item (ITU1), section 6 | After, once | Item level |
+| Context for RQ2 | Trust in the tool | One item from the Hoffman et al. trust scale (TR3), section 6 | After, once | Item level |
+| Context for RQ2 | Satisfaction with the explanation | One item from the Hoffman et al. Explanation Satisfaction Scale (ES2), section 6 | After, once | Item level |
+| Context for RQ1 and RQ2 | Role fit, perceived effort | Two study-written items (SF1, SF3), section 6 | After, once | Item level only, reported separately |
 
 ## 2. Session script
 
@@ -52,13 +53,13 @@ one facilitator (the researcher). Use a timer that the participant can see for t
 |---|---|---|---|
 | 0:00 | 4 | 1. Consent and background questions | Consent, background form |
 | 0:04 | 8 | 2. Cameo view, fixed time | Facilitator log |
-| 0:12 | 8 | 3. Quiz set A (closed book) | Quiz A answers |
+| 0:12 | 8 | 3. Quiz, first time (closed book) | Quiz answers, before |
 | 0:20 | 2 | 4. Self-efficacy, pre | SE pre |
 | 0:22 | 8 | 5. SysML Lens with the role's Final Report, same fixed time | Facilitator log |
-| 0:30 | 8 | 6. Quiz set B (closed book) | Quiz B answers |
+| 0:30 | 8 | 6. Quiz, second time (closed book) | Quiz answers, after |
 | 0:38 | 2 | 7. Self-efficacy, post | SE post |
 | 0:40 | 3 | 8. SUS | SUS |
-| 0:43 | 5 | 9. Likert items | Attitude block |
+| 0:43 | 5 | 9. Likert items | Six items; about 2 minutes, the rest is slack for reading and clarifying |
 | 0:48 | 5 | 10. Open questions | Open answers |
 | 0:53 | 2 | 11. Debrief | Debrief notes |
 | 0:55 | 5 | Buffer | |
@@ -125,13 +126,13 @@ the time is up I will close it and ask you questions without the model on screen
 Start the timer. At 7 minutes say only "One minute left." At 8 minutes say "Time. Please close the model." Log the
 diagrams and tables the participant opened, in order, and the questions asked.
 
-### Step 3. Quiz set A (closed book, about 8 min)
+### Step 3. Quiz, first time (closed book, about 8 min)
 
-Hide the Cameo window. Say: "Now I will give you 12 questions about the model you just studied. Pick the one best
+Hide the Cameo window. Say: "Now I will give you 10 questions about the model you just studied. Pick the one best
 answer for each. Please do not look anything up. If you are not sure, give your best guess. I will not tell you which
-answers are right." (Replace 12 with the actual set size.)
+answers are right."
 
-Present set A from the survey form. Show no feedback after an answer. Log the start and end time. Scoring is in section 3.
+Present the quiz for the participant's role from the survey form. Do not say that the questions will come back. Show no feedback after an answer. Log the start and end time. Scoring is in section 3.
 
 ### Step 4. Self-efficacy, pre (2 min)
 
@@ -143,15 +144,17 @@ adapted items (section 4).
 Say: "Now you will see the same model in a different tool. It is called SysML Lens. It has written a report for your
 role, [mechanical engineer / project manager / systems engineer]. Study the model for 8 minutes using the report and the
 diagram tabs, with the same goal as before: so that you could answer questions about how it is built, how it behaves and
-what it has to meet. When the time is up I will close it and ask a different set of questions."
+what it has to meet. When the time is up I will close it and ask you some questions."
 
 Start the timer on the Final Report tab. Use the same time warnings as step 2. Log the tabs opened, in order, and the
 questions asked. If the participant opens the Guide or Quiz, say the standard reply, close it, and log it.
 
-### Step 6. Quiz set B (closed book, about 8 min)
+### Step 6. Quiz, second time (closed book, about 8 min)
 
-Say: "Now a different set of questions about the same model. Same rules: one best answer, best guess if unsure, no looking
-anything up, and I will not say which are right." Present set B. Log the times.
+Say: "Now some questions about the same model. Same rules: one best answer, best guess if unsure, no looking anything up,
+and I will not say which are right." Present the same questions with the question order and the option order shuffled.
+Log the times. In the debrief ask: "While you used the second tool, did you look for the answers to particular questions?"
+and record the answer.
 
 ### Step 7. Self-efficacy, post (2 min)
 
@@ -162,9 +165,9 @@ Say: "Please rate the same statements again, as you feel right now." Present the
 Say: "By SysML Lens I mean the report and the views you just used. Please answer quickly with your first reaction." Present
 the 10 SUS items (section 5).
 
-### Step 9. Likert items (5 min)
+### Step 9. Likert items (2 min, 5 min allowed)
 
-Say: "These statements are about the report and the tool. There are no right answers." Present the 20 items in section 6.
+Say: "These statements are about the report and the tool. There are no right answers." Present the six items in the table at the start of section 6.
 
 ### Step 10. Open questions (5 min)
 
@@ -176,8 +179,9 @@ it, or correct a misunderstanding. Allowed prompts: "Can you say more?" and "Can
 
 Say: "Thank you. The purpose was to see whether a report written for your role helps people understand a model like this.
 Both tools showed the same model. You may now ask me anything about the model, and if you like I can show you the quiz
-answers." Only now may the Quiz tab be opened, and only if the participant asks. Ask: "Was any question unclear or
-confusing?" and "Is there anything you want to add or take back?" Ask the participant not to describe the exercise to
+answers." Only now may the Quiz tab be opened, and only if the participant asks. Ask: "Which figures in the report
+helped you, and which did not?" and "Was any question unclear or confusing?" and "Is there anything you want to add or
+take back?" Ask the participant not to describe the exercise to
 people who may take part. Thank them.
 
 ## 3. Comprehension quiz
@@ -189,12 +193,12 @@ answer to `results_sysml/<key>/quiz.jsonl`. It is not suitable as the test itsel
 `sysml_agents/server.py` and `web_src/src/components/quiz.tsx`:
 
 1. After every answer it shows the correct answer, a note on each choice and the source line of the file. It teaches
-   the answer, so it would contaminate quiz B (and set A if the participant saw the tool first).
+   the answer, so it would contaminate the second quiz (and the first if the participant saw the tool first).
 2. After a wrong answer it offers "Explain in more detail", which is a live model call.
 3. It cannot be told which items to show. `GET /api/quiz/{key}` selects by count, offset and topic only, in a
-   round-robin over kinds, so two sets matched by kind cannot be pinned through it.
+   round-robin over kinds, so a fixed set of 10 questions cannot be pinned through it.
 
-So both sets are delivered through the survey tool from frozen forms made offline from the same item builder. The Quiz
+So the quiz is delivered through the survey tool from frozen forms made offline from the same item builder. The Quiz
 tab stays closed to the participant for the whole session and is opened only at the debrief, if asked. Because the
 participant does not use the Quiz tab, the `quiz.jsonl` log is not a data source in this pilot.
 
@@ -224,70 +228,165 @@ Read from `sysml_agents/evalset.py` when this protocol was written. Item fields:
 
 `port_of`, `crosses` and `unconnected` were added on 2026-11-15, and `contains` and `connected` were widened. `req_status`,
 `req_count` and `req_of` were added later that day. With all of them the milk frother gives 58 items and the delivery drone 46.
-`unconnected` and `req_of` have a single item for the milk frother, so each can appear in set A or set B but not both. Re-read
-`evalset.py` before freezing the sets and treat any kind it defines as available.
+`unconnected` and `req_of` have a single item for the milk frother, so each can be asked once. Re-read
+`evalset.py` before freezing the quiz and treat any kind it defines as available.
 
 ### Role-relevant kinds
 
 | Role | Role-relevant kinds | Why |
 |---|---|---|
 | Mechanical engineer | `contains`, `connected`, `value`, `port_of`, `crosses`, `unconnected` | Parts, interfaces and what crosses them, attribute values, loose ports |
-| Project manager | `satisfy`, `verify`, `abstain`, `req_status`, `req_count`, `req_of`, and the `value` items in the requirements category (`req_value` in `make_quiz_sets.py`) | Which requirements are covered and checked, how many are at risk, what each requirement demands, which part carries which requirement, and what the model does not say |
+| Project manager | `satisfy`, `verify`, `abstain`, `req_status`, `req_count`, `req_of`, and the `value` items in the requirements category (`req_value` in the quiz scripts) | Which requirements are covered and checked, how many are at risk, what each requirement demands, which part carries which requirement, and what the model does not say |
 | Systems engineer | All kinds, with `trigger` and `next_states` as the behavior kinds | The SE owns traceability, interfaces and behavior |
 
-### How the two matched sets are drawn
+### How the quiz is drawn
 
-Each role gets its own matched pair, A and B, so a role is tested mostly on what its report is meant to cover. The price
-is that quiz scores are not comparable across roles. They are compared within a person, A to B.
+Each role has one quiz of 10 questions, asked after the Cameo view and again after SysML Lens. The questions are the
+same, so the change on each question can be read directly: list the questions a participant got wrong at first and right
+the second time, and the reverse. The price is that a participant who has seen the questions once can look for their
+answers during the second exposure and may remember them. Section 11 states this. Quiz scores are not comparable across
+roles; they are compared within a person.
 
-1. **Count first.** Print the item counts per kind with `evalset.build_items` before fixing anything. The script in
-   Appendix B does this and writes `counts.txt`. Record the counts in the pre-session checklist. Do not assume a kind has
-   enough items to fill both sets.
-2. **Drop weak items.** Items whose rendered quiz has fewer than four options have a chance level above 25% and are
-   excluded. The script does this and lists them.
-3. **Rule for each role.** For every role-relevant kind, put at least two items in each set where the pool allows (at
-   least four usable items of that kind). If a kind has fewer than four, put as many as the pool allows (one per set if it
-   has two or three) and note the shortfall. For the SE, whose relevant kinds are all of them, the size cap binds, so
-   kinds are filled in priority order (behavior and traceability first) and a second item per kind is added only while
-   the set is under the cap.
-4. **Set size.** Target 8 to 12 items per set, cap 12, so a set takes about 8 minutes. If a role's own kinds give fewer
-   than 8 items per set, top up with one item each from other kinds, which count toward the overall score only.
-5. **Same kinds, different items.** A and B contain the same number of items of each kind, none shared.
-6. **Balance "none" answers.** For `satisfy` and `verify`, items whose correct answer is "nothing" are split as evenly as
-   possible between A and B, because a participant who has noticed that many answers are "nothing" can guess.
-7. **Fix the draw in advance.** Draw once with a recorded seed, before the first session, and use the same files for
-   every session. The script saves `sets.json` (ids, options, answer key, seed, and the SHA-256 of the model file and of
-   `evalset.py`). Options are generated from the file and the item id, so they are stable only while `evalset.py` and the
-   model file are unchanged. If either changes, redraw and restart the pilot.
-8. **Sanity check.** Before the first session, have someone who is not a participant answer both sets for each role with
-   `milk_frother.sysml` open. Every item should be answerable from the file. Replace an item that is not, then redraw
-   with a new recorded seed.
-9. **Show the participant the question and options only.** Never show the kind, the id, or the key. Randomize the
-   question order once (the script does) and keep it fixed.
+1. **Draw once, in advance.** Run `make_final_quiz.py` (Appendix B) with a recorded seed before the first session. It
+   reads the model file, builds the questions with `evalset.build_items` and `evalset.quiz_item`, and drops any item whose
+   rendered quiz has fewer than four options (chance level above 25%).
+2. **Kinds per role.** The targets in the script are: mechanical engineer: connected 2, port_of 2, contains 1, crosses 1,
+   unconnected 1, value 2, abstain 1. Project manager: req_status 2, req_count 2, satisfy 1, verify 1, req_of 1, abstain
+   1, requirement-limit values 2. Systems engineer: satisfy, verify, trigger, next_states, after, connected, type_of,
+   contains, crosses and port_of, one each. If a target cannot be met, the script tops up with another question of one of
+   the role's kinds; read the line it prints per role.
+3. **No question gives away another.** Two questions conflict, and are not drawn together, when one's correct answer is an
+   element the other question quotes, when both are about the same requirement, or when both ask about the same element.
+   This catches a connection asked from both ends, and a question such as "what crosses the connection between A and B"
+   next to "which port is B connected to".
+4. **Fix the draw.** The script saves `final_quiz.json` (ids, options, answer key, seed, and the SHA-256 of the model file
+   and of `evalset.py`). Options are generated from the file and the item id, so they are stable only while `evalset.py`
+   and the model file are unchanged. If either changes, redraw and restart the pilot.
+5. **Sanity check.** Before the first session, have someone who is not a participant answer each role's quiz with
+   `milk_frother.sysml` open. Every item should be answerable from the file. Replace an item that is not, then redraw with a
+   new recorded seed. Also check each item against that role's report, as recorded under "Quiz fit with the version 2
+   report" below.
+6. **Order.** The first administration uses the order in `GOOGLE_FORMS_QUIZ.md`. For the second, build a copy of the form
+   with the questions and the options shuffled.
+7. **Show the participant the question and options only.** Never show the kind, the id, or the key.
 
-Known weaknesses in the current options, to check by eye in the rendered forms: options for "nothing" questions are
-sometimes elements that are plainly the wrong type (for example a part offered as a verification case), which lets a
-careful reader pick "Nothing in the model does this" by elimination, and the `abstain` item has one non-numeric option.
-Both inflate scores slightly. Fixing option generation is a change to `evalset.py` and is outside this protocol.
+Known weaknesses in the current questions: options for "nothing" questions are sometimes elements that are plainly the
+wrong type (for example a part offered as a verification case), and some abstain options are not masses (for example
+"$120"), which lets a careful reader pick "The model does not specify this" by elimination. The mechanical engineer's quiz
+has two such mass questions. Fixing option generation is a change to `evalset.py` and is outside this protocol.
 
 ### Delivery
 
-Set A and set B are two survey pages (one per set). One question per screen or one page per set. No feedback after an
+The quiz is one survey page per role, used twice (two copies of the form, the second with shuffled order, so each time is a separate submission). One question per screen or one page. No feedback after an
 answer, no score shown, no way to see the key. Closed book: the participant cannot see the Cameo view, the report or the
 file while answering. (An open-book quiz would measure lookup, not comprehension.) Chance level is 25% with four options.
 There is no negative marking.
 
 ### Scoring
 
-For each participant and each set:
+For each participant and each administration (before, after):
 
-- **Percent correct overall** = correct items / items in the set x 100.
+- **Percent correct overall** = correct items / 10 x 100.
 - **By kind:** correct out of items, as a count (for example 1 of 2). Do not turn counts this small into percents.
 - **Role-relevant percent** = correct items whose kind is role-relevant / role-relevant items in the set x 100.
-- **Gain** = percent in B minus percent in A, overall and role-relevant, in percentage points.
-- **Ceiling flag:** if set A overall or role-relevant is at or above 90%, mark the pilot result "near ceiling" (section 11).
+- **Gain** = percent after minus percent before, overall and role-relevant, in percentage points.
+- **Item changes:** the questions that went from wrong to right, right to wrong, wrong to wrong and right to right, listed by question.
+- **Ceiling flag:** if the first administration overall or role-relevant is at or above 90%, mark the pilot result "near ceiling" (section 11).
   The 90% line is this protocol's working choice, not a published standard.
-- Secondary: time to finish each set, from the log.
+- Secondary: time to finish each time, from the log.
+
+### Quiz fit with the version 2 report
+
+The version 2 report is a summary, so not every fact the quiz asks for is in its body. This section records, for each of the 30 questions in `study_sets/final_quiz.json`, where the participant can find the fact in their role's report. It was checked on 2026-11-16 against the three rendered samples in `docs/report_samples/` (mock backend; the model-written notes are mock text and carry no fact the quiz needs) and against the figure captions, alternative text and drawn labels in the report JSON (`python run_sysml.py report examples/milk_frother.sysml --role all --mock`). The version 2 UI was not available, so figures were judged from the data they draw, not from the screen. `evalset.py` and the model file still match the hashes in `final_quiz.json`.
+
+Questions are named by their number in `study_sets/GOOGLE_FORMS_QUIZ.md` and a short description. This section does not repeat the answer key.
+
+Fit categories:
+
+- **Body**: the paragraphs of the report body state the fact (some need a count or a second sentence). Figures and appendix tables usually repeat it.
+- **Figure**: only a figure shows it.
+- **Appendix**: only a reference appendix table (or the appendix plus a figure) shows it.
+- **Not**: the report does not state it as asked; the fact is in the other SysML Lens tabs.
+
+Names. In every report the first mention of an element in a section reads "plain name (Technical)", so the usage, port, attribute, requirement, mode, trigger and activity names in the questions can be found in brackets. A name that equals its plain label apart from capital letters (jug, whisk, lid, controller, serve) has no bracket. The definition names that some questions offer as options are printed in brackets only in the appendix tables (the "Defined as" column and the names table); the body names the usage instead, for example "power base (base)". The words of the plain label still match the option, so the link is easy but the body does not state it.
+
+#### Mechanical engineer
+
+Report sections: 1 summary, 2 structure, 3 requirements, 4 analysis, 5 behavior, 6 context, 7 open points. Figures: 1 package, 2 parts, 3 connections, 4 requirements, 5 equations, 6 modes, 7 context. Appendix tables A to I.
+
+| Q | Asks about | Fit | Where | Names |
+|---|---|---|---|---|
+| 1 | Mass of the system as a whole | Body | Section 7, the paragraph on mass and other physical data; section 2 (how many design values are filled in); appendix table G | The system appears as "milk frother (MilkFrother)". Section 4 names "heated mass (mass)" as an equation input, which a careless reader could take for a value. |
+| 2 | Mass of the controller | Body | Section 7 and appendix table G, as for question 1; appendix table A lists the controller's one attribute | "controller" has no bracket (plain label equals the name). |
+| 3 | Which listed port is not connected | Body | Section 2 (the paragraph on connections), section 6, section 7; Figure 3 alt text; appendix table B | Options are written definition.port. The body gives each port as "plain name (port name)" on "plain part name (usage name)". The definition names are only in appendix table A. |
+| 4 | Value of a calculation's result | Body | Section 4 (the equation paragraph prints the expression as written); Figure 5 alt text; appendix table D | "FoamRatio.ratio" matches "foam ratio formula (FoamRatio)" and "calculated foam ratio (ratio)". |
+| 5 | Parts directly inside the system | Body | Section 2; Figure 2; appendix table A | Options use usage names; the body gives each as "plain name (usage name)" (the analysis part in section 4). |
+| 6 | Port connected to a given port | Body | Section 2; Figure 3; appendix table B | "base.driveOut" matches "drive outlet (driveOut)" on "power base (base)". |
+| 7 | Part that declares a given port | Body | Section 2; appendix table A | Options are definition names; one is printed in brackets only in appendix tables A and H ("magnetic whisk"); the body says "the whisk". |
+| 8 | Part that declares a given port | Body | Section 2; appendix table A | As question 7: the option is the definition name, the body says "power base (base)". |
+| 9 | Value of a design attribute | Body | Section 2 (the design values paragraph); appendix table A | "Jug.capacity" matches "jug capacity (capacity)". |
+| 10 | Type that crosses a named interface | Body | Section 2, the connections paragraph: the sentence that names the interface also names the port type that crosses it ("which carries ...", plain name with the technical name in brackets, as the systems engineer report does in section 4); Figure 3 alt text. The drawn connection is labelled with the interface name only, so the figure alone does not show the type. | The type is a port definition, written "plain name (Technical)" on its first mention in section 2. |
+
+Result: 10 Body, 0 Figure, 0 Appendix, 0 Not. Question 10 was weak (Figure alternative text only) until the mechanical engineer template named the type in section 2 on 2026-11-16.
+
+#### Project manager
+
+Report sections: 1 summary, 2 requirements, 3 context, 4 structure, 5 behavior, 6 analysis, 7 open points. Figures: 1 package, 2 requirements, 3 context, 4 flows (what passes between the parts), 5 steps, 6 equations. Appendix tables A to E. The project manager report quotes each requirement's sentence but has no limit column and prints no limit attribute name.
+
+| Q | Asks about | Fit | Where | Names |
+|---|---|---|---|---|
+| 1 | Limit value of the cycle time requirement | Not | The report never prints the limit attribute or its value as a model value. The requirement sentence quoted in section 2 contains the number, so a reader can guess the option, but the report does not say the model assigns that value. | "CycleTimeReq.maxCycleTime" appears nowhere; the report has "cycle time requirement (cycleTime)". |
+| 2 | How many requirements have no verification case | Body | Section 2 ("1 of 4" with a verification case, so the count needs one subtraction); Figure 2; appendix table A | The question says "verification case", as the report does. |
+| 3 | Which verification case checks a named requirement | Body | Section 2; Figure 2; appendix table A | "cleanability" matches "ease of cleaning requirement (cleanability)". |
+| 4 | Status of the cycle time requirement | Body | Section 2; Figure 2; appendix table A | "cycleTime" matches "cycle time requirement (cycleTime)". The report says "linked by a satisfy link" or "assigned to"; the question says "satisfy". |
+| 5 | Limit value of the surface temperature requirement | Not | As question 1: the sentence quoted in section 2 contains the number, the limit attribute is not printed. | "SurfaceTempReq.maxSurfaceTemp" appears nowhere. |
+| 6 | Mass of the controller | Body | Section 7 (the paragraph on planning data names mass properties); appendix table C | "Controller" is never named in this report; the answer rests on the general sentence about mass properties. Appendix table C says mass is "partly" present as an equation input, which can make a reader hesitate. |
+| 7 | Status of the froth quality requirement | Body | Section 2; Figure 2; appendix table A | "frothQuality" matches "froth quality requirement (frothQuality)". |
+| 8 | Limit value of the froth quality requirement | Not | As question 1, and the quoted sentence gives the limit in words, not as a number. | "FrothQualityReq.minVolumeRatio" appears nowhere. |
+| 9 | Which requirement a given part satisfies | Body | Section 2 ("assigns it to the lid"); Figure 2; appendix table A | "Lid" matches "lid". |
+| 10 | How many requirements are both satisfied and verified | Body | Section 2 (counts and the froth quality paragraph); Figure 2; appendix table A | Derived from the two counts and the per-requirement sentences. |
+
+Result: 7 Body, 0 Figure, 0 Appendix, 3 Not (questions 1, 5 and 8, the three requirement-limit value questions).
+
+#### Systems engineer
+
+Report sections: 1 summary, 2 context, 3 requirements, 4 structure, 5 behavior, 6 analysis, 7 open points. Figures: 1 package, 2 context, 3 requirements, 4 parts, 5 connections, 6 steps, 7 modes, 8 equations. Appendix tables A to J.
+
+| Q | Asks about | Fit | Where | Names |
+|---|---|---|---|---|
+| 1 | Part that declares a given port | Body | Section 4 (the paragraph on ports and connections); appendix table B | Options are definition names; the body writes the usage name in brackets; the definition names are in appendix table C only. |
+| 2 | Parts directly inside the system | Body | Section 4; Figure 4; appendix table C | The usage names in the options match "plain name (usage name)" in the body. |
+| 3 | Type that crosses a connection | Body | Section 4 (the connection paragraph names the port definition in brackets); Figure 5 alt text; appendix table B | Every option name is printed in brackets in the report. |
+| 4 | Event that triggers a given transition | Body | Section 5; Figure 7; appendix table E | Each option is a trigger event printed as "plain name (Technical)" in section 5; 'heating' and 'off' are quoted as in the question; "FrotherStates" matches "frother mode (FrotherStates)". |
+| 5 | Part that declares a given port | Body | Section 4; appendix table B | As question 1. |
+| 6 | Action that follows a given action | Body | Section 5 (the steps in order); Figure 6 | "heatAndSpin" matches "heat and spin (heatAndSpin)"; "Froth" matches "frothing procedure (Froth)". |
+| 7 | Definition (type) of a named part | Appendix | Appendix table C, column "Defined as", and the names table; Figure 4 draws the part with an arrow to its definition. Section 4 says the power base contains the controller but never names the controller's definition. | A part and its definition often share a plain label (jug and the jug definition), so the report cannot tell them apart in words; only the technical names differ. |
+| 8 | States a given state can go to next | Body | Section 5; Figure 7; appendix table E | Mode names are quoted as in the question. |
+| 9 | Port connected to a given port | Body | Section 4; Figure 5; appendix table B | "jug.heatIn" matches "heat inlet (heatIn)" on "the jug". |
+| 10 | Element that satisfies a given requirement | Body | Section 3; Figure 3; appendix table A | "cycleTime" matches "cycle time requirement (cycleTime)". The same name is also an attribute of the system ("frother cycle time"); the names table separates them with "(in Requirements)" and "(in MilkFrother)". |
+
+Result: 9 Body, 0 Figure, 1 Appendix (question 7, also Figure 4), 0 Not.
+
+#### Conclusion
+
+| Role | Body | Figure | Appendix | Not |
+|---|---|---|---|---|
+| Mechanical engineer | 10 | 0 | 0 | 0 |
+| Project manager | 7 | 0 | 0 | 3 (questions 1, 5, 8) |
+| Systems engineer | 9 | 0 | 1 (question 7) | 0 |
+
+Twenty-six of 30 questions are answerable from the report body. One depends on the appendix or a figure, so a participant who skips that part cannot answer it. Three are not answerable from the project manager report, because that report deliberately gives counts and requirement text and not limit values. Plain names with the technical name in brackets work for usage, port, attribute, requirement, mode and trigger names. The weak spot is definition names offered as options, which the body does not print.
+
+The check says nothing about whether the participant reads the figures or the appendix in 8 minutes. The facilitator may not point to them (section 2).
+
+#### Recommendations for questions that are not fully answerable
+
+| Question | Recommendation |
+|---|---|
+| Project manager 1, 5, 8 (requirement-limit values) | The `req_value` pool in `evalset.py` holds exactly these three items and all three are in the quiz (the project manager target was two), so there is no replacement of the same kind. Either replace them with other project manager kinds that the report body answers and that do not conflict with the other questions under the no-giveaway rule: `req_count:35d152ab` (how many requirements the model states), `req_count:e2461d98` (how many nothing satisfies), `req_count:be9398ce` (how many are satisfied but not verified), or the `abstain` items for the mass of the power base (`abstain:47889e03`) or of the system (`abstain:62b62e90`). Or keep them and state that participants must use the Requirements tab, which makes them a test of the tab, not of the report. Question 8 is the weakest, because the report gives the limit in words only; replace it first. Questions 1 and 5 can be guessed from the quoted requirement sentence, which measures reading that sentence. |
+| Systems engineer 7 (definition of a part) | Answerable, but only from appendix table C or Figure 4. Keep, and note in the data which participants opened the appendix. The other `type_of` items conflict with question 2, and the one that does not conflict (the analysis part) is not typed anywhere in the report. |
+
+Decision for the researcher: the quiz files are unchanged. Record the decision here and, if a question is replaced, redraw with a new recorded seed (section 3, "How the quiz is drawn", step 4).
 
 ## 4. Self-efficacy (before and after)
 
@@ -319,12 +418,17 @@ Items 1 and 4 differ by one word between the two secondary pages, so both varian
 |---|---|---|
 | 1 | "I will be able to achieve most of the goals that I have set for myself." / "...that I set for myself." **[verify wording against the original publication]** | "I can answer most questions about this model correctly." |
 | 2 | "When facing difficult tasks, I am certain that I will accomplish them." | "When a question about this model is difficult, I am certain that I can still work out the answer." |
-| 3 | "In general, I think that I can obtain outcomes that are important to me." | "In general, I think that I can find what I need from this model for my work." |
-| 4 | "I believe I can succeed at almost any endeavor to which I set my mind." / "...at most any endeavor..." **[verify wording against the original publication]** | "I believe I can succeed at almost any task that needs me to read this model." |
+| 3 | "In general, I think that I can obtain outcomes that are important to me." | "I can get the information I need from this model for my work." |
+| 4 | "I believe I can succeed at almost any endeavor to which I set my mind." / "...at most any endeavor..." **[verify wording against the original publication]** | "I believe I can understand almost any part of this model that I need to understand." |
 | 5 | "I will be able to successfully overcome many challenges." | "I can successfully overcome many difficulties in understanding this model." |
 | 6 | "I am confident that I can perform effectively on many different tasks." | "I am confident that I can perform effectively on many different questions about this model (a value, a connection, a requirement, a behavior)." |
 | 7 | "Compared to other people, I can do most tasks very well." | "Compared to other people in my role, I can answer most questions about this model very well." |
 | 8 | "Even when things are tough, I can perform quite well." | "Even when this model is hard to follow, I can perform quite well at answering questions about it." |
+
+The one-word differences in original items 1 and 4 do not affect the adapted items, because both are rewritten for this model.
+Only the left column carries the uncertainty. The adapted set covers both parts of the construct: understanding the model
+(items 3, 4, 5) and answering questions about it with confidence (items 1, 2, 6, 7, 8). Every item says "my work" or "my
+role" rather than naming a task, so the same eight items fit the mechanical engineer, project manager and systems engineer.
 
 **Stem shown above the adapted items (copy into the survey tool):**
 "Think about the milk frother model you have been studying. Please say how much you agree with each statement about
@@ -391,13 +495,31 @@ describes that part of the tool.
 
 ## 6. Likert items after the exposure
 
-Twenty items in one block, after SUS. With SUS the post questionnaire is 30 items, plus the eight self-efficacy items
-that come earlier. Response options for the whole block follow Hoffman et al. (2018): 1 = I disagree strongly, 2 = I
-disagree somewhat, 3 = I'm neutral about it, 4 = I agree somewhat, 5 = I agree strongly. (The source prints 5 on the left;
-the numbers keep the same meaning.) Keep the order below. Do not show the construct names or codes to the participant.
+**Use these six items, in this order, one per construct.** The tables in A to E below are the item pool they were picked
+from; the other items are not asked. With SUS the post questionnaire is 16 items, plus the eight self-efficacy items that
+come earlier.
 
-**Selecting items from published scales is not a validated short form.** Where this protocol uses a subset of a published
-scale, say so in the report, give the item numbers used, and report item-level responses.
+| Order | Code | Construct | Item |
+|---|---|---|---|
+| 1 | PU4 | Usefulness | I would find SysML Lens useful in my job. |
+| 2 | ITU1 | Willingness to adopt | If SysML Lens were available to me, I would use its reports when I work with models I did not build. |
+| 3 | TR3 | Trust | I feel safe that when I rely on SysML Lens I will get the right answers. |
+| 4 | ES2 | Explanation satisfaction | This explanation of how the milk frother works is satisfying. |
+| 5 | SF1 | Role fit (RQ1) | The report covered what my role needs to know about this model. |
+| 6 | SF3 | Effort ("less overwhelming") | Reading the report took less effort than studying the Cameo view. |
+
+Why these six: each is the most direct single statement of its construct. Effectiveness is not asked here because the quiz
+and the self-efficacy items measure it directly. Perceived understanding (ES1) is left out because it repeats the
+self-efficacy items. The reverse-scored trust item (TR4) is left out so that no item needs recoding. Items left out of the
+set can be added back if a reviewer asks (traceability, SF2, and calibrated trust, ES7, are the two most useful).
+
+**One item per construct is not a scale.** The six items are single-item measures. Do not compute construct means or
+reliabilities. Report each item's response per participant. Where an item comes from a published scale, say so, give the
+item number used, and state that a single item is not a validated short form.
+
+Response options for the whole block follow Hoffman et al. (2018): 1 = I disagree strongly, 2 = I disagree somewhat,
+3 = I'm neutral about it, 4 = I agree somewhat, 5 = I agree strongly. (The source prints 5 on the left; the numbers keep
+the same meaning.) Do not show the construct names or codes to the participant.
 
 ### A. Perceived usefulness (Davis 1989), 4 items
 
@@ -502,7 +624,7 @@ perceived effort.
 
 ### Order of presentation and count
 
-PU1 to PU4, ITU1, ITU2, TR1 to TR4, ES1 to ES7, SF1 to SF3 = 20 items. SUS (10) comes first. Total 30.
+Asked: PU4, ITU1, TR3, ES2, SF1, SF3 = 6 items, in that order, after SUS (10). Total 16. The rest of this section is the pool.
 
 ## 7. Open questions
 
@@ -521,31 +643,36 @@ Ask in this order and record the answer word for word. Do not prompt beyond "Can
 
 ## 8. RQ1 measures that need no participants
 
-These run before the sessions on the three pre-generated role reports. The checks in 8a and 8c call a real model, so get
-the researcher's explicit go-ahead before running them. 8b, 8d and 8e need no model call.
+These run before the sessions on the three pre-generated role reports, and read the version 2 report JSON (`trust`,
+`labels`, each section's `ids` and `blocks`). Building a role report makes two real model calls (the short notes and the
+claim check), and 8a and 8c depend on them, so get the researcher's explicit go-ahead before running them. 8b, 8d, 8e and 8f
+need no model call.
 
-### 8a. Fact-check score per role report
+### 8a. Fact check of the model-written notes
 
-The tool checks generated claims one by one against the model (`sysml_agents/claims.py`, `check_claims`). A validator
-model splits the text into atomic claims and judges each as supported, contradicted, unsupported or irrelevant. The
-parser overrules the verdict on relations it can see in the file, and flags numbers that appear nowhere in the file.
-Score = supported / (supported + contradicted + unsupported). Irrelevant claims do not count. At most 15 claims are
-checked per call.
+A version 2 report is template text filled with parser facts. The only model-written text is a short set of notes (a lead,
+at most one sentence per section and two or three questions), marked "written by the model". The tool checks those notes
+claim by claim against the model (`sysml_agents/claims.py`, `check_claims`). A validator model splits the text into atomic
+claims and judges each as supported, contradicted, unsupported or irrelevant. The parser overrules the verdict on
+relations it can see in the file, and flags numbers that appear nowhere in the file. Score = supported / (supported +
+contradicted + unsupported). Irrelevant claims do not count. At most 15 claims are checked per call, and
+`trust.fact_check.claims_capped` says when the cap cut any.
 
-Procedure. For each role report, record the claim counts by verdict, the fact score, and the text of every claim not
-judged supported. Check each non-supported claim by hand against the file and mark it "check wrong" or "report wrong".
-Report both the raw score and the score after hand correction. Caveats: the checker is a model, and it can share a blind
-spot with the model that wrote the text (the project notes record a case where a same-model validator missed a wrong
-description). If the report object does not carry a `fact_check` result, run the claim check on the report's narrative
-text.
+Procedure. The report JSON carries the result in `trust.fact_check` (`supported`, `total`, `counts`, `fact_score`). For each
+role report, record the claim counts by verdict, the fact score, and the text of every claim not judged supported. Check each
+non-supported claim by hand against the file and mark it "check wrong" or "report wrong". Report both the raw score and the
+score after hand correction. Caveats: the checker is a model, and it can share a blind spot with the model that wrote the
+text (the project notes record a case where a same-model validator missed a wrong description). If a report has no notes
+(`checks.notes_error` is set), say so; do not run the check on the template text.
 
-### 8b. Share of report content built directly from the parser
+### 8b. Share of report statements built from the parser
 
-The plan builds every table in each report from the parser with no model call and lets the model write only the narrative
-parts. Measure the share: parser-built statements / all statements in the report. Count a table row, a list item built from
-parser output, or a generated sentence template as one statement each, and each sentence the model wrote as one statement.
-Do the count from the report object if it tags each block as parser-built or model-written; otherwise count by section
-from the report specification. Give the count and the share per role, and say how you counted.
+In version 2 every sentence of the body is template text filled with parser facts, every figure is drawn from the parser,
+and every appendix table row is built from the parser. A model writes only the notes. A statement is one sentence of a text
+block, one list item, one table row or one figure. The report JSON counts them in `trust.statements` (`template`, `static`,
+`figure`, `table`, `model`, `synthesis`, `parser_share`). Parser share = (template + figure + table statements) / (all
+statements except static ones). Take the counts from the report JSON and give the counts and the share per role. The share
+is high by design, so also say what the rest is (the model notes) and that 8a checks every one of them.
 
 ### 8c. Planted-error test
 
@@ -556,30 +683,37 @@ Purpose: see whether the checking pipeline notices wrong content in a report.
    "satisfied and verified" for a requirement that is neither); an invented element or requirement; a wrong or reversed
    behavior statement (a transition to the wrong state, or the wrong trigger). Put each in a copy of the report, never in
    the original. Record where each was planted.
-2. Run the claim check (8a) and, if the validator is part of the report path, the validator on each altered copy.
+2. Run the claim check (8a) and, if the validator is part of the report path, the validator on each altered copy. In
+   version 2 the claim check reads only the model-written notes, so plant the five errors in the notes of the copy. An
+   error planted in template text has no checker to test; if you plant any there, report those separately and say so.
 3. Score: detection rate = planted errors flagged as contradicted or unsupported / planted errors (15 in total). Also count
    false alarms: claims in the unaltered report flagged as not supported that, on hand check, are true.
 4. Report counts, not just rates. An earlier ad hoc test planted seven errors in earlier outputs; this one is larger and
    defined in advance.
 
-### 8d. Overlap of cited model elements between the three role reports
+### 8d. Role specificity: section order, depth and overlap of element ids per section
 
 Purpose: see whether the reports differ by role while staying about the same model.
 
-1. For each report, extract the set of model element ids it cites (table rows and the ids attached to statements), using
-   the ids that survive grounding against the parser.
-2. For each pair (ME-PM, ME-SE, PM-SE) compute Jaccard overlap = |A intersect B| / |A union B|. Also report the size of
-   each set and the count of elements cited in only one report.
-3. Read the numbers next to the expert's relevance ratings (8e). Full overlap would mean the reports are not role
-   specific, and no overlap would mean they are not about the same model. This protocol sets no threshold, because none was
-   found in a source. Report the numbers and interpret them in words.
+1. **Order.** List each report's section ids in order (`sections[].id`) and compare the three orders in one table
+   (`REPORT_SPEC.md` section 11 gives the intended orders).
+2. **Depth.** For each section, count the words of its text blocks, its paragraphs and its figures from `sections[].blocks`,
+   and note whether the role gets the full or the short form of that section.
+3. **Overlap.** For each section id that two reports share, and for each pair (ME-PM, ME-SE, PM-SE), compute Jaccard overlap =
+   |A intersect B| / |A union B| of the element ids in `sections[].ids` (real model element ids, as named in that section).
+   Do the same for the whole body (every section except the appendix). Report the size of each set and the count of ids
+   named in only one report. The study analysis computes this; the report code does not.
+4. Read the numbers next to the expert's relevance ratings (8e). Full overlap would mean the reports are not role specific,
+   and no overlap would mean they are not about the same model. This protocol sets no threshold, because none was found in a
+   source. Report the numbers and interpret them in words.
 
 `compare_audiences.py` compares audiences for Guide answers and makes real model calls, so it is not part of this measure.
 
 ### 8e. Expert rating
 
 One systems engineering expert who is not the researcher rates each of the three role reports against the file
-`examples/milk_frother.sysml`, with the file and the role description in front of them. They rate each report on four
+`examples/milk_frother.sysml`, with the file and the role description in front of them. The expert reads the whole report,
+the appendix included, and is told that the body is a summary and that detail lives in the appendix and the other tabs. They rate each report on four
 criteria, 1 to 5, and list every statement behind a score below 4.
 
 Rating form (copy into a sheet; one row per report and criterion):
@@ -605,6 +739,20 @@ support. Statements that are clearly labeled as gaps or assumptions ("not in the
 gives no estimate of agreement. Say that in the report. If a second rater is available, have them rate independently and
 report both sets of ratings side by side.
 
+### 8f. Plain labels by source
+
+Every element is named with a plain label (for example "ease of cleaning" for `cleanability`). A label comes from one of
+three sources: the researcher (the override file `sysml_agents/report_templates/names/milk_frother.json`), a model proposal
+(one shared call, made only for elements the file does not cover), or the name rule (the technical name split into
+words). Labels are interpretation, not facts from the file. The report JSON counts the labels named in each report by source
+in `trust.labels` (`override` for the researcher, `model`, `rule`) and lists them in `labels` and in the appendix table
+"Terms and plain names used in this report".
+
+Record per role: the count of labels by source, the share written by a model, and how many labels the researcher corrected
+(a label changed in the override file after the researcher saw a model proposal or a name-rule label; list the old and new
+label). Also record `checks.labels_rejected` and `checks.names_file_violations`. With a frozen override file that covers every
+element, all labels are the researcher's and the model call does not run.
+
 ## 9. Data sheet
 
 Participant codes only (P01, P02, P03). No names anywhere in the data. The consent form carries the name and is stored
@@ -620,25 +768,25 @@ apart from the data. Do not link the code to the name in any file the analysis u
 | diagrams or tables opened, in order (Cameo) | `session_log.csv` | semicolon list |
 | tabs opened, in order (SysML Lens) | `session_log.csv` | semicolon list |
 | questions the participant asked, deviations, faults, pauses | `session_log.csv` | free text, one row per event with clock time |
-| quiz set id and seed | `sets.json` | seed, SHA-256 of model file and `evalset.py` |
-| quiz A and B: item id, kind, role_relevant, chosen option key, correct (0 or 1) | `quiz_responses.csv` | one row per participant, set and item; item id text; kind text; 0 or 1 |
-| quiz A and B: start and end clock time | `session_log.csv` | HH:MM:SS |
+| quiz seed | `final_quiz.json` | seed, SHA-256 of model file and `evalset.py` |
+| quiz before and after: item id, kind, role_relevant, chosen option key, correct (0 or 1) | `quiz_responses.csv` | one row per participant, set and item; item id text; kind text; 0 or 1 |
+| quiz before and after: start and end clock time | `session_log.csv` | HH:MM:SS |
 | quiz scores: overall percent, role-relevant percent, count by kind, gain | `scores.csv` (computed) | numbers; counts as "x/n" |
 | SE1 to SE8 pre and post | `responses.csv` | long format: participant, form, item, response (1 to 5), timestamp |
 | SE mean pre, post, change | `scores.csv` | numbers, two decimals |
 | SUS1 to SUS10 | `responses.csv` | long format, response 1 to 5 |
 | SUS score | `scores.csv` | number 0 to 100 |
-| PU1 to PU4, ITU1, ITU2, TR1 to TR4, ES1 to ES7, SF1 to SF3 | `responses.csv` | long format, response 1 to 5 |
-| construct means (PU, TR with TR4 reversed, ES) | `scores.csv` | numbers, two decimals |
+| PU4, ITU1, TR3, ES2, SF1, SF3 | `responses.csv` | long format, response 1 to 5 |
 | O1 to O8 | `open_answers.md` | one block per participant and question, verbatim |
 | debrief notes | `session_log.csv` | free text |
-| 8a: claims by verdict, fact score, hand-check marks | `rq1_checks.csv` | counts, number 0 to 1, text |
-| 8b: parser-built and total statements, share | `rq1_checks.csv` | counts, number 0 to 1 |
+| 8a: notes claims by verdict, fact score, hand-check marks | `rq1_checks.csv` | counts, number 0 to 1, text |
+| 8b: statements by provenance (`trust.statements`), parser share | `rq1_checks.csv` | counts, number 0 to 1 |
 | 8c: planted error list (type, location), flagged yes or no, false alarms | `rq1_planted.csv` | text; 0 or 1; count |
-| 8d: cited element sets, pairwise Jaccard | `rq1_overlap.csv` | element id lists; numbers |
+| 8d: section order, words per section, element id sets per section, pairwise Jaccard (whole body and per section) | `rq1_overlap.csv` | text; numbers; element id lists |
 | 8e: expert ratings per report and criterion, statements | `expert_ratings.csv` | integer 1 to 5; text |
+| 8f: labels by source (researcher, model, name rule), labels the researcher corrected | `rq1_labels.csv` | counts; text |
 
-Store the raw files unchanged and compute scores into separate files. Keep `sets.json` and the answer key files off any
+Store the raw files unchanged and compute scores into separate files. Keep `final_quiz.json` and the answer key file off any
 shared folder that participants can see.
 
 ## 10. Analysis plan for N = 3
@@ -646,19 +794,21 @@ shared folder that participants can see.
 Descriptive only. No inferential statistics, no p-values, no confidence intervals, and no pooling across roles to claim
 an effect. Each participant is a case.
 
-- **Quiz.** A table per participant: set A percent, set B percent, gain in percentage points, role-relevant percent for
-  both sets, and the by-kind counts (x of n) for both sets. Add the list of items answered wrong in B and, for each, whether
-  the report contained the fact. Flag a near-ceiling set A.
+- **Quiz.** A table per participant: percent before, percent after, gain in percentage points, role-relevant percent for both,
+  and the by-kind counts (x of n) for both. Add the list of questions answered wrong after and, for each, whether the report
+  body, a figure, the appendix, or only the other tabs held the fact (use the table under "Quiz fit with the version 2
+  report"). Add the questions that flipped (wrong to right, right to wrong). Flag a near-ceiling first quiz.
 - **Self-efficacy.** Per participant: pre mean, post mean, change, and the eight item-level changes.
 - **SUS.** Per participant: the score. State the 68 average as context only, with its source.
-- **Likert items.** Item-level responses for every item, in a table with participants as columns. Construct means for PU,
-  TR, ES per participant. SF1 to SF3 and ITU1 to ITU2 are shown on their own.
+- **Likert items.** The six single items (PU4, ITU1, TR3, ES2, SF1, SF3), in a table with participants as columns. No
+  construct means. SF1, SF3 and ITU1 are study-written and shown on their own.
 - **Open answers.** One pass of coding by the researcher. List the themes, count the participants (of 3) who raised each,
   and give one verbatim quote per theme with the participant code. Keep an "other" list.
-- **RQ1 checks.** Per report: fact score, parser-built share, planted-error detection counts, the three pairwise overlaps,
-  and the four expert ratings with the statements behind low scores.
+- **RQ1 checks.** Per report: fact score of the model-written notes, parser share, plain labels by source and the number the
+  researcher corrected, section order and depth, the three pairwise overlaps of element ids (whole body and per section),
+  planted-error detection counts, and the four expert ratings with the statements behind low scores.
 - **Feasibility questions the pilot answers** (working criteria set by this protocol, not from a source): did every session
-  fit 60 minutes; was a quiz item reported unclear in the debrief; was set A near ceiling; did any participant need a step
+  fit 60 minutes; was a quiz item reported unclear in the debrief; was the first quiz near ceiling; did any participant need a step
   the script does not cover. Use them to decide what to change before a larger study.
 
 Do not describe a difference between before and after as an effect of the report. The design cannot separate the report
@@ -675,11 +825,12 @@ State these in every report of the pilot.
 4. **The adapted self-efficacy scale is not validated.** It is a task-specific adaptation of the NGSE (section 4), made
    for this study, with unknown reliability. Pre and post use identical items, so the change is interpretable only as a
    change on these items.
-5. **A simple model may put the "before" quiz near ceiling.** If set A is near ceiling there is no room to show a gain.
-6. **Set difficulty is confounded with condition.** A always comes first and B always second. Sets are matched by question
-   kind, not calibrated for difficulty, and with counts this small one hard item moves the score by several points.
-7. **Quiz content overlaps report content.** The quiz questions and the report tables are both built from the same parser
-   facts, so a report that states a fact will help with the question about it. This tests whether the participant took in
+5. **A simple model may put the "before" quiz near ceiling.** If the first quiz is near ceiling there is no room to show a gain.
+6. **The same questions are asked twice.** The second score includes practice, memory of the questions and any targeted search
+   for their answers during the SysML Lens exposure, as well as understanding the tool gave. The debrief question in step 6
+   records whether the participant looked for answers. With 10 questions one item moves the score by 10 points.
+7. **Quiz content overlaps report content.** The quiz questions, the report text and the report figures are all built from the
+   same parser facts, so a report that states a fact will help with the question about it. This tests whether the participant took in
    what the report says, not whether they can reason about the model beyond it.
 8. **The tool is only partly used.** The Guide and Quiz are closed during the exposure, so SUS and the attitude items
    describe the report and views only.
@@ -688,11 +839,17 @@ State these in every report of the pilot.
     Say the aim is to find problems, keep the script neutral, and read the SUS and trust results with that in mind.
 11. **Quiz option quality.** Some distractors can be eliminated by type (section 3).
 12. **RQ1 checks use models.** The fact check and planted-error test depend on a validator model. The expert is one person.
+13. **The plain labels are interpretation.** The report names elements in plain words, each written by the researcher or
+    proposed by a model (or split from the technical name by a rule). A label is not a fact from the file, and a
+    participant may answer from the meaning of a label instead of from the model. The technical name is in parentheses.
+14. **The report is a summary.** Some quiz facts are in a figure, in the reference appendix, or only in the other SysML Lens
+    tabs (see "Quiz fit with the version 2 report" in section 3). A wrong answer after the exposure may mean the
+    participant did not open that part, not that the report failed to explain it.
 
 **What the follow-up study should change:** use two models, counterbalanced, so that each participant sees one model in
 each condition and the model order is balanced across participants; use a larger N with enough people per role to look at
 within-role patterns; add a comparison condition (for example the same tool with a generic, non-role report) so that the
-role-specific part can be isolated; counterbalance quiz set order or use calibrated sets; add questions that need
+role-specific part can be isolated; use two calibrated, counterbalanced quiz sets (`make_quiz_sets.py` draws matched pairs); add questions that need
 reasoning beyond the report (what-if and change-impact questions); use a larger model so the before score is not near
 ceiling; and replace the adapted self-efficacy items with a scale built and tested for this task.
 
@@ -721,7 +878,7 @@ Tick each before the first participant.
 
 - [ ] SysML Lens is running and the milk frother analysis is loaded and saved.
 - [ ] The Final Report is pre-generated for each of the three roles and checked, so no participant waits on a model call.
-      Open each role report once and confirm it renders, exports, and matches the role.
+      Open each role report once and confirm it renders (paragraphs, figures, appendix), exports, and matches the role.
 - [ ] No model call can happen during a session: do not use the Guide, the Quiz "Explain in more detail" button, or any
       action that triggers a new analysis. If the server runs on hosted models, confirm the analysis is cached.
 - [ ] The Quiz tab and the Guide are closed at the start of step 5 and stay closed until the debrief.
@@ -730,11 +887,13 @@ Tick each before the first participant.
 
 - [ ] Re-read `sysml_agents/evalset.py` and note which kinds exist (including `port_of`, `crosses`, `unconnected` if
       added).
-- [ ] Print the counts of items per kind with `evalset.build_items` (Appendix B writes `counts.txt`) and record them here:
+- [ ] Print the counts of items per kind with `evalset.build_items` (`make_quiz_sets.py` writes `counts.txt`) and record them here:
       ______. Note any role-relevant kind with fewer than four usable items.
-- [ ] Draw the sets with a recorded seed (Appendix B). Save `sets.json` and the forms. Record the seed and the hashes.
-- [ ] Sanity check done: a non-participant answered every set with the file open and found every item answerable.
-- [ ] Each role has set A and set B with the same kinds and different items, at most 12 items per set.
+- [ ] Draw the quiz with a recorded seed (Appendix B). Save `final_quiz.json` and the forms. Record the seed and the hashes.
+- [ ] Sanity check done: a non-participant answered every role's quiz with the file open and found every item answerable.
+- [ ] The "Quiz fit with the version 2 report" tables in section 3 are reviewed, and each question marked Not, or weak, is
+      replaced or accepted, with the decision recorded.
+- [ ] Each role has one quiz of 10 questions, with no question giving away another. Two copies of the form exist, the second with shuffled question and option order.
 - [ ] Forms built in the survey tool, no feedback after answers, key kept off the participant's screen.
 
 **Equipment and rehearsal**
@@ -794,21 +953,18 @@ must not add anything.
 
 Quiz questions are built from exactly these facts, so a missing or extra element in Cameo changes the "before" score.
 
-## Appendix B. Script to draw and freeze the quiz sets (no model call)
+## Appendix B. Script to draw and freeze the quiz (no model call)
 
-Run it from the inner project folder, writing to a scratch folder outside the repository, and keep the output out of any
-folder a participant can see. It reads the model file, calls `evalset.build_items` and `evalset.quiz_item`, and writes
-the counts, the sets, the participant forms and the key. It was rerun on 2026-11-15 after the
-new structure kinds were added, and it skips any kind that has no items.
+Run it from the inner project folder. It writes to a folder you keep out of any place a participant can see, because the
+output holds the answer key. It reads the model file, calls `evalset.build_items` and `evalset.quiz_item`, draws 10
+questions per role with the no-giveaway rule of section 3, and writes `final_quiz.json` and `GOOGLE_FORMS_QUIZ.md`
+(questions, options, the correct option marked).
 
 ```
-python make_quiz_sets.py --model examples/milk_frother.sysml --seed <number> --out <scratch folder>
+python make_final_quiz.py --model examples/milk_frother.sysml --seed <number> --out study_sets
 ```
 
-The script is `make_quiz_sets.py` in the project root.
-
-
-After running, read `notes` in the output. `role_kinds_below_two` lists the role-relevant kinds that could not reach two
-items per set. For each one, either accept the shortfall and write it in the report, or ask for more items of that kind in
-`evalset.py` and redraw with a new seed. The forms hold the question and the options only. The key files are for the
-facilitator and the scoring.
+The script is `make_final_quiz.py` in the project root. The older `make_quiz_sets.py` draws matched pairs A and B and is
+kept for a follow-up study with counterbalanced sets. After running, read the line printed per role: `complete: True`
+means every target was met or topped up to 10 questions. The forms hold the question and the options only; the key is for
+the facilitator and the scoring.

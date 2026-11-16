@@ -124,25 +124,27 @@ class MockSysmlClient(BaseClient):
             out.append({"text": s, "verdict": verdict, "ids": [], "evidence": "mock"})
         return {"claims": out}
 
-    def _report(self, u):
-        """The Final Report narrative: every field filled, citing only ids and G numbers that the prompt lists."""
-        sections = re.findall(r"^SECTION (\S+): ", u, re.M)
+    def _report_notes(self, u):
+        """The Final Report notes: every field filled, citing only ids that the prompt lists for a section."""
+        role = re.search(r"ROLE: (\w+)", u).group(1)
         by_section = {}
-        for m in re.finditer(r"^SECTION (\S+): .*?(?=^SECTION |^GAP LIST|\Z)", u, re.M | re.S):
+        for m in re.finditer(r"^SECTION (\S+): .*?(?=^SECTION |^VALIDATED CONTEXT|\Z)", u, re.M | re.S):
             by_section[m.group(1)] = [i.strip() for line in re.findall(r"\|\| ids: (.*)$", m.group(0), re.M)
                                       for i in line.split(", ") if i.strip()]
-        gaps = re.findall(r"^- (G\d+) \| .*?\|\| ids: (.*)$", u, re.M)
-        first = [i for s in sections for i in by_section.get(s, [])[:1]]
-        role = re.search(r"ROLE: (\w+)", u).group(1)
-        return {"bottom_line": {"text": f"Mock summary for the {role} reader: the tables below come from the model file.",
-                                "ids": first[:3]},
-                "section_notes": [{"section": s, "text": f"Mock note: read the {s} table for this reader.",
-                                   "ids": by_section[s][:1]} for s in sections[1:-1] if by_section.get(s)][:6],
-                "gap_notes": [{"ref": g, "text": "Mock note: this gap matters to this reader.",
-                               "ids": [i for i in ids.split(", ")][:1]} for g, ids in gaps[:3]],
-                "questions": [{"text": "Mock question: what closes this gap?", "ref": g, "ids": ids.split(", ")[:1]}
-                              for g, ids in gaps[:2]] + [{"text": "Mock question: what does the model leave open?",
-                                                          "ref": "", "ids": first[:1]}]}
+        sections = [s for s in by_section if by_section[s]]
+        first = [i for s in sections for i in by_section[s][:1]]
+        return {"lead": {"text": f"Mock summary for the {role} reader: this report comes from the model file.",
+                         "ids": first[:2]},
+                "section_notes": [{"section": s, "text": f"Mock note: read the {s} section.", "ids": by_section[s][:1]}
+                                  for s in sections][:7],
+                "questions": [{"text": "Mock question: what closes the first gap?", "ids": first[:1]},
+                              {"text": "Mock question: what does the model leave open?", "ids": first[1:2]}]}
+
+    def _labels(self, u):
+        """The plain-name call: the rule labels, for every element line of the prompt."""
+        from .report_names import rule_label
+        return {"labels": [{"ref": m.group(1).strip(), "label": rule_label(m.group(2).strip())}
+                           for m in re.finditer(r"^- (.+?) \| (.+?) \| ", u.split("ELEMENTS (", 1)[-1], re.M)]}
 
     def _quiz_explain(self, u):
         picked = re.search(r"PICKED: (.*)", u).group(1)

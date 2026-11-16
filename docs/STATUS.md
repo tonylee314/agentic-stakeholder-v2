@@ -1,21 +1,22 @@
 # SysML Lens: status
 
-As of 2026-11-15. Read this first when resuming. How the system works: [ARCHITECTURE.md](ARCHITECTURE.md). Setup: [README.md](../README.md).
+As of 2026-11-16. Read this first when resuming. How the system works: [ARCHITECTURE.md](ARCHITECTURE.md). Setup: [README.md](../README.md).
 
 ## Current state
 
 - **Pipeline:** parser, four pillar agents, validator, synthesizer, selective redo, saved results and the stakeholder guide all work.
-  The 54 offline tests in `test_sysml_agents.py` pass (checked 2026-11-15).
+  The offline tests in `test_sysml_agents.py` pass (checked 2026-11-16).
 - **GUI:** React + shadcn/ui, built output committed. Earlier sessions checked it in a browser against the mock backend: upload, live
   progress, every view, Inspector, Guide, fact-check panel, assumptions block, the full quiz flow, theme toggle, confirm-on-new-file,
   reopening a result from the URL, and phone width.
 - **Personas:** `mechanical.md`, `pm.md` and `se.md` all have real content. `mechanical.md` also has a "How to explain to this person"
-  section; the other two do not.
+  section; the other two do not. Their `report_sections` hold the version 2 section ids in each role's order (2026-11-16); the
+  fallback lists in `personas.py` still hold the version 1 ids.
 - **Models:** the hosted API works with `gpt-oss-120b` pillars and a `claude-on-arc` validator. `claude-on-arc` also works as a pillar
   model (all agents passed). The cluster path (Qwen2.5-14B under `ai4mbse`) is in [ARC_SETUP.md](ARC_SETUP.md).
-- **Final Report:** backend done 2026-11-15 (`sysml_agents/report.py`, `POST /api/report`, `python run_sysml.py report`). The UI part is
-  done 2026-11-15: the first tab in `sysml_agents/web_src`, with Markdown download and print. Checked in a browser against the mock
-  backend only (see the open items below).
+- **Final Report:** version 2 backend done 2026-11-16 (templates, `report_facts.py`, `report_names.py`, `report_render.py`, `report_figures.py`;
+  `POST /api/report` and `python run_sysml.py report` return the version 2 JSON). The UI for version 2 is in progress: the built UI
+  (`sysml_agents/web`, from the 2026-11-15 sources) still expects the version 1 JSON and does not show version 2 yet.
 - **Experience level:** removed everywhere on 2026-11-15. The Python side has one `READER_BASELINE` (`/api/explain` ignores a `level`
   field; `/api/personas` returns `levels: []`) and the top bar has only the "I am a" menu.
 
@@ -41,7 +42,14 @@ As of 2026-11-15. Read this first when resuming. How the system works: [ARCHITEC
    row, not per cell). Text blocks carry ids too, but only the "About this report" table shows them as buttons; the numbered next
    actions do not. Decide whether the next actions should open the Inspector.
 9. **Final report, first open costs model calls:** a report is requested when its tab first shows for an audience, so opening a new analysis
-   on a real model starts that audience's calls (3 for the first report of a model, 2 for each other audience).
+   on a real model starts that audience's calls (version 2: 2 per audience with a complete names file, plus one shared plain-name call per
+   model without one). Items 7 and 8 describe the built version 1 UI and must be rechecked after the version 2 rebuild.
+10. **Quiz fit with the version 2 report (researcher decides):** checked 2026-11-16, see "Quiz fit with the version 2 report" in
+    [STUDY_PROTOCOL.md](STUDY_PROTOCOL.md) section 3. Of 30 questions, 26 are answerable from the report body. Not answerable from the
+    project manager report: questions 1, 5 and 8 (the requirement-limit values; the report carries no limits). Mechanical engineer
+    question 10 was weak and is now in the body (the template names the port type); systems engineer question 7 is answerable only
+    from appendix table C and Figure 4. `study_sets/` is unchanged. Replace the three project manager questions or tell participants
+    to use the Requirements tab, then redraw with a new recorded seed if any question changes.
 
 ## Planned next (approved)
 
@@ -79,6 +87,13 @@ were caught but the wrong Jug description was missed. Keep `claude-on-arc` as va
 
 ## Changelog
 
+- **2026-11-16 (study documents for Final Report version 2):** `STUDY_PROTOCOL.md` describes the version 2 report, has the RQ1 measures on
+  the version 2 fields, a debrief question on figures, two new limitations and the quiz-fit tables. Personas' `report_sections` and the
+  one persona test updated; `TASK_WALKTHROUGHS.md` uses the version 2 section names.
+- **2026-11-16 (Final Report version 2, backend):** the report is now template text filled with parser facts: three Jinja2 templates, a facts
+  dictionary, plain names (override file, one cached call, rule), eight figure graphs, short model notes with the old checks, and the
+  version 2 JSON and Markdown. Version 1 section builders and renderer deleted. Jinja2 added to `requirements_sysml.txt`. The three trims
+  approved on the samples are applied (REPORT_SPEC section 13). `docs/report_samples/` holds real mock output. The UI is not rebuilt yet.
 - **2026-11-15 (UI for the Final Report):** the **Final report** tab is first and the default. It shows one report per audience (cached
   per audience, with a skeleton while loading and a Retry on error), a table of contents, Markdown download and print to PDF with a
   print stylesheet. The Overview header no longer shows element, relation and model-call counts; they moved to the validation details.
