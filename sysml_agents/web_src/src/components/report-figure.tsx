@@ -1,20 +1,24 @@
 import { useEffect, useRef, useState } from "react"
 import { Button } from "@/components/ui/button"
 import { useApp } from "@/lib/app-context"
+import { store } from "@/lib/sysml"
 import { MAX_FIGURE_HEIGHT, renderFigure, type FigureImages } from "@/lib/static-figure"
 import type { FigureBlock, ReportFigure } from "@/types"
 
-/** The existing tab that shows the same thing as each figure, as a tab key and the name on that tab. */
-const VIEW: Record<string, { tab: string; name: string }> = {
+/** The existing view that shows the same thing as each figure: the tab, the name shown to the reader, and the view inside the tab
+ *  (the Structure and Requirements tabs hold several; `store` is the key those tabs read their choice from). */
+interface Target { tab: string; name: string; sub?: { key: string; value: string; name: string } }
+const STRUCT = (value: string, name: string) => ({ key: "structMode", value, name })
+const VIEW: Record<string, Target> = {
   package: { tab: "packages", name: "Packages" },
   context: { tab: "behavior", name: "Behavior" },
   modes: { tab: "behavior", name: "Behavior" },
   steps: { tab: "behavior", name: "Behavior" },
-  trace: { tab: "requirements", name: "Requirements" },
-  parts: { tab: "structure", name: "Structure" },
-  connections: { tab: "structure", name: "Structure" },
-  flows: { tab: "structure", name: "Structure" },
-  equations: { tab: "structure", name: "Structure" },
+  trace: { tab: "requirements", name: "Requirements", sub: { key: "reqMode", value: "graph", name: "Trace graph" } },
+  parts: { tab: "structure", name: "Structure", sub: STRUCT("bdd", "Blocks (BDD)") },           // block definition diagram
+  connections: { tab: "structure", name: "Structure", sub: STRUCT("ibd", "Internal structure (IBD)") },
+  flows: { tab: "structure", name: "Structure", sub: STRUCT("ibd", "Internal structure (IBD)") },   // item flows are drawn on the IBD
+  equations: { tab: "structure", name: "Structure", sub: STRUCT("param", "Parametrics") },
 }
 
 /** One finished drawing per figure, graph shape and column width, so switching tabs or the audience back and forth does not draw again. */
@@ -65,6 +69,11 @@ export function ReportFigureView({ block, figure }: { block: FigureBlock; figure
   }, [figure, target])
 
   const view = VIEW[block.kind]
+  const open = (v: Target) => {
+    if (v.sub) store(v.sub.key, v.sub.value)             // the tab reads it when it opens
+    setMainTab(v.tab)
+    requestAnimationFrame(() => document.querySelector(".report-body")?.scrollIntoView({ block: "start", behavior: "smooth" }))
+  }
   const img = state.status === "done" ? state.img : null
   const pic = (src: string, cls: string) => (
     <img src={src} alt={block.alt} data-font-px={img ? img.fontPx.toFixed(1) : undefined} data-layout={img?.layout} data-issues={img ? `${img.issues.labels}/${img.issues.hits}/${img.issues.crossings}/${img.issues.bend}` : undefined} width={img?.width} height={img?.height}
@@ -85,8 +94,8 @@ export function ReportFigureView({ block, figure }: { block: FigureBlock; figure
       <figcaption>Figure {block.n}: {block.caption}.</figcaption>
       {view && (
         <div data-no-print className="report-figure-link">
-          <Button type="button" variant="link" size="xs" className="h-auto px-0 py-1 text-xs" onClick={() => setMainTab(view.tab)}>
-            Open this view<span className="sr-only"> of Figure {block.n} in the {view.name} tab</span>
+          <Button type="button" variant="link" size="xs" className="h-auto px-0 py-1 text-xs" onClick={() => open(view)}>
+            Open this view<span className="sr-only"> of Figure {block.n} in the {view.name} tab{view.sub ? `, ${view.sub.name}` : ""}</span>
           </Button>
         </div>
       )}

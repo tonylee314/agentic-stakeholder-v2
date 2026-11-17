@@ -7,7 +7,7 @@ import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
 import { Empty, Legend, Refs, UnvalidatedBanner } from "@/components/bits"
 import { Graph } from "@/components/graph"
 import { useApp } from "@/lib/app-context"
-import { short } from "@/lib/sysml"
+import { short, store } from "@/lib/sysml"
 import { cn } from "@/lib/utils"
 import type { Json, ReqRow } from "@/types"
 
@@ -19,7 +19,8 @@ const STATUS: Record<ReqRow["status"], { label: string; cls: string; icon: React
 
 export function RequirementsView() {
   const { final, selected, select } = useApp()
-  const [mode, setMode] = useState("table")
+  const [mode, setModeRaw] = useState(store("reqMode") === "graph" ? "graph" : "table")
+  const setMode = (m: string) => { setModeRaw(m); store("reqMode", m) }
   const [filter, setFilter] = useState("all")
   const rows = final.views.requirements
   const counts = rows.reduce<Record<string, number>>((a, r) => ({ ...a, [r.status]: (a[r.status] ?? 0) + 1 }), {})

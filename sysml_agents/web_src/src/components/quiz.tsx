@@ -8,7 +8,7 @@ import { Empty, Refs } from "@/components/bits"
 import { LlmProgress } from "@/components/llm-progress"
 import { useApp } from "@/lib/app-context"
 import { recordSeconds } from "@/lib/eta"
-import { api, pct } from "@/lib/sysml"
+import { api, pct, renderMarkdown } from "@/lib/sysml"
 import { cn } from "@/lib/utils"
 import type { QuizChoice, QuizFeedback, QuizQuestion } from "@/types"
 
@@ -203,7 +203,7 @@ export function Quiz() {
                   {why.state === "done" && (
                     <div className="rise border bg-muted/40 px-3 py-2 text-xs">
                       <div className="mb-1 font-medium text-muted-foreground">Explanation (written by the model from the evidence above)</div>
-                      <p className="whitespace-pre-line">{why.text}</p>
+                      <div className="md" dangerouslySetInnerHTML={{ __html: renderMarkdown(why.text) }} />
                     </div>
                   )}
                   {why.state === "error" && (

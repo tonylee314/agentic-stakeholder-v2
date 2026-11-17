@@ -22,13 +22,13 @@ import uuid
 from fastapi import FastAPI, File, Form, HTTPException, UploadFile
 from fastapi.responses import FileResponse, JSONResponse, Response, StreamingResponse
 from fastapi.staticfiles import StaticFiles
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from .config import ROOT
 from .parser import parse_sysml
 from .pipeline import load_final, make_llm, make_validator_llm, run_pipeline
 from . import evalset
-from .claims import check_claims
+from .claims import check_claims, correct_answer
 from .personas import load_personas
 from .quiz_explain import explain_wrong
 from .report import ROLES, build_report
@@ -48,6 +48,12 @@ class ExplainReq(BaseModel):
     level: str | None = None         # the experience level is gone; old clients still send it and it is ignored
     focus_id: str | None = None
     question: str | None = None
+
+
+class CheckReq(BaseModel):
+    key: str
+    answer: str = Field("", max_length=6000)
+    key_points: list[str] = Field(default_factory=list, max_length=8)
 
 
 class ReportReq(BaseModel):
@@ -194,10 +200,27 @@ def create_app(cfg) -> FastAPI:
                                           (req.question or "").strip()[:1000] or None)
         except RuntimeError as e:
             raise HTTPException(502, f"LLM call failed: {e}")
-        if cfg.claim_check:                 # an independent fact check of the answer, claim by claim
-            out["fact_check"] = await asyncio.to_thread(check_claims, vclient, vcfg, index, out.get("answer", ""),
-                                                        out.get("key_points", []), cfg.seed + 31)
+        out["fact_check_pending"] = bool(cfg.claim_check)     # the check runs after the answer is shown: POST /api/explain/check
         return out
+
+    @app.post("/api/explain/check")
+    async def do_explain_check(req: CheckReq):
+        """The independent fact check of an answer, claim by claim, then an automatic correction when a claim is
+        contradicted (`correction`: the new answer and what changed). Separate from /api/explain so the answer shows
+        first. A failed check comes back as `error` in the result, never as an HTTP error."""
+        final = load_final(cfg, req.key)
+        if not final:
+            raise HTTPException(404, "analyze the file first")
+        index = await asyncio.to_thread(_index, req.key, final)
+        kps = [k[:400] for k in req.key_points]
+        fc = await asyncio.to_thread(check_claims, vclient, vcfg, index, req.answer, kps, cfg.seed + 31)
+        fix = await asyncio.to_thread(correct_answer, client, cfg, index, req.answer, kps, fc.get("claims", []), cfg.seed + 37)
+        if fix:                                               # contradicted claims were fixed: the GUI shows what changed
+            fc["correction"] = fix
+            for c in fc["claims"]:
+                if c["verdict"] == "contradicted":
+                    c["fixed"] = True
+        return fc
 
     async def _report(key, role):
         final = load_final(cfg, key)

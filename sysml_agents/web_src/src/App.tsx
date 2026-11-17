@@ -1,4 +1,6 @@
-import { useEffect, useState, type CSSProperties } from "react"
+import { useEffect, useRef, useState, type CSSProperties } from "react"
+import { ArrowUp } from "lucide-react"
+import { Button } from "@/components/ui/button"
 import { Card } from "@/components/ui/card"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { Analyzing } from "@/components/analyzing"
@@ -40,10 +42,12 @@ const clampSide = (w: number) => Math.min(sideMax(), Math.max(SIDE_MIN, w))
 
 function Workspace({ final, guide }: { final: Final; guide: GuideState }) {
   const stats = final.index.stats
-  const [mainTab, setMainTab] = useState("report")
+  const [mainTab, setMainTab] = useState("overview")
   const report = useReport(final.key, guide.role, mainTab === "report")   // one report per audience, kept while the user looks at other tabs
   const [sideTab, setSideTab] = useState("guide")
   const [selected, setSelected] = useState<string | null>(null)
+  const sideScroll = useRef<HTMLDivElement>(null)
+  const [sideScrolled, setSideScrolled] = useState(false)
   const [sideW, setSideW] = useState(() => clampSide(Number(store("side-width")) || SIDE_DEFAULT))
   const resize = (w: number) => { const v = clampSide(w); setSideW(v); store("side-width", String(Math.round(v))) }
   useEffect(() => {                       // a smaller window can leave a saved width too wide
@@ -92,10 +96,19 @@ function Workspace({ final, guide }: { final: Final; guide: GuideState }) {
               <TabsTrigger value="inspect" className="h-auto px-3 py-2.5">Inspector</TabsTrigger>
               <TabsTrigger value="quiz" className="h-auto px-3 py-2.5">Quiz</TabsTrigger>
             </TabsList>
-            <div className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden p-4 [overflow-wrap:anywhere]">
+            <div ref={sideScroll} onScroll={(e) => setSideScrolled(e.currentTarget.scrollTop > 240)}
+              className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden p-4 [overflow-wrap:anywhere]">
               <TabsContent value="guide"><Guide /></TabsContent>
               <TabsContent value="inspect"><Inspector /></TabsContent>
               <TabsContent value="quiz"><Quiz /></TabsContent>
+              {sideScrolled && (
+                <div className="pointer-events-none sticky bottom-0 flex justify-end pt-2">
+                  <Button type="button" size="sm" className="pointer-events-auto shadow-md" aria-label="Back to the top of the panel"
+                    onClick={() => sideScroll.current?.scrollTo({ top: 0, behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" })}>
+                    <ArrowUp data-icon="inline-start" />Back to top
+                  </Button>
+                </div>
+              )}
             </div>
           </Tabs>
         </Card>

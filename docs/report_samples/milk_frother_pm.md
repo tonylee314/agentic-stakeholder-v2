@@ -1,6 +1,6 @@
 # Milk Frother System Model
 
-*Summary of the SysML v2 model: what it defines and what is still open*
+*Summary of the SysML v2 model*
 
 Prepared for the Project Manager
 

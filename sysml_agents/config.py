@@ -27,6 +27,7 @@ class SysmlConfig:
     api_key: str = ""
     model: str = "gpt-oss-120b"              # pillar agents
     synth_model: str = ""                    # "" -> same as model
+    answer_model: str = ""                   # Guide, Inspector and quiz answers; "" -> same as synth_model (not part of the analysis cache key)
     temperature: float = 0.2
     max_tokens: int = 8000                   # ARC caps non-streaming requests at 8000
     timeout_s: float = 300.0
@@ -61,6 +62,8 @@ class SysmlConfig:
     def resolve(self):
         if not self.synth_model:
             self.synth_model = self.model
+        if not self.answer_model:
+            self.answer_model = self.synth_model
         if not self.validator_model:
             self.validator_model = self.model
         self.base_url = _norm_url(self.base_url)
@@ -72,7 +75,7 @@ class SysmlConfig:
     def for_validator(self) -> "SysmlConfig":
         """A copy aimed at the validator's model and endpoint (judging is deterministic: temperature 0)."""
         c = replace(self, temperature=0.0)
-        c.model = c.synth_model = self.validator_model or self.model
+        c.model = c.synth_model = c.answer_model = self.validator_model or self.model
         if self.validator_base_url:
             c.base_url = self.validator_base_url
         if self.validator_api_key:
@@ -98,6 +101,7 @@ def load_config(env_file: str | None = None) -> SysmlConfig:
     c.api_key = _env("ARC_LLM_API_KEY", c.api_key)
     c.model = _env("ARC_LLM_MODEL", c.model)
     c.synth_model = _env("ARC_LLM_SYNTH_MODEL", c.synth_model)
+    c.answer_model = _env("ARC_LLM_ANSWER_MODEL", c.answer_model)
     c.validator_model = _env("ARC_LLM_VALIDATOR_MODEL", c.validator_model)
     c.validator_base_url = _env("ARC_LLM_VALIDATOR_BASE_URL", c.validator_base_url)
     c.validator_api_key = _env("ARC_LLM_VALIDATOR_API_KEY", c.validator_api_key)

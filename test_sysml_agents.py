@@ -1339,6 +1339,31 @@ def test_the_experience_level_is_gone_from_the_python_side():
         assert personas.load_personas(d)["pm"].report_sections[0] == "summary"
 
 
+def test_fact_check_quotes_are_exact_and_contradictions_are_corrected_visibly():
+    import json as _j
+    from sysml_agents import claims
+    idx = parse_sysml(FROTHER)
+    answer = "The **Jug** connects to the Lid. The PowerBase heats the jug."
+    check = _j.dumps({"claims": [
+        {"text": "Jug connects to Lid", "quote": "The **Jug** connects to the Lid.", "verdict": "contradicted", "ids": [],
+         "evidence": "`MilkFrotherModel::Structure::Jug` has no link to the lid", "line": 3},
+        {"text": "made up", "quote": "words not in the answer", "verdict": "unsupported", "ids": [], "evidence": "", "line": 99999}]})
+    fix = _j.dumps({"fixes": [{"before": "connects to the Lid.", "after": "holds the milk.", "why": "no link"},
+                              {"before": "The PowerBase heats the jug.", "after": "Rewritten.", "why": "not flagged"}]})
+    class Fake:
+        def __init__(self, reply): self.reply = reply
+        def chat(self, *a, **k): return self.reply
+    cfg = SysmlConfig(backend="mock").resolve()
+    fc = claims.check_claims(Fake(check), cfg, idx, answer, [], 1)
+    a, b = fc["claims"]
+    assert a["quote"] == "The **Jug** connects to the Lid." and a["line"] == 3 and "::" not in a["evidence"]
+    assert "quote" not in b and "line" not in b                 # an inexact quote or an impossible line is dropped
+    out = claims.correct_answer(Fake(fix), cfg, idx, answer, [], fc["claims"], 2)
+    assert out["answer"] == "The **Jug** holds the milk. The PowerBase heats the jug."    # only the flagged words changed
+    assert [f["after"] for f in out["fixes"]] == ["holds the milk."]   # the change to an unflagged sentence was refused
+    assert claims.correct_answer(Fake(fix), cfg, idx, answer, [b], [], 2) is None    # nothing contradicted: no call, no change
+
+
 def test_server_report_and_explain_endpoints():
     from fastapi import HTTPException
     from sysml_agents.server import ExplainReq, ReportReq, create_app
@@ -1359,7 +1384,17 @@ def test_server_report_and_explain_endpoints():
                 assert e.status_code == (404 if bad.key == "nope" else 400)
         # a client that still sends `level` is accepted and the field is ignored
         req = ExplainReq(key=env.final["key"], role="se", level="novice", question="What is this?")
-        assert "Mock answer" in asyncio.run(ep["/api/explain"](req))["answer"]
+        got = asyncio.run(ep["/api/explain"](req))
+        assert "Mock answer" in got["answer"]
+        assert "fact_check" not in got and got["fact_check_pending"] is True      # the answer comes first, the check after it
+        from sysml_agents.server import CheckReq
+        chk = asyncio.run(ep["/api/explain/check"](CheckReq(key=env.final["key"], answer=got["answer"], key_points=got["key_points"])))
+        assert set(chk) >= {"claims", "counts", "fact_score", "error"}
+        try:
+            asyncio.run(ep["/api/explain/check"](CheckReq(key="nope", answer="x")))
+            raise AssertionError("expected an HTTPException")
+        except HTTPException as e:
+            assert e.status_code == 404
         pers = asyncio.run(ep["/api/personas"]())
         assert pers["levels"] == [] and [p["id"] for p in pers["personas"]] == ["mechanical", "pm", "se"]
         assert all(p["report_sections"] for p in pers["personas"])
@@ -1495,7 +1530,7 @@ def test_the_title_block_exists_for_every_model_and_role():
                     assert isinstance(h[key], str) and h[key].strip(), (name, role, key)
                 assert h["role"] == {"pm": "Project Manager", "mechanical": "Mechanical Engineer", "se": "Systems Engineer"}[role]
                 assert h["role_line"] == "Prepared for the " + h["role"]
-                assert h["subtitle"] == "Summary of the SysML v2 model: what it defines and what is still open"
+                assert h["subtitle"] == "Summary of the SysML v2 model"
                 assert re.fullmatch(re.escape(f"SysML Lens · {name} · ") + r"[A-Z][a-z]{2} [1-9]\d?, \d{4}", h["meta_line"]), h["meta_line"]
                 assert not re.search(r"\b(?:0[1-9])\b", h["meta_line"].split("·")[-1])
                 md = rep["markdown"]

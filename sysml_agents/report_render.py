@@ -181,7 +181,7 @@ def render(facts, role, template_dir=None):
 
 # ---- the intermediate format -----------------------------------------------------------------------------------
 
-FRONT_SUBTITLE = "Summary of the SysML v2 model: what it defines and what is still open"
+FRONT_SUBTITLE = "Summary of the SysML v2 model"
 
 
 def default_front(facts) -> dict:

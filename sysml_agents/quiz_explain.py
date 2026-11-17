@@ -9,8 +9,10 @@ import json
 
 from . import prompting
 from .agents.base import call_json, extract_json
+from .synthesizer import plain_name
 
-SCHEMA = '{"explanation": "plain text, at most 110 words"}'
+SCHEMA = ('{"explanation": "markdown, at most 70 words, exactly three bullets: '
+          '- **Why not this one:** ... - **The right answer:** ... - **Where to look:** line N, ..."}')
 
 
 def explain_wrong(client, cfg, index, q: dict, picked_key: str) -> str:
@@ -22,11 +24,13 @@ def explain_wrong(client, cfg, index, q: dict, picked_key: str) -> str:
     task = (f"TASK: quiz_explain\nQUESTION: {q['question']}\nPICKED: {picked['label']}\nCORRECT: {right['label']}\n\n"
             "A learner answered a quiz question about this model and picked a wrong answer. Explain, in plain language, "
             "why that choice is wrong and how to find the right answer in the file (which line to look at). Use ONLY the "
-            "EVIDENCE below; do not add facts about the system. Do not repeat the question. "
+            "EVIDENCE below; do not add facts about the system. Do not repeat the question. Use everyday words, name "
+            "elements by their short name only (Jug, not Model::Structure::Jug), and keep any number or unit the evidence gives. Never quote source code or SysML keywords "
+            "(no `part def`, no braces); say \"line N\" and describe it in words. "
             f"Return one JSON object:\n{SCHEMA}\n\nEVIDENCE (read mechanically from the file):\n{json.dumps(evidence, indent=1)}")
-    text = call_json(client, cfg, prompting.messages(index, task), cfg.seed + 41, model=cfg.synth_model)
+    text = call_json(client, cfg, prompting.messages(index, task), cfg.seed + 41, model=cfg.answer_model or cfg.synth_model)
     try:
         out = extract_json(text)
-        return str(out.get("explanation") or "").strip() or text.strip()
+        return plain_name(str(out.get("explanation") or "").strip() or text.strip())
     except ValueError:
-        return text.strip()
+        return plain_name(text.strip())

@@ -138,12 +138,25 @@ export interface Claim {
   evidence: string
   flags?: string[]
   overruled?: boolean
+  /** The exact words in the answer this claim comes from (only when they were found verbatim). */
+  quote?: string
+  /** The source line that decides the verdict. */
+  line?: number
+  /** A contradicted claim that the automatic correction fixed. */
+  fixed?: boolean
+}
+export interface Correction {
+  answer: string
+  key_points: string[]
+  fixes: { before: string; after: string; why: string }[]
 }
 export interface FactCheck {
   claims: Claim[]
   counts: Record<string, number>
   fact_score: number | null
   error: string
+  /** Present when contradicted claims were fixed: the corrected answer and what changed. */
+  correction?: Correction
 }
 export interface ExplainResult {
   answer: string
@@ -153,6 +166,8 @@ export interface ExplainResult {
   learn_more: { topic: string; why: string }[]
   assumptions?: string[]
   fact_check?: FactCheck
+  /** The server sends the answer first; the fact check follows from POST /api/explain/check. */
+  fact_check_pending?: boolean
   cached?: boolean
 }
 export interface QuizQuestion {

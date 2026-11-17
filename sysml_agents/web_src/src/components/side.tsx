@@ -1,5 +1,5 @@
-import { useState } from "react"
-import { Loader2, TriangleAlert } from "lucide-react"
+import { useEffect, useRef, useState } from "react"
+import { ArrowDown, CornerDownRight, Loader2, TriangleAlert, Wrench } from "lucide-react"
 import { Alert, AlertDescription } from "@/components/ui/alert"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
@@ -9,8 +9,10 @@ import { Empty, Ref, Refs, SectionTitle } from "@/components/bits"
 import { FactCheckPanel } from "@/components/fact-check"
 import { LlmProgress } from "@/components/llm-progress"
 import type { Answer } from "@/hooks/use-guide"
+import type { FactCheck } from "@/types"
 import { useApp } from "@/lib/app-context"
-import { AGENT_STYLE, PILLARS, renderMarkdown, short } from "@/lib/sysml"
+import { AGENT_STYLE, PILLARS, plural, renderInline, renderMarkdown, short } from "@/lib/sysml"
+import { markHtml, type Mark } from "@/lib/mark"
 import { cn } from "@/lib/utils"
 
 export function Inspector() {
@@ -28,7 +30,7 @@ export function Inspector() {
   const kids = e.children.filter((c) => !short(c).startsWith("<"))
   const snippet = final.views.snippets[e.id]
   const explains = guide.inspectThread.filter((a) => a.focus === e.id)     // the Inspector's own history, for this element
-  const askHere = (question: string) => void guide.ask({ question, focus: e.id, to: "inspect" })
+  const askHere = (question: string, from: Answer) => void guide.ask({ question, focus: e.id, to: "inspect", parent: from })
   return (
     <div className="flex min-w-0 flex-col gap-1 text-sm">
       <span className="font-mono text-[11px] text-muted-foreground">{e.kind}</span>
@@ -57,7 +59,7 @@ export function Inspector() {
       </Button>
       {explains.length > 0 && (
         <div className="mt-2 flex flex-col gap-3" aria-label={`Explanations of ${e.name}`}>
-          {explains.map((a) => <AnswerCard key={a.id} a={a} ask={askHere} />)}
+          {explains.map((a) => <AnswerCard key={a.id} a={a} ask={askHere} thread={explains} />)}
         </div>
       )}
       {rels.length > 0 && <>
@@ -76,39 +78,155 @@ export function Inspector() {
   )
 }
 
+/** Scroll to an answer card and let it glow once, so the reader sees where it is. */
+function jumpTo(id: number) {
+  const el = document.getElementById(`answer-${id}`)
+  if (!el) return
+  const calm = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches
+  el.scrollIntoView({ block: "start", behavior: calm ? "auto" : "smooth" })
+  el.classList.remove("answer-arrive")
+  void el.offsetWidth                                  // restart the animation
+  el.classList.add("answer-arrive")
+}
+
+/** Header chips that make the fact check's result visible without opening the panel. Nothing is shown when every claim holds. */
+function CheckChip({ fc }: { fc?: FactCheck }) {
+  if (!fc || fc.error) return null
+  const fixed = fc.claims.filter((c) => c.fixed).length
+  const wrong = (fc.counts.contradicted ?? 0) - fixed, miss = fc.counts.unsupported ?? 0
+  return (
+    <>
+      {fixed > 0 && (
+        <Badge variant="outline" className="gap-1 border-pillar-packages bg-pillar-packages font-medium text-white dark:text-black"
+          title="The fact check found statements the file contradicts and corrected them; the corrected words are in purple">
+          <Wrench aria-hidden className="size-3" />{fixed} fixed
+        </Badge>
+      )}
+      {wrong > 0 && (
+        <Badge variant="outline" className="gap-1 border-destructive/40 bg-destructive/10 text-destructive" title="See the Fact check below the answer">
+          <TriangleAlert aria-hidden className="size-3" />{wrong} contradicted
+        </Badge>
+      )}
+      {miss > 0 && (
+        <Badge variant="outline" className="gap-1 border-pillar-packages/50 bg-pillar-packages/10 text-pillar-packages" title="Underlined in purple in the answer; see the Fact check below">
+          <TriangleAlert aria-hidden className="size-3" />{miss} not in the file
+        </Badge>
+      )}
+    </>
+  )
+}
+
+/** The marks the fact check puts in the answer text. The corrected view marks the fixed words purple; the original view strikes the
+ *  contradicted words through. Both underline words the file does not support. */
+function marksFor(fc: FactCheck | undefined, corrected: boolean): Mark[] {
+  if (!fc) return []
+  const out: Mark[] = []
+  if (corrected) {
+    for (const f of fc.correction?.fixes ?? [])
+      if (f.after) out.push({ text: f.after, cls: "fc-fixed", title: `Fixed by the fact check.${f.before ? ` Was: "${f.before}".` : ""}${f.why ? ` ${f.why}` : ""}` })
+  } else {
+    for (const c of fc.claims)
+      if (c.verdict === "contradicted" && c.quote) out.push({ text: c.quote, cls: "fc-wrong", title: `Contradicted by the file. ${c.evidence}`.trim() })
+  }
+  for (const c of fc.claims)
+    if (c.verdict === "unsupported" && c.quote) out.push({ text: c.quote, cls: "fc-unsup", title: `The file doesn't say this. ${c.evidence}`.trim() })
+  return out
+}
+
 /** One answer. `ask` sends a follow-up question to the same place the answer is shown (Guide chat or Inspector). */
-function AnswerCard({ a, ask }: { a: Answer; ask: (question: string) => void }) {
+function AnswerCard({ a, ask, thread }: { a: Answer; ask: (question: string, from: Answer) => void; thread: Answer[] }) {
   const { guide } = useApp()
+  const [showOriginal, setShowOriginal] = useState(false)
+  const box = useRef<HTMLDivElement>(null)
+  // A new question scrolls to its card. While the card is still the last, short thing in the list the panel cannot scroll it to the
+  // top, so it scrolls again when the answer arrives, unless the reader has moved away from the card in the meantime.
+  const fresh = useRef(a.pending)
+  const born = useRef(Date.now())
+  useEffect(() => {
+    if (!fresh.current || !box.current) return
+    const el = box.current
+    if (!a.pending) {
+      fresh.current = false
+      const pane = el.closest(".overflow-y-auto")
+      if (pane && Date.now() - born.current > 4000) {             // a quick (cached) answer: the first scroll may still be moving
+        const r = el.getBoundingClientRect(), p = pane.getBoundingClientRect()
+        if (r.top > p.bottom - 24 || r.bottom < p.top) return     // the reader is elsewhere: leave the scroll alone
+      }
+    }
+    const calm = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches
+    requestAnimationFrame(() => el.scrollIntoView({ block: "start", behavior: calm ? "auto" : "smooth" }))
+  }, [a.pending])
+  const asked = new Map(thread.filter((x) => x.parent?.id === a.id).map((x) => [x.label, x.id]))     // follow-ups already asked from here
   const who = guide.personas.find((p) => p.id === a.role)?.short ?? a.role
   const head = (
     <div className="mb-2 flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground">
+      {a.parent && (
+        <button type="button" className="basis-full text-left hover:text-foreground" onClick={() => jumpTo(a.parent!.id)}>
+          <CornerDownRight aria-hidden className="mr-1 inline size-3" />Follow-up to “{a.parent.label}”
+        </button>
+      )}
       <span className="font-medium text-foreground">{a.label}</span>
       <Badge variant="secondary">{who}</Badge>
       {a.res?.cached && <Badge variant="outline" title="Served from the cache: no model call">cached</Badge>}
+      {a.checking && <Badge variant="outline" className="gap-1 border-pillar-packages bg-pillar-packages font-medium text-white dark:text-black" title="The answer is shown; an independent model is still checking it"><Loader2 aria-hidden className="size-3 animate-spin" />checking…</Badge>}
+      {!a.checking && <CheckChip fc={a.res?.fact_check} />}
     </div>
   )
   if (a.pending) return (
-    <div className="border p-3" aria-busy>{head}
+    <div ref={box} id={`answer-${a.id}`} className="answer-arrive scroll-mt-4 border p-3" aria-busy>{head}
       <Skeleton className="my-2 h-3.5" /><Skeleton className="my-2 h-3.5 w-4/5" /><Skeleton className="my-2 h-3.5 w-3/5" />
-      <LlmProgress kind="answer" label="Thinking, then fact-checking against the file" />
-      <p className="mt-1.5 text-xs text-muted-foreground">The estimate comes from your earlier questions. Repeated questions answer instantly.</p>
+      <LlmProgress kind="answer" label="Writing the answer" />
+      <p className="mt-1.5 text-xs text-muted-foreground">The answer shows first; it is fact-checked against the file right after. The estimate comes from your earlier questions, and repeated questions answer instantly.</p>
     </div>
   )
   if (a.error || !a.res) return (
-    <div className="border p-3">{head}
+    <div ref={box} id={`answer-${a.id}`} className="scroll-mt-4 border p-3">{head}
       <Alert variant="destructive"><AlertDescription>{a.error ?? "No answer came back."} You can ask again.</AlertDescription></Alert>
     </div>
   )
   const r = a.res
+  const fix = r.fact_check?.correction
+  const corrected = !!fix && !showOriginal
+  const answer = corrected ? fix.answer : r.answer
+  const keyPoints = corrected ? fix.key_points : r.key_points
+  const marks = marksFor(r.fact_check, corrected)
+  const fixCount = r.fact_check?.claims.filter((c) => c.fixed).length || fix?.fixes.length || 0
+  const removed = (fix?.fixes ?? []).filter((f) => !f.after && f.before)
   return (
-    <div className="rise border border-l-4 border-l-highlight p-3">
+    <div ref={box} id={`answer-${a.id}`} className="rise scroll-mt-4 border border-l-4 border-l-highlight p-3">
       {head}
-      <div className="md text-sm" dangerouslySetInnerHTML={{ __html: renderMarkdown(r.answer) }} />
-      {r.key_points.length > 0 && <ul className="my-2 list-disc pl-5 text-sm">{r.key_points.map((k, i) => <li key={i}>{k}</li>)}</ul>}
+      {fix && (
+        <div className="mb-2 border border-pillar-packages/50 bg-pillar-packages/10 px-2.5 py-1.5 text-xs" role="note">
+          <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+            <Wrench aria-hidden className="size-3.5 text-pillar-packages" />
+            <span className="font-medium text-pillar-packages">
+              {showOriginal ? "Original answer, before the fact check" : "Corrected after fact check"}
+            </span>
+            <span className="text-muted-foreground">
+              {showOriginal ? "Struck-through words contradict the file." : `${plural(fixCount, "statement")} the file contradicts ${fixCount === 1 ? "was" : "were"} fixed; the new words are in purple.`}
+            </span>
+            <Button type="button" variant="link" size="xs" className="h-auto px-0 text-xs" onClick={() => setShowOriginal((v) => !v)}>
+              {showOriginal ? "Show corrected" : "Show original"}
+            </Button>
+          </div>
+          {!showOriginal && removed.length > 0 && (
+            <ul className="mt-1 list-disc pl-5 text-muted-foreground">
+              {removed.map((f, i) => <li key={i}>Removed: <span className="line-through">{f.before}</span>{f.why ? ` (${f.why})` : ""}</li>)}
+            </ul>
+          )}
+        </div>
+      )}
+      <div className="md text-sm" dangerouslySetInnerHTML={{ __html: markHtml(renderMarkdown(answer), marks) }} />
+      {keyPoints.length > 0 && <ul className="my-2 list-disc pl-5 text-sm">{keyPoints.map((k, i) => <li key={i} dangerouslySetInnerHTML={{ __html: markHtml(renderInline(k), marks) }} />)}</ul>}
       {(r.assumptions ?? []).length > 0 && (
-        <div className="mt-2 border border-warning/40 bg-warning/10 px-2.5 py-1.5 text-xs text-warning">
+        <div className="mt-2 border border-pillar-packages/50 bg-pillar-packages/10 text-pillar-packages px-2.5 py-1.5 text-xs">
           <div className="flex items-center gap-1.5 font-medium"><TriangleAlert aria-hidden className="size-3.5" />Not in the model, or assumed</div>
           <ul className="list-disc pl-4">{r.assumptions!.map((x, i) => <li key={i}>{x}</li>)}</ul>
+        </div>
+      )}
+      {a.checking && (
+        <div className="mt-3 border px-2.5 py-2" role="status" aria-live="polite">
+          <LlmProgress kind="check" label="Fact-checking each claim against the file, and fixing what it contradicts" />
         </div>
       )}
       {r.fact_check && <FactCheckPanel fc={r.fact_check} />}
@@ -117,7 +235,19 @@ function AnswerCard({ a, ask }: { a: Answer; ask: (question: string) => void }) 
         <div className="mt-3">
           <div className="text-xs text-muted-foreground">Go deeper</div>
           <div className="mt-1 flex flex-wrap gap-1.5">
-            {r.follow_ups.map((f, i) => <Button key={i} type="button" variant="outline" size="sm" className="h-auto max-w-full whitespace-normal py-1 text-left [overflow-wrap:anywhere]" disabled={guide.busy} onClick={() => ask(f)}>{f}</Button>)}
+            {r.follow_ups.map((f, i) => {
+              const done = asked.get(f)
+              return done !== undefined ? (
+                <Button key={i} type="button" variant="outline" size="sm" aria-label={`${f}, asked: go to its answer below`}
+                  className="h-auto max-w-full gap-1.5 whitespace-normal border-pillar-packages bg-pillar-packages/15 py-1 text-left font-medium text-foreground [overflow-wrap:anywhere] hover:bg-pillar-packages/25"
+                  onClick={() => jumpTo(done)}>
+                  <ArrowDown aria-hidden className="text-pillar-packages" />{f}
+                  <span className="whitespace-nowrap text-[10.5px] font-normal text-pillar-packages">asked · see below</span>
+                </Button>
+              ) : (
+                <Button key={i} type="button" variant="outline" size="sm" className="h-auto max-w-full whitespace-normal py-1 text-left [overflow-wrap:anywhere]" disabled={guide.busy} onClick={() => ask(f, a)}>{f}</Button>
+              )
+            })}
           </div>
         </div>
       )}
@@ -140,9 +270,19 @@ export function Guide() {
         <div>
           <div className="mb-1.5 text-xs font-medium text-muted-foreground">Questions {guide.persona.short} often start with</div>
           <div className="flex flex-col items-start gap-1.5">
-            {guide.persona.starters.map((s) => (
-              <Button key={s} type="button" variant="outline" size="sm" className="h-auto max-w-full whitespace-normal py-1 text-left [overflow-wrap:anywhere]" disabled={guide.busy} onClick={() => void guide.ask({ question: s })}>{s}</Button>
-            ))}
+            {guide.persona.starters.map((s) => {
+              const done = guide.thread.find((a) => !a.parent && a.label === s)
+              return done ? (
+                <Button key={s} type="button" variant="outline" size="sm" aria-label={`${s}, asked: go to its answer`}
+                  className="h-auto max-w-full gap-1.5 whitespace-normal border-pillar-packages bg-pillar-packages/15 py-1 text-left font-medium [overflow-wrap:anywhere] hover:bg-pillar-packages/25"
+                  onClick={() => jumpTo(done.id)}>
+                  <ArrowDown aria-hidden className="text-pillar-packages" />{s}
+                  <span className="whitespace-nowrap text-[10.5px] font-normal text-pillar-packages">asked · see below</span>
+                </Button>
+              ) : (
+                <Button key={s} type="button" variant="outline" size="sm" className="h-auto max-w-full whitespace-normal py-1 text-left [overflow-wrap:anywhere]" disabled={guide.busy} onClick={() => void guide.ask({ question: s })}>{s}</Button>
+              )
+            })}
           </div>
         </div>
       )}
@@ -152,12 +292,11 @@ export function Guide() {
           onKeyDown={(e) => { if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) { e.preventDefault(); send() } }} aria-label="Your question" />
         <div className="mt-2 flex flex-wrap items-center gap-2">
           <Button type="button" onClick={send} disabled={!q.trim() || guide.busy}>{guide.busy && <Loader2 className="animate-spin" data-icon="inline-start" />}Ask</Button>
-          <Button type="button" variant="outline" onClick={() => void guide.ask({})} disabled={guide.busy}>Orient me</Button>
           {selected && <Button type="button" variant="outline" onClick={() => void guide.ask({ focus: selected })} disabled={guide.busy}>Explain {short(selected)}</Button>}
           <span className="text-[11px] text-muted-foreground">Ctrl+Enter sends</span>
         </div>
       </div>
-      <div className="flex flex-col gap-3">{guide.thread.map((a) => <AnswerCard key={a.id} a={a} ask={(question) => void guide.ask({ question })} />)}</div>
+      <div className="flex flex-col gap-3">{guide.thread.map((a) => <AnswerCard key={a.id} a={a} thread={guide.thread} ask={(question, from) => void guide.ask({ question, parent: from })} />)}</div>
     </div>
   )
 }

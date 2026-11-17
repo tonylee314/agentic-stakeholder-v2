@@ -5,6 +5,7 @@ answers stakeholder questions from that validated picture only.
 from __future__ import annotations
 
 import json
+import re
 
 from . import prompting
 from .agents.base import call_json, extract_json
@@ -91,13 +92,67 @@ def synthesize(client, cfg, index, pillars, rule_checks, seed, emit=lambda *_: N
 # ==========================================================================
 
 EXPLAIN_SCHEMA = """{
-  "answer": "markdown answer",
-  "key_points": ["3-5 takeaways"],
-  "related_ids": ["<element ids worth looking at next>"],
-  "follow_ups": ["2-4 next questions this stakeholder should ask to go deeper"],
-  "learn_more": [ {"topic": "concept to study", "why": "how it helps with this system"} ],
-  "assumptions": ["anything you had to assume or that the model does not specify; empty if none"]
+  "answer": "plain-language markdown, at most 170 words: a one-sentence direct answer, then bullets grouped under bold labels with sub-bullets (see STYLE); no tables, no headings",
+  "key_points": ["2-3 takeaways, each under 15 words"],
+  "related_ids": ["<up to 4 element ids worth looking at next, as written in the material>"],
+  "follow_ups": ["2-3 short next questions this stakeholder should ask"],
+  "learn_more": [ {"topic": "at most 2 concepts to study", "why": "one short sentence"} ],
+  "assumptions": ["at most 3 short items the model does not specify; empty if none"]
 }"""
+
+# How answers read: short, plain, element names without their package path. The ids in "related_ids" stay exact, so the
+# GUI can still link them; only the prose drops the A::B:: prefix.
+EXPLAIN_STYLE = """STYLE (these rules override any length or naming advice below):
+- Keep "answer" to 150 words or fewer. Answer the question in the first sentence; add only the detail this reader needs to act.
+- Plain language first. Use a technical term only when the reader needs it, and say what it means in a few words.
+- Name elements by their short name only (PowerBase, not MilkFrotherModel::Structure::PowerBase). Never write a package path with "::" in the answer, key points or follow-ups.
+- Keep the numbers, units, limits and missing values that matter; drop restatements, background and anything the reader did not ask about.
+- Format for scanning, not as a paragraph. Start with ONE sentence that answers the question. Then, when the answer has more
+  than one part, group it: one top-level bullet per group with a bold label, and one sub-bullet per item, one fact each,
+  12 words or fewer. Pick labels that fit the question, e.g. **Requirements**, **Design**, **Gaps**, **Next step**. Example:
+  The frother has four requirements; two are not verified.
+  - **Requirements**
+    - frothQuality: met by MilkFrother, verified by FrothTest
+    - cycleTime (120 s or less): met by MilkFrother, not verified
+  - **Gaps**
+    - cleanability has no part that meets it
+  - **Next step**
+    - Add verification cases for cycleTime and surfaceTemp
+- Whenever the answer names two or more items (parts, requirements, limits, gaps, steps), list them as bullets, one per line;
+  never chain them in a sentence with semicolons. Use the bold group labels when there is more than one kind of item.
+  Indent sub-bullets with two spaces. Only a single-fact answer is a plain sentence.
+- No tables (the panel is narrow), no headings, no code blocks."""
+
+
+_QUALIFIED = re.compile(r"`?\b((?:\w+::)*)(\w+)::(\w+)\b`?")
+_DUP_PAREN = re.compile(r"((\*\*|`)?\b([\w.]+)\2?)\s*\(\s*`?\3`?\s*\)")
+
+
+def _short(m: re.Match) -> str:
+    owner, name = m.group(2), m.group(3)
+    return f"{owner}.{name}" if owner[:1].isupper() and name[:1].islower() else name   # a feature keeps its owner: Jug.heatIn
+
+
+FORMAT_REMINDER = ("FORMAT REMINDER for \"answer\": one opening sentence, then a markdown bullet list. Every item you name (each part, "
+                   "requirement, limit, mode, transition, gap or step) goes on its own bullet line, grouped under a bold label "
+                   "with two-space-indented sub-bullets. Do not list items inside a sentence.")
+
+
+def plain_name(text: str) -> str:
+    """`A::B::PowerBase` -> PowerBase, `A::Jug::heatIn` -> Jug.heatIn, and "PowerBase (PowerBase)" -> PowerBase.
+    Only prose is changed; ids in id fields stay exact."""
+    if not isinstance(text, str):
+        return text
+    return _DUP_PAREN.sub(r"\1", _QUALIFIED.sub(_short, text))
+
+
+def _plain_names(out: dict) -> None:
+    """Drop package paths from the prose of an explanation, in place."""
+    out["answer"] = plain_name(out.get("answer", ""))
+    for k in ("key_points", "follow_ups", "assumptions"):
+        out[k] = [plain_name(x) for x in out.get(k, [])]
+    out["learn_more"] = [{**x, **{f: plain_name(x.get(f, "")) for f in ("topic", "why")}} if isinstance(x, dict) else x
+                         for x in out.get("learn_more", [])]
 
 
 def explain(client, cfg, index, final: dict, role: str,
@@ -120,22 +175,23 @@ def explain(client, cfg, index, final: dict, role: str,
         focus = {"id": focus_id, "kind": e.kind, "type": e.type, "doc": e.doc,
                  "source": final["views"]["snippets"].get(focus_id, ""), "analyst_notes": notes,
                  "relations": rels}
-    q = question or (f"Explain {focus_id} and why it matters for operating the system."
+    q = question or (f"Explain {focus_id.split('::')[-1]} in a few sentences: what it is and why it matters for operating the system."
                      if focus else "Give me an orientation to this system and its model.")
     instructions = (f"You explain this SysML v2 model to a {role_name}, who {role_need}. Reader baseline: "
                     f"{READER_BASELINE}. Ground every statement in the MODEL VIEWS, the SOURCE and the VALIDATED "
                     f"CONTEXT. If they do not contain the answer, say plainly that the model does not specify it "
                     f"and list it under \"assumptions\"; never fill the gap with typical values. Keep the system "
-                    f"of interest's operation central. Teach: end with questions that lead the learner deeper. "
-                    f"Return one JSON object:\n{EXPLAIN_SCHEMA}"
+                    f"of interest's operation central. Teach: end with questions that lead the learner deeper.\n\n"
+                    f"{EXPLAIN_STYLE}\n\nReturn one JSON object:\n{EXPLAIN_SCHEMA}"
                     + (f"\n\nPERSONA GUIDE (follow it):\n{persona.body}" if persona.body else ""))
     task = (f"TASK: explain\nROLE: {role}\nQUESTION: {' '.join(q.split())}\n\n{instructions}\n\n"
             f"{prompting.views_block(index)}\n\n"
             f"VALIDATED CONTEXT:\n{json.dumps(ctx, indent=1)[:16000]}"
-            + (f"\n\nFOCUS ELEMENT:\n{json.dumps(focus, indent=1)}" if focus else ""))
+            + (f"\n\nFOCUS ELEMENT:\n{json.dumps(focus, indent=1)}" if focus else "")
+            + "\n\n" + FORMAT_REMINDER)
     msgs = prompting.messages(index, task)
     hits_before = client.n_cached
-    text = call_json(client, cfg, msgs, cfg.seed, model=cfg.synth_model)
+    text = call_json(client, cfg, msgs, cfg.seed, model=cfg.answer_model or cfg.synth_model)
     try:
         out = extract_json(text)
     except ValueError:
@@ -150,6 +206,7 @@ def explain(client, cfg, index, final: dict, role: str,
         if not isinstance(out.get(k), list):
             out[k] = []
     _, invented = ground_ids(index, out)
+    _plain_names(out)
     out["related_ids"] = [i for i in out["related_ids"] if i in index.elements]
     out["ungrounded_ids"] = invented
     out["cached"] = client.n_cached > hits_before

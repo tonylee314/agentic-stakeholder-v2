@@ -1,6 +1,7 @@
-import { useEffect, useRef, useState, type CSSProperties } from "react"
-import { ChevronDown, ChevronRight, Download, FileText, Loader2, Printer, ZoomIn, ZoomOut } from "lucide-react"
+import { useEffect, useState, type CSSProperties } from "react"
+import { ChevronDown, ChevronRight, FileText, Loader2, Printer, Upload, ZoomIn, ZoomOut } from "lucide-react"
 import { Button } from "@/components/ui/button"
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible"
 import { Skeleton } from "@/components/ui/skeleton"
 import { Notice } from "@/components/bits"
@@ -89,7 +90,7 @@ function Blocks({ section, report }: { section: ReportSection; report: Report })
 
 function Appendix({ section }: { section: ReportSection }) {
   return (
-    <section id={secId(section.id)} tabIndex={-1} aria-labelledby={`${secId(section.id)}-h`} className="report-section report-appendix">
+    <section id={secId(section.id)} tabIndex={-1} aria-labelledby={`${secId(section.id)}-h`} className="report-section report-appendix scroll-mt-20">
       <h3 id={`${secId(section.id)}-h`}>Reference appendix</h3>
       {section.blocks.map((b, i) => b.type === "table" ? <TablePanel key={i} b={b} /> : null)}
     </section>
@@ -109,10 +110,6 @@ function save(blob: Blob, name: string) {
   a.click()
   a.remove()
   setTimeout(() => URL.revokeObjectURL(url), 1000)
-}
-
-function download(report: Report) {
-  save(new Blob([report.markdown], { type: "text/markdown;charset=utf-8" }), `${fileBase(report)}_${report.role}_report.md`)
 }
 
 /** The file name the server gave in Content-Disposition (plain or RFC 5987 form), or null. */
@@ -147,40 +144,36 @@ async function downloadWord(report: Report) {
 function jump(id: string) {
   const el = document.getElementById(secId(id))
   if (!el) return
-  el.scrollIntoView({ block: "start" })
+  const calm = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches
+  el.scrollIntoView({ block: "start", behavior: calm ? "auto" : "smooth" })
   el.focus({ preventScroll: true })
 }
 
 interface TocItem { id: string; title: string }
 const tocOf = (r: Report): TocItem[] => r.sections.map((s) => ({ id: s.id, title: s.appendix ? "Reference appendix" : `${s.number}. ${s.title}` }))
 
-/** The page is US Letter wide (8.5 in at 96 px). "Fit" scales it up to fill the space the report has, and the user can zoom from there. */
-const PAGE_PX = 816
+/** The page opens at 120% and the user can zoom from there. */
+const ZOOM_DEFAULT = 1.2
 const ZOOM_MIN = 0.6, ZOOM_MAX = 3, ZOOM_STEP = 0.1
 const clampZoom = (z: number) => Math.min(ZOOM_MAX, Math.max(ZOOM_MIN, Math.round(z * 100) / 100))
 
-interface Zoom { value: number; fit: boolean; step: (delta: number) => void; reset: () => void }
+interface Zoom { value: number; step: (delta: number) => void; reset: () => void }
 
-/** The zoom of the page: the fitted value until the user picks one (remembered in the browser), "Fit" goes back to fitted. */
-function useZoom(width: number): Zoom {
+/** The zoom of the page: 120% until the user picks one (remembered in the browser); clicking the percentage goes back to 120%. */
+function useZoom(): Zoom {
   const saved = Number(store("report-zoom"))
-  const [manual, setManual] = useState<number | null>(saved >= ZOOM_MIN && saved <= ZOOM_MAX ? saved : null)
-  const fitted = Math.min(width > 0 ? clampZoom(Math.floor((width / PAGE_PX) * 20) / 20) : 1, 2.2)   // whole 5% steps, never wider than the space
-  useEffect(() => { store("report-zoom", manual === null ? "fit" : String(manual)) }, [manual])
-  return {
-    value: manual ?? fitted, fit: manual === null,
-    step: (d) => setManual((m) => clampZoom((m ?? fitted) + d)),
-    reset: () => setManual(null),
-  }
+  const [value, setValue] = useState(saved >= ZOOM_MIN && saved <= ZOOM_MAX ? saved : ZOOM_DEFAULT)
+  useEffect(() => { store("report-zoom", String(value)) }, [value])
+  return { value, step: (d) => setValue((v) => clampZoom(v + d)), reset: () => setValue(ZOOM_DEFAULT) }
 }
 
 function ZoomControls({ zoom }: { zoom: Zoom }) {
   return (
     <div role="group" aria-label="Zoom the report page" className="flex items-center gap-1">
       <Button type="button" variant="outline" size="icon-sm" aria-label="Zoom out" disabled={zoom.value <= ZOOM_MIN} onClick={() => zoom.step(-ZOOM_STEP)}><ZoomOut /></Button>
-      <Button type="button" variant="outline" size="sm" className="min-w-[4.5rem] font-mono text-xs" aria-pressed={zoom.fit}
-        title={zoom.fit ? "Zoom follows the window width" : "Fit the page to the window"} onClick={zoom.reset}>
-        {Math.round(zoom.value * 100)}%{zoom.fit && <span className="font-sans text-muted-foreground"> fit</span>}
+      <Button type="button" variant="outline" size="sm" className="min-w-[4.5rem] font-mono text-xs"
+        title="Back to 120%" onClick={zoom.reset}>
+        {Math.round(zoom.value * 100)}%
       </Button>
       <Button type="button" variant="outline" size="icon-sm" aria-label="Zoom in" disabled={zoom.value >= ZOOM_MAX} onClick={() => zoom.step(ZOOM_STEP)}><ZoomIn /></Button>
     </div>
@@ -200,16 +193,17 @@ function Toolbar({ report, toc, zoom }: { report: Report | null; toc: TocItem[];
   }
   return (
     <div data-no-print className="mb-6 flex flex-wrap items-center gap-2">
-      <Button type="button" variant="outline" size="sm" disabled={!report} onClick={() => report && download(report)}>
-        <Download data-icon="inline-start" />Download Markdown
-      </Button>
-      <Button type="button" variant="outline" size="sm" disabled={!report || busy} aria-busy={busy} onClick={word}>
-        {busy ? <Loader2 data-icon="inline-start" className="animate-spin" /> : <FileText data-icon="inline-start" />}
-        {busy ? "Building Word file" : "Download Word"}
-      </Button>
-      <Button type="button" variant="outline" size="sm" disabled={!report} onClick={() => window.print()}>
-        <Printer data-icon="inline-start" />Print / save as PDF
-      </Button>
+      <DropdownMenu>
+        <DropdownMenuTrigger render={<Button type="button" variant="outline" size="sm" disabled={!report || busy} aria-busy={busy} />}>
+          {busy ? <Loader2 data-icon="inline-start" className="animate-spin" /> : <Upload data-icon="inline-start" />}
+          {busy ? "Building Word file" : "Export"}
+          {!busy && <ChevronDown data-icon="inline-end" />}
+        </DropdownMenuTrigger>
+        <DropdownMenuContent>
+          <DropdownMenuItem onClick={word}><FileText />Download as Word</DropdownMenuItem>
+          <DropdownMenuItem onClick={() => window.print()}><Printer />Print / save as PDF</DropdownMenuItem>
+        </DropdownMenuContent>
+      </DropdownMenu>
       {wordError && <p role="alert" className="basis-full text-sm text-destructive">The Word file could not be built. {wordError}</p>}
       <div className="ml-auto"><ZoomControls zoom={zoom} /></div>
       {report && toc.length > 0 && (
@@ -288,7 +282,7 @@ function Document({ report }: { report: Report }) {
           {noteLine && <p>{noteLine}</p>}
         </header>
         {report.sections.map((s) => s.appendix ? <Appendix key={s.id} section={s} /> : (
-          <section key={s.id} id={secId(s.id)} tabIndex={-1} aria-labelledby={`${secId(s.id)}-h`} className="report-section">
+          <section key={s.id} id={secId(s.id)} tabIndex={-1} aria-labelledby={`${secId(s.id)}-h`} className="report-section scroll-mt-20">
             <h3 id={`${secId(s.id)}-h`}>{s.number}. {s.title}</h3>
             <Blocks section={s} report={report} />
           </section>
@@ -312,24 +306,13 @@ function PrintHeader({ title, role }: { title: string; role: string }) {
 export function ReportView({ state, audience, onRetry }: { state: ReportState; audience: string; onRetry: () => void }) {
   const report = state.status === "ready" ? state.report : null
   const toc = report ? tocOf(report) : []
-  const article = useRef<HTMLElement>(null)
-  const [width, setWidth] = useState(0)
-  useEffect(() => {                                   // the room the page has: it follows the window and the contents column
-    const el = article.current
-    if (!el) return
-    const read = () => setWidth(el.clientWidth)
-    read()
-    const ro = new ResizeObserver(read)
-    ro.observe(el)
-    return () => ro.disconnect()
-  }, [])
-  const zoom = useZoom(width)
+  const zoom = useZoom()
   return (
     <div className="@container">
       <Toolbar report={report} toc={toc} zoom={zoom} />
       <div className="report-grid grid gap-6 @3xl:grid-cols-[11rem_minmax(0,1fr)]">
         {report && <Contents toc={toc} />}
-        <article ref={article} id="report-print" style={{ "--sheet-zoom": zoom.value } as CSSProperties}
+        <article id="report-print" style={{ "--sheet-zoom": zoom.value } as CSSProperties}
           className={cn("min-w-0 pb-8", !report && "@3xl:col-span-2")} aria-label="Final report">
           {state.status === "loading" && <Loading audience={audience} />}
           {state.status === "error" && (

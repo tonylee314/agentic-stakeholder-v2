@@ -1,5 +1,6 @@
 import { useId, useMemo, useState } from "react"
-import { ArrowRight, ChevronDown, ChevronRight } from "lucide-react"
+import { ArrowRight, ChevronDown, ChevronRight, Compass, Loader2 } from "lucide-react"
+import { Button } from "@/components/ui/button"
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible"
 import { Notice, Ref, Refs, SectionTitle, Severity } from "@/components/bits"
 import { useApp } from "@/lib/app-context"
@@ -62,7 +63,7 @@ function FindingRow({ f }: { f: Finding }) {
 }
 
 export function OverviewView() {
-  const { final, elements } = useApp()
+  const { final, elements, guide, setSideTab } = useApp()
   const syn: Json = final.synthesis.output ?? {}
   const soi: Json = syn.soi ?? {}
   const findings = useMemo(() => {
@@ -95,6 +96,14 @@ export function OverviewView() {
             </h2>
             <p className="text-sm text-muted-foreground">{plain(soi.purpose)}</p>
             <p className="mt-2 text-sm">{plain(syn.overview)}</p>
+          </div>
+          <div className="ml-auto flex shrink-0 flex-col items-end gap-1 self-start">
+            <Button type="button" variant="outline" size="sm" disabled={guide.busy}
+              className="border-highlight bg-highlight font-medium text-black hover:bg-highlight/85 hover:text-black dark:border-highlight dark:bg-highlight dark:hover:bg-highlight/85"
+              onClick={() => { setSideTab("guide"); void guide.ask({}) }}>   {/* the answer appears in the Stakeholder guide */}
+              {guide.busy ? <Loader2 className="animate-spin" data-icon="inline-start" /> : <Compass data-icon="inline-start" />}Orient me
+            </Button>
+            <span className="max-w-[9rem] text-right text-[11px] leading-tight text-muted-foreground">for {guide.persona.label}</span>
           </div>
         </div>
 
