@@ -19,7 +19,7 @@ const VIEW: Record<string, { tab: string; name: string }> = {
 
 /** One finished drawing per figure, graph shape and column width, so switching tabs or the audience back and forth does not draw again. */
 const drawn = new WeakMap<object, Map<string, Promise<FigureImages>>>()
-function draw(f: ReportFigure, target: number): Promise<FigureImages> {
+export function drawFigure(f: ReportFigure, target: number): Promise<FigureImages> {
   let m = drawn.get(f.elements)
   if (!m) drawn.set(f.elements, (m = new Map()))
   const key = `${f.layout}:${target}`
@@ -33,7 +33,9 @@ function draw(f: ReportFigure, target: number): Promise<FigureImages> {
 }
 
 /** A column width in 40 px steps, so a small resize does not draw the figure again. */
-const bucket = (w: number) => Math.max(160, Math.min(720, Math.floor(w / 40) * 40))
+export const bucket = (w: number) => Math.max(160, Math.min(720, Math.floor(w / 40) * 40))
+/** The content width of the sheet (7 in at 96 px) as a column width, used when the Word file draws figures that were never shown. */
+export const SHEET_TARGET = bucket(672)
 
 type State = { status: "wait" } | { status: "done"; img: FigureImages } | { status: "fail" }
 
@@ -58,7 +60,7 @@ export function ReportFigureView({ block, figure }: { block: FigureBlock; figure
   useEffect(() => {
     if (!target) return
     let live = true
-    draw(figure, target).then((img) => { if (live) setState({ status: "done", img }) }).catch(() => { if (live) setState({ status: "fail" }) })
+    drawFigure(figure, target).then((img) => { if (live) setState({ status: "done", img }) }).catch(() => { if (live) setState({ status: "fail" }) })
     return () => { live = false }
   }, [figure, target])
 
@@ -69,20 +71,20 @@ export function ReportFigureView({ block, figure }: { block: FigureBlock; figure
       style={{ width: img?.width, maxWidth: "100%", height: "auto", maxHeight: MAX_FIGURE_HEIGHT }} className={cls} />
   )
   return (
-    <figure className="report-figure my-8 max-w-[46rem]">
+    <figure className="report-figure">
       <div ref={box} className="min-w-0">
         {img && (
-          <div className="inline-block max-w-full border align-top">
+          <div className="fig-frame inline-block max-w-full align-top">
             {pic(img.light, "fig-light")}
             {pic(img.dark, "fig-dark")}
           </div>
         )}
-        {state.status === "wait" && <div role="status" className="border px-3 py-10 text-sm text-muted-foreground">Drawing the figure</div>}
-        {state.status === "fail" && <div className="border px-3 py-6 text-sm text-muted-foreground">The figure could not be drawn. {block.alt}</div>}
+        {state.status === "wait" && <div role="status" className="border px-3 py-10 font-sans text-sm text-muted-foreground">Drawing the figure</div>}
+        {state.status === "fail" && <div className="border px-3 py-6 font-sans text-sm text-muted-foreground">The figure could not be drawn. {block.alt}</div>}
       </div>
-      <figcaption className="mt-2 text-sm leading-relaxed text-muted-foreground [overflow-wrap:anywhere]">Figure {block.n}. {block.caption}.</figcaption>
+      <figcaption>Figure {block.n}: {block.caption}.</figcaption>
       {view && (
-        <div data-no-print className="mt-1">
+        <div data-no-print className="report-figure-link">
           <Button type="button" variant="link" size="xs" className="h-auto px-0 py-1 text-xs" onClick={() => setMainTab(view.tab)}>
             Open this view<span className="sr-only"> of Figure {block.n} in the {view.name} tab</span>
           </Button>

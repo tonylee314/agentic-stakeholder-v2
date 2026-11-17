@@ -5,7 +5,9 @@ import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
 import { Empty, Refs } from "@/components/bits"
+import { LlmProgress } from "@/components/llm-progress"
 import { useApp } from "@/lib/app-context"
+import { recordSeconds } from "@/lib/eta"
 import { api, pct } from "@/lib/sysml"
 import { cn } from "@/lib/utils"
 import type { QuizChoice, QuizFeedback, QuizQuestion } from "@/types"
@@ -84,10 +86,12 @@ export function Quiz() {
   const explainMore = async () => {
     if (!choice) return
     setWhy({ state: "loading", text: "" })
+    const t0 = Date.now()
     try {
       const r = await api<{ explanation: string }>(`/api/quiz/${final.key}/explain`, {
         method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ item_id: q.id, choice }),
       })
+      recordSeconds("explain", (Date.now() - t0) / 1000)
       setWhy({ state: "done", text: r.explanation })
     } catch (e) { setWhy({ state: "error", text: (e as Error).message }) }
   }
@@ -195,7 +199,7 @@ export function Quiz() {
                   {why.state === "idle" && (
                     <Button type="button" variant="outline" size="sm" className="w-fit" onClick={() => void explainMore()}>Explain in more detail</Button>
                   )}
-                  {why.state === "loading" && <span className="flex items-center gap-2 text-xs text-muted-foreground"><Loader2 className="size-3.5 animate-spin" />Writing an explanation from the evidence…</span>}
+                  {why.state === "loading" && <LlmProgress kind="explain" label="Writing an explanation from the evidence" />}
                   {why.state === "done" && (
                     <div className="rise border bg-muted/40 px-3 py-2 text-xs">
                       <div className="mb-1 font-medium text-muted-foreground">Explanation (written by the model from the evidence above)</div>

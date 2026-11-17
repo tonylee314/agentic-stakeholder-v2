@@ -111,13 +111,13 @@ One document per role per analyzed model (version 2: six sections and a short "O
 each, and a reference appendix). The contract is [REPORT_SPEC.md](REPORT_SPEC.md). The sentences live in one editable Jinja2 template per
 role (`sysml_agents/report_templates/`); `report_facts.py` fills them with parser facts, `report_names.py` gives every element a plain
 name (the researcher's `names/<model>.json`, then one cached model call for elements the file misses, then a rule), and
-`report_render.py` renders each template twice and parses the marked Markdown into sections and blocks, each with a provenance.
-`report_figures.py` returns the graph data for nine figures in the format the existing views use. One model call per role writes a few
-short notes (a lead, one note per section, two or three questions); they are cut to their length limits, restricted to ids the first
-render named, filtered for the project manager (counts only), and fact-checked claim by claim on the validator model. A report costs
-2 calls per role with a complete names file (notes and claim check); a missing names file adds one shared plain-name call per model.
+`report_render.py` renders each template (once, or twice when notes are on) and parses the marked Markdown into the title block, sections and blocks, each with a provenance.
+`report_figures.py` returns the graph data for nine figures in the format the existing views use. By default no model writes any text: a report costs 0 calls with a complete names file, and a missing names file adds one shared plain-name
+call per model. With the notes switch on (`SYSML_REPORT_NOTES=1`), one model call per role writes a few short notes (a lead, one note per
+section, two or three questions); they are cut to their length limits, restricted to ids the first render named, stripped of `A::B::C` paths,
+filtered for the project manager (counts only), and fact-checked claim by claim on the validator model (2 calls per role).
 A failed notes call leaves the report complete, and a template error comes back as a message with file and line under
-`checks.template_error`. `POST /api/report` returns the JSON, which includes its Markdown; `python run_sysml.py report FILE --role all`
+`checks.template_error`. `POST /api/report` returns the JSON, which includes its Markdown; `POST /api/report/docx` returns the same report as a Word file (`report_docx.py`); `python run_sysml.py report FILE --role all`
 writes both to disk.
 
 ## The GUI

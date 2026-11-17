@@ -1,7 +1,7 @@
-# Final Report specification, version 2
+# Final Report specification, version 3
 
-Status: approved by the researcher with three trims (section 13). The backend is built (2026-11-16); the UI for version 2 is still to do.
-Version 1 (tables per role, 2026-11-15) is replaced. Its parser helpers, narrative post-processing chain and claim check stay.
+Status: version 2 was approved by the researcher with three trims (section 13). Version 3 (2026-11-16) is built in the backend: model-written notes are off by default, the report has a title block, and it exports to Word. The UI part of version 3 (whitepaper-style sheet, "Download Word" button) is in progress; see [STATUS.md](STATUS.md).
+Version 1 (tables per role, 2026-11-15) is replaced. Its parser helpers, notes post-processing chain and claim check stay, and run only when the notes switch is on (section 7).
 Sample output: [report_samples/](report_samples/) (one report per role for the milk frother, rendered by the code on the mock backend).
 Templates: [../sysml_agents/report_templates/](../sysml_agents/report_templates/). Sources for the structure: [ARTIFACT_EVIDENCE.md](ARTIFACT_EVIDENCE.md), last section.
 
@@ -9,7 +9,8 @@ Templates: [../sysml_agents/report_templates/](../sysml_agents/report_templates/
 
 - A short, figure-led summary of one SysML v2 model for one reader: project manager (`pm`), mechanical engineer (`mechanical`) or systems engineer (`se`).
 - Six sections from the researcher's outline plus "Open points and next steps", then a reference appendix of plain tables.
-- Every sentence is template text filled with parser facts; a model call adds only a few short, checked notes.
+- Every sentence is template text filled with parser facts. By default no model writes any text. A switch (section 7) adds a few short, fact-checked notes.
+- With a complete plain-names file a report needs 0 model calls and is identical on every run.
 - Readers who want detail use the SysML Lens tabs; the report says what the model holds, in plain words with the technical name in brackets.
 - One editable template per role sets section order, depth, wording and figures. Changing a template needs no code change.
 
@@ -27,7 +28,8 @@ parser.py (unchanged) -> views.py and report.py helpers -> facts dictionary (rep
 | Views and helpers | `sysml_agents/views.py`, the helpers in `sysml_agents/report.py` | `views.py` does not change. `report.py` keeps `part_tree`, `interfaces`, `limit_checks`, `quality_checks`, `gap_list`, `not_in_model` (its rows now also carry `key`, `valued`, `design_hit`, `analysis_hit`), the `Facts` class, `notes_prompt`, `_postprocess`, the claim mapping, `build_report` and `to_markdown`; the v1 section builders (`_b_*`, `SECTIONS`), the glossary and the v1 Markdown renderer are deleted. |
 | Facts | `sysml_agents/report_facts.py` | One function `build_facts(index, final, role, labels, notes, trust) -> dict`. `labels` is `{ref: {label, source}}`. Plain data only (dicts, lists, strings, numbers, booleans, None). Every key in section 3 is always present, empty when the model has nothing. Two extra keys serve the code, not the templates: `entities` (every entity made, by id) and `figure_data` (the figure graphs). |
 | Plain names | `sysml_agents/report_names.py` | Override file, one cached model call, rule labels, guard rails (section 4). |
-| Rendering | `sysml_agents/report_render.py` | The sandboxed environment, the text helpers, the `tracker`, the parser of the marked Markdown, `TemplateError`. |
+| Rendering | `sysml_agents/report_render.py` | The sandboxed environment, the text helpers, the `tracker`, the parser of the marked Markdown (including the `front` marker: `parse_front`, `default_front`, `titlecase`), `TemplateError`. |
+| Word export | `sysml_agents/report_docx.py` | Builds the .docx from the report JSON (section 10a). |
 | Figures | `sysml_agents/report_figures.py` | The nine figure graphs and their alternative text (section 6). |
 | Templates | `sysml_agents/report_templates/` | `_macros.j2`, `mechanical.md.j2`, `pm.md.j2`, `se.md.j2`, `README.md`, `names/<model file stem>.json`. |
 | `PIPELINE_VERSION` | `sysml_agents/pipeline.py` | Does not change. The report is built from a saved analysis and is not part of the analysis key. |
@@ -89,7 +91,7 @@ An entity used as a satisfier also has `is_system` (true for the system of inter
 | `quality` | rows {`n`, `question`, `short`, `count`, `result`} | `report.quality_checks()["rows"]` | Q2 "requirements linked to design", "3 of 4", fail |
 | `counts` | dict of int (below) | `quality_checks()["counts"]` and list lengths | |
 | `figures` | dict kind to {`available` (bool), `alt` (str)} | section 6 | `figures.steps.available` true |
-| `notes` | {`lead` (str), `sections` (dict section id to str), `questions` (list of str)} | section 7; empty on the first render or after a failure | |
+| `notes` | {`lead` (str), `sections` (dict section id to str), `questions` (list of str)} | section 7; always empty when the notes switch is off, and on the first render or after a failure when it is on | |
 | `trust` | {`pillars_validated` (list), `synthesis_validated`, `fact_check` {`supported`, `total`, `error`, plus `counts`, `fact_score`, `claims_capped`}, `parser_warnings`, `labels` {`override`, `model`, `rule`: the labels named in this report, by source}, `notes_present`, `note_count`} | `final`, `claims.check_claims` | parser_warnings 0 |
 | `synthesis` | str | validated `synthesis.overview`, or `""` | not used by the default templates (question 3 in section 12) |
 
@@ -124,7 +126,7 @@ An entity used as a satisfier also has `is_system` (true for the system of inter
 | Source order | 1. Override file `sysml_agents/report_templates/names/<model file stem>.json`, edited by the researcher; keys are entity `ref`s. 2. One model call per model, shared by all roles and cached, for elements the override file does not cover; it is skipped when the file covers every element a report can name. 3. A rule that splits the technical name: camel case and underscores to words, lower case, plus a short expansion table (temp to temperature, req to requirement, max to maximum, min to minimum). |
 | Guard rails on model labels | At most four words; letters, spaces, hyphens and apostrophes only (no numbers, no unit symbols, no unit words from a fixed list); not empty; no label shared by two elements, except a usage and the definition it is typed by (jug and Jug), or two usages typed by the same definition. A rejected label falls back to the rule label and is logged in `checks.labels_rejected`. The override file is checked with the same rules, plus "no such element in the model" for a key that matches nothing; a violation is reported in `checks.names_file_violations`, not silently fixed, and the label is still used. The unit words are a fixed list in `report_names.py`. |
 | Model call | Input: one line per element (`ref`, name, kind, doc, owner name). Output: `{"labels": [{"ref": "...", "label": "..."}]}`. First task line `TASK: labels`. At most 200 elements are asked about. The reply is cached with the other model calls. Mock reply in `mock.py` returns the rule labels. A failed call is logged in `checks.labels_error` and the rule labels are used. |
-| Shown to readers | The appendix table "Terms and plain names used in this report" lists every label used in the report with its technical name, kind and source ("researcher", "model" or "name rule"). |
+| Shown to readers | The appendix table "Terms and plain names used in this report" lists every label used in the report with its technical name and kind. The source ("override", "model" or "rule") is not shown; it stays in `labels[].source` of the report JSON. |
 | Research record | `trust.labels` counts the labels named in the report by source; RQ1 reports the count, the share from the model, and the labels the researcher corrected. |
 
 ## 5. Template language
@@ -156,7 +158,8 @@ Templates load them with `{% import "_macros.j2" as m with context %}`. Because 
 | `table(id, title)` (call block), `table_ref(id)` | an appendix table marker and the Markdown table; "Appendix table C" | letters from `tracker.set_appendix([...])` |
 | `gap_action(rank, gaps, detail=False)` | one plain instruction per gap rank | |
 | `gap_text(g)` | the plain sentence of a gap for an appendix table, and records the elements it names | keeps the Terms and plain names table complete |
-| `names_table()`, `about_table()` | the two shared closing tables | |
+| `front(title, subtitle, prepared_for)` | the title block marker (5.4); call it once at the top of each role template, before the first section | texts are plain; `"` becomes `'`. Wording and defaults: [report_templates/README.md](../sysml_agents/report_templates/README.md), "Title block" |
+| `names_table()`, `about_table()` | the two shared closing tables | the names table has no source column; the About table has a model-notes row only when notes exist |
 
 Section ids: `summary`, `context`, `requirements`, `structure`, `behavior`, `analysis`, `open_points`, `appendix`. Body sections are numbered by the backend in the order they appear; the appendix is not numbered.
 
@@ -178,12 +181,13 @@ A plain Python object in the render context. Methods return `""` or a value.
 The template renders Markdown with marker lines. A marker is a whole line: `<!--@kind key="value" ...-->`. The backend:
 
 1. Collapses runs of blank lines to one and strips trailing spaces.
-2. Splits at `<!--@section` markers. Text before the first one is an error.
+2. Splits at `<!--@section` markers. Text before the first one is an error, except the `front` marker line, which `parse_front` reads first. A template with no `front` marker gets the stock title block from `default_front` (title: the system's plain name in title case plus "System Model"; a stock subtitle; "Prepared for the <Audience>").
 3. Inside a section, splits at blank lines and marker lines. Each paragraph becomes a block; line breaks inside a paragraph become spaces and runs of spaces one; a line starting with `- ` ends the paragraph before it, and a run of such lines becomes a list block.
 4. Gives each block a provenance from the marker line directly before it.
 
 | Marker | Block | Provenance |
 |---|---|---|
+| `<!--@front title="..." subtitle="..." prepared_for="..."-->` | the title block (not a block of a section; read by `parse_front`) | |
 | `<!--@section id="requirements" title="Requirements and traceability"-->` | starts a section | |
 | (none) | paragraph or list | `template` (template text filled from parser facts) |
 | `<!--@static-->` | next paragraph | `static` (fixed words) |
@@ -194,9 +198,10 @@ The template renders Markdown with marker lines. A marker is a whole line: `<!--
 
 Each section also carries `ids`: every entity id named in it through `n`, `nn`, `q`, `full` or `who` (from the tracker). The note scope check (section 7) uses the union of the body sections.
 
-Example of rendered intermediate text (start of the project manager report):
+Example of rendered intermediate text (start of the project manager report; the `note` line appears only when notes are on):
 
 ```
+<!--@front title="Milk Frother System Model" subtitle="..." prepared_for="Prepared for the Project Manager"-->
 <!--@section id="summary" title="Executive summary and model organization"-->
 <!--@note field="lead"-->
 The model gives a clear outline of a countertop milk frother: ...
@@ -209,13 +214,13 @@ milk_frother.sysml.
 
 ### 5.5 Render sequence
 
-1. `build_facts` with empty `notes`; render once (first pass). Its mentioned ids define what the notes may cite.
-2. The notes call (section 7) and its checks. `trust.labels` is then set from the labels the first pass named.
-3. Render again with the checked `notes` and `trust`. Rendering is deterministic, so the two passes differ only in the note blocks and the "About this report" table.
+1. `build_facts` with empty `notes`; render once (first pass). Its mentioned ids define what notes may cite, and `trust.labels` is set from the labels it named.
+2. Notes off (the default): this is the only pass. The title block comes from this render. No notes call and no claim check run; `trust.fact_check` is empty (zero counts, `fact_score` None) and `trust.notes_present` is false.
+3. Notes on: the notes call (section 7) and its checks run, then the template is rendered a second time with the checked `notes` and `trust`. Rendering is deterministic, so the two passes differ only in the note blocks and the model-notes row of the "About this report" table.
 
 ## 6. Figures
 
-All figures are drawn from parser data with no model call. The GUI renders them with the existing Cytoscape style (`web_src/src/components/graph.tsx`, `lib/graph-style.ts`) as a static image (`cy.png`, light palette, white background) for screen and print. Edge labels are drawn on the arrows, and a requirement nothing meets has a dashed outline. Each figure is laid out in the layouts `layout` names and in the others that suit it (layers left to right, top to bottom, and a force layout for figures with a cycle or boxes inside boxes); the picture with the fewest faults is kept: labels on boxes or on other labels, lines through boxes they do not join, crossing lines, then lines bent far to avoid those. Lines are bent sideways only as far as needed to clear boxes and labels. How: `web_src/README.md`. The Markdown export keeps the caption: `*Figure 4. Connections between the parts of the milk frother (internal block diagram).*`
+All figures are drawn from parser data with no model call. The GUI renders them with the existing Cytoscape style (`web_src/src/components/graph.tsx`, `lib/graph-style.ts`) as a static image (`cy.png`, light palette, white background) for screen and print. Edge labels are drawn on the arrows, and a requirement nothing meets has a dashed outline. Each figure is laid out in the layouts `layout` names and in the others that suit it (layers left to right, top to bottom, and a force layout for figures with a cycle or boxes inside boxes); the picture with the fewest faults is kept: labels on boxes or on other labels, lines through boxes they do not join, crossing lines, then lines bent far to avoid those. Lines are bent sideways only as far as needed to clear boxes and labels. How: `web_src/README.md`. The Markdown export keeps the caption: `*Figure 4: Connections between the parts of the milk frother (internal block diagram).*`
 
 | Kind | SysML diagram | Built from | Available when | Default caption (`CAPTIONS`) | Alternative text pattern (`figures.<kind>.alt`) | Frother alternative text |
 |---|---|---|---|---|---|---|
@@ -239,9 +244,11 @@ All figures are drawn from parser data with no model call. The GUI renders them 
 | No equation | "The model contains no equations." |
 | Sequence diagram | Never drawn: `interactions` is always empty (the parser files messages as flows). Only the systems engineer report says so: "The model defines no messages between parts, so no sequence diagram (...) is drawn." |
 
-## 7. Short model notes
+## 7. Short model notes (optional)
 
-One call per role (cached), replacing the v1 narrative call. Input: the persona body, the reader baseline, the first-pass rendered report as compact text with the ids of each section, the validated context (as in v1), and the schema. First task line: `TASK: report_notes`. The first-pass body goes in as one block per section, each followed by a `|| ids:` line (at most 30 ids).
+Notes are off by default. Set `SYSML_REPORT_NOTES=1` in `.env` (setting `report_notes` in `config.py`) or pass `--notes` to `python run_sysml.py report`; `build_report(..., with_notes=True)` does the same in code. Their purpose is the RQ1 faithfulness test ([STUDY_PROTOCOL.md](STUDY_PROTOCOL.md) section 8a). The participant report holds no model-written text. Reasons they are off, from the first real run: the model-written lead carried a long technical path and one wrong package count ("seven packages" where the parser finds six including the root), and the fact check summary does not keep per-claim flags.
+
+With notes on there is one call per role (cached), replacing the v1 narrative call. Input: the persona body, the reader baseline, the first-pass rendered report as compact text with the ids of each section, the validated context (as in v1), and the schema. First task line: `TASK: report_notes`. The first-pass body goes in as one block per section, each followed by a `|| ids:` line (at most 30 ids).
 
 ```json
 {
@@ -264,11 +271,11 @@ One call per role (cached), replacing the v1 narrative call. Input: the persona 
 
 | Rule | Detail |
 |---|---|
-| Existing chain | `extract_json`; length enforcement (`_fit`, log in `checks.truncated_fields`); `validate.ground_ids`; scope check (ids must be among the ids the first pass rendered in the body; others go to `checks.out_of_scope_ids`); the project-manager counts-only filter (`pm_rule_violation`: removed, never edited, logged in `checks.pm_rule_removed`); `validator.numeric_hints`; `claims.check_claims` on all note text (one call). `_normalize`, `_postprocess` and `_map_claims` are reused with the new field names (`lead` replaces `bottom_line`; `gap_notes` is dropped). A note that contains a template marker (`<!--`) is dropped. Fewer than two questions: all questions are dropped. Section notes are accepted for body sections only. |
+| Existing chain | `extract_json`; any `A::B::C` path in a note replaced by the element's plain name (its last segment when the element is unknown; log in `checks.paths_replaced`); length enforcement (`_fit`, log in `checks.truncated_fields`); `validate.ground_ids`; scope check (ids must be among the ids the first pass rendered in the body; others go to `checks.out_of_scope_ids`); the project-manager counts-only filter (`pm_rule_violation`: removed, never edited, logged in `checks.pm_rule_removed`); `validator.numeric_hints`; `claims.check_claims` on all note text (one call). `_normalize`, `_postprocess` and `_map_claims` are reused with the new field names (`lead` replaces `bottom_line`; `gap_notes` is dropped). A note that contains a template marker (`<!--`) is dropped. Fewer than two questions: all questions are dropped. Section notes are accepted for body sections only. |
 | Wording asked of the model | Plain names as the report shows them, technical name in brackets once; no number, unit or relation that is not in the report; "the model states" and "the model does not state"; for `pm`, counts only. |
-| Display | Each note is set in italics with the label *written by the model*. |
-| Failure | Notes are optional. A failed or rejected call leaves `notes` empty, `checks.notes_error` says why (`notes unavailable: ...`), and the report is complete without them. |
-| Cost | Two calls per role (notes, claim check), six for three roles, plus one shared plain-names call per model only when the override file is incomplete. The synthesis claim check of v1 is dropped while no template prints `synthesis`. |
+| Display | Each note is set in italics with the label *written by the model*. With notes off there is nothing to label, and the header line does not mention notes. |
+| Failure | A failed or rejected call leaves `notes` empty, `checks.notes_error` says why (`notes unavailable: ...`), and the report is complete without them. |
+| Cost | Notes off: 0 calls per role, plus one shared plain-names call per model only when the override file is incomplete (cached). Notes on: two calls per role (notes, claim check), six for three roles, plus that names call. The synthesis claim check of v1 is dropped while no template prints `synthesis`. |
 
 ## 8. Appendix tables
 
@@ -284,10 +291,10 @@ Fewer columns than v1, plain headers, `plain (Technical)` in every cell, words i
 | `quality` | Model-quality checklist | Check, Count in the model, Result | | | F |
 | `open_points` | Open points in the model | #, What is open, Why it matters | B | F | G |
 | `not_in_model` | What the model does not hold (mechanical: Physical data the model does not hold) | Item, In the model? | C | G | H |
-| `names` | Terms and plain names used in this report | Term, Meaning; then Plain name, Technical name, Kind, Source of the plain name | D | H | I |
-| `about` | About this report | Item, Detail: model file and source hash, what was built from the parser, analysis checks passed, parser warnings, plain-name sources, model-written notes and their fact check | E | I | J |
+| `names` | Terms and plain names used in this report | Term, Meaning; then Plain name, Technical name, Kind | D | H | I |
+| `about` | About this report | Item, Detail: model file and source hash, what was built from the parser, analysis checks passed, parser warnings, plain-name sources; a model-notes row with its fact check only when notes exist | E | I | J |
 
-The header above section 1 shrinks to one line: model file, source hash, report date, audience, and "Built from the model file; notes marked *written by the model* were fact-checked." The rest is in "About this report".
+Above section 1 sits the title block (section 10): title, subtitle, role line and a meta line with the file name and report date. It does not show the source hash. Under it, one line reads "Built from the model file." (with notes on: "Built from the model file; notes marked written by the model were fact-checked."). The hash and the rest are in "About this report". The names table does not show where a plain name came from; the labels in the report JSON keep `source` for RQ1.
 
 ## 9. Honesty rules for template authors
 
@@ -314,7 +321,9 @@ The header above section 1 shrinks to one line: model file, source hash, report 
   "spec_version": "2",
   "role": "pm",
   "header": {"model_name": "the plain label of the model", "file": "...", "source_sha256": "12 characters", "analysis_key": "...", "analysis_date": "...", "report_date": "...",
-             "audience": "project manager", "line": "Built from the model file; notes marked written by the model were fact-checked."},
+             "audience": "project manager", "line": "Built from the model file.",
+             "title": "Milk Frother System Model", "subtitle": "...", "role_line": "Prepared for the Project Manager", "role": "Project Manager",
+             "meta_line": "SysML Lens · milk_frother.sysml · Nov 16, 2026"},
   "sections": [{"id": "summary", "number": 1, "title": "...", "appendix": false, "ids": ["..."],
                 "blocks": [{"type": "text", "prov": "template|static|model|synthesis", "text": "...", "field": "lead"},
                            {"type": "list", "prov": "template|model", "items": ["..."], "field": "questions"},
@@ -327,24 +336,27 @@ The header above section 1 shrinks to one line: model file, source hash, report 
   "provenance": [{"section": "...", "field": "...", "text": "...", "ids": ["..."], "claims": []}],
   "trust": {"...": "as facts.trust, plus statements: {template, static, model, synthesis, figure, table, parser_share}"},
   "checks": {"ungrounded_ids": [], "out_of_scope_ids": [], "pm_rule_removed": [], "numeric_flags": [], "truncated_fields": [],
-             "unmapped_claims": [], "labels_rejected": [], "names_file_violations": [], "notes_error": "", "template_error": ""}
+             "unmapped_claims": [], "labels_rejected": [], "names_file_violations": [], "paths_replaced": [], "notes_error": "", "template_error": ""},
   "usage": {"model_calls": 0, "cached": true},
   "markdown": "added by build_report"
 }
 ```
 
-A statement is one sentence of a text block, one list item, one table row or one figure. Parser share = (template, figure and table statements) / (all statements except static). `checks` also gets `labels_error` when the plain-name call failed. `figures` holds all eight kinds; `n` is null for a kind the role's report does not place, and `caption` then is empty. `labels` and each section's `ids` list real model element ids only. Section `number` is null for the appendix. Role specificity (RQ1) keeps the v1 measure: Jaccard overlap of the entity ids named in two reports.
+`header.line` names the notes only when `trust.notes_present` is true. `header.title`, `subtitle` and `role_line` come from the template's `front` marker (section 5.4). A statement is one sentence of a text block, one list item, one table row or one figure. Parser share = (template, figure and table statements) / (all statements except static). `checks` also gets `labels_error` when the plain-name call failed. With notes off, `provenance` is empty and `trust.statements.model` is 0. `figures` holds all eight kinds; `n` is null for a kind the role's report does not place, and `caption` then is empty. `labels` and each section's `ids` list real model element ids only. Section `number` is null for the appendix. Role specificity (RQ1) keeps the v1 measure: Jaccard overlap of the entity ids named in two reports.
 
 Markdown export (`to_markdown`):
 
 ```
-# Final Report: <model name> for the <audience>
-<model file> · source <sha12> · report <date> · Built from the model file; notes marked *written by the model* were fact-checked.
+# <title>
+*<subtitle>*
+<role line>
+<meta line: SysML Lens · <model file> · <report date>>
+<header line>
 
 ## <number>. <title>            body sections in template order
 <paragraphs>
-*<note text>* (written by the model)
-*Figure <n>. <caption>.*
+*<note text>* (written by the model)           only with notes on
+*Figure <n>: <caption>.*
 - <list items>
 
 ## Reference appendix
@@ -352,7 +364,21 @@ Markdown export (`to_markdown`):
 <Markdown table>
 ```
 
-The Markdown title uses `header.model_name`. Print uses the same order; figures print as images; table rows do not split across pages.
+The Markdown title is `header.title`, not the model name. Print uses the same order; figures print as images; table rows do not split across pages. The on-screen sheet and its print rules are built by the UI work (UI part in progress, [STATUS.md](STATUS.md)).
+
+### 10a. Word export
+
+`sysml_agents/report_docx.py` (`build_docx(report, figures)`) writes the report as a .docx. It is adapted from the MIT-licensed nathan-whitepaper skill (github.com/nathanconklin/skills); the credit is in the file.
+
+| Item | Setting |
+|---|---|
+| Page | US Letter; margins 1 in top and bottom, 0.75 in left and right |
+| Text | Times New Roman 10 pt; title 18 pt bold, centered |
+| Tables | grid tables with a shaded header row that repeats on each page |
+| Figures | picture, then a centered italic caption "Figure N: caption." Without a picture the caption alone appears |
+| Header and footer | logo on page 1 (`sysml_agents/report_templates/assets/vt_logo.png`); running title and role on later pages; footer "Page X of Y" with live fields. The cached total is 1 until Word recalculates, so a viewer that never recalculates shows "of 1" |
+
+Endpoint: `POST /api/report/docx`, body `{"key", "role", "figures"?}` where `figures` maps a figure kind to a PNG data URL. At most 12 figures are read, each at most 5 MB decoded; anything that is not a PNG data URL is ignored. The response is the .docx (`<file stem>_<role>.docx`). The report is built exactly as for `POST /api/report` (same notes switch). The UI sends its light print PNGs. `python run_sysml.py report --docx` writes the file with captions only, no pictures.
 
 ## 11. What differs between the three reports
 
@@ -387,7 +413,7 @@ Questions 2 and 3 are decided (section 13, and no template prints `synthesis`). 
 | 3 | The validated synthesis paragraph is available as `synthesis` but no template prints it. Use it? | No. It is model-written, the notes already carry the model's voice, and leaving it out saves one claim-check call per model. |
 | 4 | Six figures in a two-page project manager report. Drop the package and equations figures for that role? | Keep all six for the pilot (the researcher asked for a diagram per section); add a debrief question on which figures helped. |
 | 5 | Quiz fit: each role's 10 questions in `study_sets/final_quiz.json` must be answerable from the report body, figures or appendix. | Check right after this checkpoint, before code; redraw any question that is not answerable, or tell participants the GUI tabs are part of the "after" condition. |
-| 6 | Model notes: keep the lead, one note per section and two or three questions (about 300 words), or only the lead and the questions? | Keep the section notes; they carry much of the role shaping RQ1 measures. Drop them first if the claim-check cap (15 claims) is reached. |
+| 6 | (Version 2 question; moot while notes are off by default.) Model notes: keep the lead, one note per section and two or three questions (about 300 words), or only the lead and the questions? | Keep the section notes; they carry much of the role shaping RQ1 measures. Drop them first if the claim-check cap (15 claims) is reached. |
 
 ## 13. Approved trims (2026-11-16)
 
@@ -406,3 +432,12 @@ The researcher approved the samples with three trims, applied in the templates:
 - `checks.names_file_violations` and `checks.labels_error` are new; `trust.fact_check` carries `counts`, `fact_score` and `claims_capped` as well.
 - The role-specificity measure (Jaccard overlap of the entity ids two reports name) is not computed by the report code; the study analysis computes it from the section `ids` of the report JSON.
 - `personas/*.md` still carry the version 1 `report_sections` lists. The version 2 backend does not read them; the section order is the template's.
+
+## 15. Version 3 changes (2026-11-16)
+
+- Model-written notes are off by default (section 7); the notes call, claim check and path replacement run only with the switch on. One render pass when off, two when on.
+- Title block: header fields `title`, `subtitle`, `role_line`, `role`, `meta_line`; the `front` macro and marker; the Markdown starts with the title block; figure captions read "Figure N: caption."
+- The header line no longer mentions notes when there are none, and the source hash is not in the title block.
+- The names table has no source column; the About table has a model-notes row only when notes exist.
+- Word export and `POST /api/report/docx` (section 10a).
+- `checks.paths_replaced` is new. `spec_version` stays "2" in the code.

@@ -24,13 +24,13 @@ import { cn } from "@/lib/utils"
 import type { Final } from "@/types"
 
 const TABS = [
-  { key: "report", name: "Final report" },
   { key: "overview", name: "Overview" },
   { key: "structure", name: "Structure", agent: "structure" },
   { key: "requirements", name: "Requirements", agent: "requirements" },
   { key: "behavior", name: "Behavior", agent: "behavior" },
   { key: "packages", name: "Packages", agent: "packages" },
   { key: "source", name: "Source" },
+  { key: "report", name: "Final report", final: true },     // last, and set apart: it is the deliverable
 ]
 
 const SIDE_MIN = 320, SIDE_DEFAULT = 400
@@ -55,15 +55,16 @@ function Workspace({ final, guide }: { final: Final; guide: GuideState }) {
     setSelected(id); setSideTab("inspect")
     if (matchMedia("(max-width: 1023px)").matches) document.getElementById("side-panel")?.scrollIntoView({ block: "start" })
   }
+  const showSide = mainTab !== "report"           // the report gets the whole width; the side panel stays mounted so a quiz or chat in progress is kept
   return (
     <AppContext.Provider value={{ final, elements: final.index.elements, selected, select, setMainTab, setSideTab, guide }}>
-      <div className="print-flow grid gap-4 px-5 pb-8 pt-3 lg:grid-cols-[minmax(0,1fr)_0.75rem_var(--side-w)] lg:gap-0"
+      <div className={cn("print-flow grid gap-4 px-5 pb-8 pt-3", showSide ? "lg:grid-cols-[minmax(0,1fr)_0.75rem_var(--side-w)] lg:gap-0" : "lg:grid-cols-1")}
         style={{ "--side-w": `${sideW}px` } as CSSProperties}>
         <Card className="print-card min-w-0 gap-0 overflow-visible py-0">
           <Tabs value={mainTab} onValueChange={(v) => setMainTab(String(v))}>
             <TabsList data-no-print variant="line" className="h-auto group-data-horizontal/tabs:h-auto w-full flex-wrap justify-start gap-y-2 border-b px-2 pb-2 pt-2" aria-label="Model views">
               {TABS.map((t) => (
-                <TabsTrigger key={t.key} value={t.key} className="h-auto flex-none px-4 py-2.5">
+                <TabsTrigger key={t.key} value={t.key} className={cn("h-auto flex-none px-4 py-2.5", t.final && "tab-final")}>
                   {t.agent && <span className={cn("size-2", AGENT_STYLE[t.agent].bg)} />}
                   {t.name}
                   {t.agent && <span className="font-mono text-[10px] text-muted-foreground">{stats[t.agent]}</span>}
@@ -83,8 +84,8 @@ function Workspace({ final, guide }: { final: Final; guide: GuideState }) {
             </div>
           </Tabs>
         </Card>
-        <div data-no-print className="contents"><ResizeHandle width={sideW} min={SIDE_MIN} max={sideMax()} onChange={resize} onReset={() => resize(SIDE_DEFAULT)} /></div>
-        <Card id="side-panel" data-no-print className="min-w-0 gap-0 overflow-hidden py-0 lg:sticky lg:top-16 lg:max-h-[calc(100svh-5rem)]">
+        <div data-no-print className={showSide ? "contents" : "hidden"}><ResizeHandle width={sideW} min={SIDE_MIN} max={sideMax()} onChange={resize} onReset={() => resize(SIDE_DEFAULT)} /></div>
+        <Card id="side-panel" data-no-print className={cn("min-w-0 gap-0 overflow-hidden py-0 lg:sticky lg:top-16 lg:max-h-[calc(100svh-5rem)]", !showSide && "hidden")}>
           <Tabs value={sideTab} onValueChange={(v) => setSideTab(String(v))} className="min-h-0 flex-1">
             <TabsList variant="line" className="h-auto group-data-horizontal/tabs:h-auto w-full flex-wrap justify-start gap-y-2 border-b px-2 pb-2 pt-2" aria-label="Side panel">
               <TabsTrigger value="guide" className="h-auto px-3 py-2.5">Stakeholder guide</TabsTrigger>

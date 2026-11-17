@@ -39,17 +39,27 @@ dropped and opacity and colour changes stay.
 
 ## Final report tab
 
-`src/components/views/report.tsx` renders `POST /api/report` (version 2; contract in `docs/REPORT_SPEC.md` section 10). It is a document, not a
-dashboard: a title, the one-line `header.line`, the numbered sections as paragraphs, lists and figures (reading column about 40rem, 16px text), and a
-"Reference appendix" of collapsible tables ("Table A. ..."), all closed on screen and open in print. Text blocks go through `renderInline`
-(`src/lib/sysml.ts`: Markdown, sanitized, raw HTML shown as text). Only blocks with `prov` `model` are italic and labelled "(written by the model)";
-template and static text carry no label. `src/hooks/use-report.ts` keeps one report per audience for the open analysis and fetches only while the tab is
+`src/components/views/report.tsx` renders `POST /api/report` (version 2; contract in `docs/REPORT_SPEC.md` section 10) as a page-like "whitepaper" sheet:
+US Letter proportions (max 8.5 in), Times New Roman 10 pt, the title block from `header` (VT logo, title, subtitle, `role_line`, `meta_line`), 14 pt
+section headings, full-grid tables with a #EDEDED header row, centered figures with an italic "Figure N: caption" below, and a "Reference appendix" of
+collapsible tables ("Table A. ..."), closed on screen and open in print. The sheet is light in both themes (it sets its own light tokens, and the `dark:`
+variant is switched off inside it); everything around it stays dark, and print and the Word file are black on white. The sheet styles are the `.sheet`
+rules in `index.css`. **Layout:** the tab is last in the tab row, in Chicago Maroon bold on a pale maroon chip (`.tab-final`; maroon on the dark card
+alone is about 1.5:1, on the chip 7.8:1). While it is open the side panel (guide, inspector, quiz) is hidden but stays mounted, so a quiz in
+progress is kept. The page is scaled with CSS `zoom` through `--sheet-zoom`: "fit" fills the width the report has (5% steps, up to 220%), the toolbar
+buttons zoom from 60% to 300%, and the choice is remembered (`report-zoom`). Print resets the zoom to 100%. Print uses `@page` (letter, 1 in top and bottom, 0.75 in sides); the running header (logo
+and title/role from page 2) and the "Page X of Y" footer are `@page` margin boxes, and the header text is written into an `@page` rule by `PrintHeader` in
+`report.tsx` because a margin box cannot read the page. The browser's own date and URL line is not controllable by CSS; untick "Headers and footers" in the
+print dialog. Text blocks go through `renderInline` (`src/lib/sysml.ts`: Markdown, sanitized, raw HTML shown as text). Only blocks with `prov` `model`
+(present only when the server runs with `SYSML_REPORT_NOTES=1`) are italic and labelled "(written by the model)". "Download Word" draws the light PNG of
+every figure with the same code as the print view (`drawFigure`), posts `{key, role, figures}` to `POST /api/report/docx` and saves the response.
+`src/hooks/use-report.ts` keeps one report per audience for the open analysis and fetches only while the tab is
 showing. `src/components/status-line.tsx` folds the pipeline strip and the validation panel into one line after a clean run.
 
 **Figures.** `src/components/report-figure.tsx` takes the figure block and the matching entry of `figures`. `src/lib/static-figure.ts` draws the elements
 with Cytoscape in a hidden box (the existing styles in `lib/graph-style.ts`, the layouts in `lib/cy.ts`, no pan, zoom or selection), measures the graph at
 zoom 1 and exports two PNGs with `cy.png`: light palette on white, and the dark palette on `#171717`. Both go in the `<figure>` as `<img alt=...>`
-(`.fig-light`, `.fig-dark`); `index.css` shows the dark one only under `.dark` on screen, and print always shows the light one. The picture is sized to the
+(`.fig-light`, `.fig-dark`); `index.css` always shows the light one because the sheet is always light, and the dark one stays hidden. The picture is sized to the
 graph (labels about 12 px), shown at most 560 px tall and as wide as the column. If the graph is wider than the column it is drawn again with bigger
 labels (up to five tries), so labels stay near 12 px on a narrow screen where that is possible.
 Each figure is laid out in every layout that suits it: the one `layout` names, the layered layout turned the other way, and a force layout (fcose) for a

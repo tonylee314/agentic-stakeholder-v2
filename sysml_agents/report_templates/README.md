@@ -10,6 +10,7 @@ touching the parser or any Python code. The full list of facts and the rules beh
 | `mechanical.md.j2` | The report for the mechanical engineer. |
 | `se.md.j2` | The report for the systems engineer. |
 | `_macros.j2` | Shared pieces: how names are printed, the definitions of SysML terms (`TERMS`), the figure captions (`CAPTIONS`), and the shared closing tables. |
+| `assets/vt_logo.png` | The Virginia Tech logo in the header of the Word export (`report_docx.py`). |
 | `names/<model>.json` | The plain names for one model, for example `names/milk_frother.json`. |
 
 The templates use Jinja2, a common template language. Text outside `{{ }}` and `{% %}` is printed as written. `{{ ... }}`
@@ -21,6 +22,19 @@ Run `python test_sysml_agents.py`. It renders all three templates for both examp
 syntax, doubled spaces and similar slips. A typo stops the render with the file name, the line and what was wrong (for example `'requirement' is undefined`),
 and the report comes back with no body and that message under `checks.template_error`. Then run
 `python run_sysml.py report examples/milk_frother.sysml --role all --mock --out <folder>` and read the result.
+
+## Title block
+
+The top of every report, and the running header of the Word file, comes from one line near the top of each role template:
+
+```
+{{ m.front(title, subtitle, prepared_for) }}
+```
+
+The three texts are the title (stock wording: the system's plain name in title case plus "System Model", for example "Milk Frother System Model"),
+the subtitle line under it, and the "Prepared for the ..." line where a whitepaper shows the author. Change the quoted words in that
+call in `pm.md.j2`, `mechanical.md.j2` or `se.md.j2`; leave the rest of the line alone. Use single quotes inside the texts (a double quote is turned into a single quote).
+The date line ("SysML Lens, file name, date") is built by the code. A template without an `m.front` call gets the stock wording.
 
 ## Reword a sentence
 

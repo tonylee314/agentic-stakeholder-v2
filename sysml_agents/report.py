@@ -31,6 +31,8 @@ SPEC_VERSION = "2"
 ROLES = ("mechanical", "pm", "se")
 MAX_TREE_DEPTH = 4
 HEADER_LINE = "Built from the model file; notes marked written by the model were fact-checked."
+HEADER_LINE_PLAIN = "Built from the model file."
+_MONTHS = ("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec")
 LIMITS = {"lead": 520, "section_note": 200, "question": 170}
 ID_CAPS = {"lead": 6, "section_note": 4, "question": 4}
 
@@ -824,6 +826,8 @@ def notes_prompt(index, role, persona, sections, final) -> list:
              "the gap with typical values. Say \"the model states\" for what it does give.",
              "- Use the plain names as the report shows them, with the technical name in brackets once, for example "
              "\"overheating (OverTemp)\".",
+             "- Never write a qualified path that contains \"::\". Use the plain name, with the short technical name "
+             "in brackets the first time.",
              "- Cite element ids only from the \"ids\" lines of REPORT, copied as written there, and list in each "
              "\"ids\" the elements that note is about.",
              "- Lengths: lead at most 80 words: what the system is, the state of the model for this reader, the first "
@@ -891,9 +895,29 @@ def _fields(nar):
         yield f"questions.{n}", "question", q
 
 
-def _postprocess(index, role, nar, allowed, checks) -> dict:
-    """Post-processing chain of docs/REPORT_SPEC.md section 7 after extract_json: length enforcement, id grounding,
-    scope check, the project-manager rule."""
+_PATH = re.compile(r"[\w']+(?:::[\w']+)+")
+
+
+def _replace_paths(index, text: str, plain: dict | None, found: list) -> str:
+    """Replace every qualified path (A::B::C) in a note with the element's plain label when the id is known, else with
+    its last segment. `plain` maps full element ids to plain labels. Replacements are appended to `found`."""
+    def one(m):
+        path = m.group(0)
+        eid = next((c for c in (path, _root_prefix(index) + path) if c in index.elements), None)
+        new = (plain or {}).get(eid) if eid else None
+        new = new or path.split("::")[-1]
+        found.append({"path": path, "with": new})
+        return new
+    return _PATH.sub(one, text)
+
+
+def _postprocess(index, role, nar, allowed, checks, plain=None) -> dict:
+    """Post-processing chain of docs/REPORT_SPEC.md section 7 after extract_json: qualified paths replaced, length
+    enforcement, id grounding, scope check, the project-manager rule."""
+    for label, kind, item in _fields(nar):                                       # no "::" paths in reader text
+        found = []
+        item["text"] = _replace_paths(index, item["text"], plain, found)
+        checks.setdefault("paths_replaced", []).extend([{"field": label, **f} for f in found])
     for label, kind, item in _fields(nar):                                       # length enforcement
         fitted = _fit(item["text"], LIMITS[kind])
         if fitted != item["text"]:
@@ -972,7 +996,12 @@ def _fact_check(vclient, vcfg, cfg, index, texts) -> dict:
     return check_claims(vclient, vcfg, index, "\n".join(texts), seed=cfg.seed + 67)
 
 
-def _assemble(role, persona, final, index, facts, sections, tracker, checks, trust, provenance, usage) -> dict:
+def _report_date() -> str:
+    t = time.localtime()
+    return f"{_MONTHS[t.tm_mon - 1]} {t.tm_mday}, {t.tm_year}"
+
+
+def _assemble(role, persona, final, index, facts, sections, tracker, checks, trust, provenance, usage, front=None) -> dict:
     """The version 2 report JSON (docs/REPORT_SPEC.md section 10), with its Markdown."""
     model = facts["model"]
     for s in sections:
@@ -985,23 +1014,34 @@ def _assemble(role, persona, final, index, facts, sections, tracker, checks, tru
     labels = [{"id": i, "name": facts["entities"][i]["name"], "plain": facts["entities"][i]["plain"],
                "kind_plain": facts["entities"][i]["kind_plain"], "source": facts["entities"][i]["source"]}
               for i in (tracker.order if tracker else []) if i in index.elements and i in facts["entities"]]
+    from .report_render import default_front, titlecase
+    front = {**default_front(facts), **(front or {})}
     header = {"model_name": model["plain"], "file": model["file"], "source_sha256": model["sha12"],
               "analysis_key": (final or {}).get("key", ""), "analysis_date": (final or {}).get("created", ""),
-              "report_date": time.strftime("%Y-%m-%d"), "audience": facts["audience"], "line": HEADER_LINE}
+              "report_date": time.strftime("%Y-%m-%d"), "audience": facts["audience"],
+              "line": HEADER_LINE if trust.get("notes_present") else HEADER_LINE_PLAIN,
+              "title": front["title"], "subtitle": front["subtitle"], "role_line": front["prepared_for"],
+              "role": titlecase(facts["audience"]),
+              "meta_line": f"SysML Lens · {model['file']} · {_report_date()}"}
     report = {"spec_version": SPEC_VERSION, "role": role, "header": header, "sections": sections, "figures": figures,
               "labels": labels, "provenance": provenance, "trust": trust, "checks": checks, "usage": usage}
     report["markdown"] = to_markdown(report)
     return report
 
 
-def build_report(client, vclient, cfg, vcfg, index, final: dict, role: str, template_dir=None, names_dir=None) -> dict:
-    """The Final Report for one role (JSON: docs/REPORT_SPEC.md section 10). Plain names, then the first render of the
-    role's template, the short model notes with their checks, and the second render. A model failure leaves the
-    report complete without notes; a template error returns no body and says where it is."""
+def build_report(client, vclient, cfg, vcfg, index, final: dict, role: str, template_dir=None, names_dir=None,
+                 with_notes=None) -> dict:
+    """The Final Report for one role (JSON: docs/REPORT_SPEC.md section 10). Plain names, then the render of the
+    role's template. With notes (`with_notes`, default `cfg.report_notes`, off unless set) it also makes the short
+    model notes with their checks and renders a second time; without notes there is one render and no model call
+    beyond the plain names. A model failure leaves the report complete without notes; a template error returns no
+    body and says where it is."""
     from .report_facts import build_facts
     from .report_names import count_sources, resolve_labels
-    from .report_render import TemplateError, parse_report, render
+    from .report_render import TemplateError, parse_front, parse_report, render
 
+    if with_notes is None:
+        with_notes = bool(getattr(cfg, "report_notes", False))
     if role not in ROLES:
         raise ValueError(f"unknown role: {role}")
     persona = get_persona(role)
@@ -1009,7 +1049,7 @@ def build_report(client, vclient, cfg, vcfg, index, final: dict, role: str, temp
     calls0, cached0 = sum(c.n_calls for c in clients), sum(c.n_cached for c in clients)
     checks = {"ungrounded_ids": [], "out_of_scope_ids": [], "pm_rule_removed": [], "numeric_flags": [],
               "truncated_fields": [], "unmapped_claims": [], "labels_rejected": [], "names_file_violations": [],
-              "notes_error": "", "template_error": ""}
+              "paths_replaced": [], "notes_error": "", "template_error": ""}
     stem = os.path.splitext(os.path.basename((final or {}).get("filename") or ""))[0]
     labels, lchecks = resolve_labels(index, stem, client, cfg, names_dir)
     checks["labels_rejected"], checks["names_file_violations"] = lchecks["labels_rejected"], lchecks["names_file_violations"]
@@ -1043,6 +1083,14 @@ def build_report(client, vclient, cfg, vcfg, index, final: dict, role: str, temp
                                      (facts["entities"][i] for i in tracker1.order if i in facts["entities"])})
     body = [s for s in sections1 if not s["appendix"]]
     allowed = {i for s in body for i in s["ids"] if i in index.elements}
+    plain = {i: e["plain"] for i, e in facts["entities"].items()}
+
+    if not with_notes:                                           # parser text only: one render, no notes call
+        trust["fact_check"] = {"supported": 0, "total": 0, "error": "", "counts": _zero_check("")["counts"],
+                               "fact_score": None, "claims_capped": False}
+        trust["statements"] = _count_statements(sections1)
+        return _assemble(role, persona, final, index, facts, sections1, tracker1, checks, trust, [], usage(),
+                         parse_front(text1, facts))
 
     # ---- the notes call --------------------------------------------------------------------------
     nar = None
@@ -1053,7 +1101,7 @@ def build_report(client, vclient, cfg, vcfg, index, final: dict, role: str, temp
         if not isinstance(raw, dict):
             raise ValueError("the reply is not a JSON object")
         nar = _normalize(raw, {s["id"] for s in body})
-        nar = _postprocess(index, role, nar, allowed, checks)
+        nar = _postprocess(index, role, nar, allowed, checks, plain)
         if len(nar["questions"]) < 2:
             nar["questions"] = []
     except Exception as e:                                       # noqa: BLE001 - the report is complete without notes
@@ -1091,12 +1139,13 @@ def build_report(client, vclient, cfg, vcfg, index, final: dict, role: str, temp
     try:
         text2, tracker2 = render(facts, role, template_dir)
         sections = parse_report(text2, tracker2)
+        front = parse_front(text2, facts)
     except TemplateError as e:
         return failed(e, facts)
     provenance = [{"section": m["section"], "field": m["field"], "text": m["text"], "ids": m["ids"], "claims": cl}
                   for m, cl in zip(model_blocks, per_block)]
     trust["statements"] = _count_statements(sections)
-    return _assemble(role, persona, final, index, facts, sections, tracker2, checks, trust, provenance, usage())
+    return _assemble(role, persona, final, index, facts, sections, tracker2, checks, trust, provenance, usage(), front)
 
 
 # ==========================================================================
@@ -1113,17 +1162,21 @@ def _md_table(t) -> list:
 
 
 def to_markdown(report: dict) -> str:
+    """Title block (title, subtitle, role line, meta line), the header line, then the sections in order."""
+    from .report_render import default_front
     h = report["header"]
-    lines = [f"# Final Report: {h['model_name']} for the {h['audience']}", "",
-             f"{h['file']} · source {h['source_sha256']} · report {h['report_date']} · "
-             "Built from the model file; notes marked *written by the model* were fact-checked.", ""]
+    d = default_front({"model": {"plain": h["model_name"]}, "audience": h["audience"]})
+    lines = [f"# {h.get('title') or d['title']}", "", f"*{h.get('subtitle') or d['subtitle']}*", "",
+             h.get("role_line") or d["prepared_for"], "",
+             h.get("meta_line") or f"SysML Lens · {h['file']} · {h['report_date']}", "",
+             h.get("line") or HEADER_LINE_PLAIN, ""]
     if report["checks"].get("template_error"):
         lines += [f"**{report['checks']['template_error']}**", ""]
     for s in report["sections"]:
         lines += [f"## Reference appendix" if s["appendix"] else f"## {s['number']}. {s['title']}", ""]
         for b in s["blocks"]:
             if b["type"] == "figure":
-                lines += [f"*Figure {b['n']}. {b['caption']}.*", ""]
+                lines += [f"*Figure {b['n']}: {b['caption']}.*", ""]
             elif b["type"] == "table":
                 lines += [f"### Table {b['letter']}. {b['title']}", ""]
                 for t in b["tables"]:

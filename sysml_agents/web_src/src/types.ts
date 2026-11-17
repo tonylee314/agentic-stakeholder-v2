@@ -228,7 +228,15 @@ export interface Report {
     report_date: string
     audience: string
     line: string
+    /** Title block of the sheet and the Word file. */
+    title: string
+    subtitle: string
+    role_line: string
+    role: string
+    meta_line: string
   }
+  /** `notes_present` is true only when the server runs with model notes on. */
+  trust?: { notes_present?: boolean }
   sections: ReportSection[]
   figures: Record<string, ReportFigure>
   checks: Record<string, Json>

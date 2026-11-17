@@ -24,11 +24,14 @@ studies the milk frother model (`examples/milk_frother.sysml`) as a Cameo view. 
 with their role's Final Report. This is a feasibility pilot that sets up a counterbalanced study. It supports
 descriptive reporting only (section 10).
 
-**The Final Report the participant sees (version 2, `docs/REPORT_SPEC.md`).** A summary for the reader's role: six
+**The Final Report the participant sees (version 3, `docs/REPORT_SPEC.md`).** A summary for the reader's role: six
 sections of paragraphs, each with at least one figure, an "Open points and next steps" section, and a reference
 appendix of plain tables. The three roles differ in section order, depth and emphasis, not in what the model holds.
 Elements are named in plain words with the technical name in parentheses on first mention in a section. Detail beyond
-the summary is in the appendix and in the other SysML Lens tabs.
+the summary is in the appendix and in the other SysML Lens tabs. The report holds no model-written text by default: it is
+a fixed, researcher-approved report per role, built from the parser with the researcher's plain-names file. This is consistent
+with the Wizard of Oz decision of 2026-11-16: each role gets a researcher-curated report. RQ1 faithfulness is measured
+separately, with the notes switch on, and on the Guide answers and the pillar analysis (section 8).
 
 NASA-TLX and the Creativity Support Index are not used. If "less overwhelming" needs evidence, item SF3 in section 6
 covers perceived effort.
@@ -297,7 +300,7 @@ For each participant and each administration (before, after):
 
 ### Quiz fit with the version 2 report
 
-The version 2 report is a summary, so not every fact the quiz asks for is in its body. This section records, for each of the 30 questions in `study_sets/final_quiz.json`, where the participant can find the fact in their role's report. It was checked on 2026-11-16 against the three rendered samples in `docs/report_samples/` (mock backend; the model-written notes are mock text and carry no fact the quiz needs) and against the figure captions, alternative text and drawn labels in the report JSON (`python run_sysml.py report examples/milk_frother.sysml --role all --mock`). The version 2 UI was not available, so figures were judged from the data they draw, not from the screen. `evalset.py` and the model file still match the hashes in `final_quiz.json`.
+The version 2 report is a summary, so not every fact the quiz asks for is in its body. This section records, for each of the 30 questions in `study_sets/final_quiz.json`, where the participant can find the fact in their role's report. It was checked on 2026-11-16 against the three rendered samples in `docs/report_samples/` (mock backend; the samples hold no model-written text, and no quiz answer depended on a model note, so the result is unchanged now that notes are off by default) and against the figure captions, alternative text and drawn labels in the report JSON (`python run_sysml.py report examples/milk_frother.sysml --role all --mock`). The version 2 UI was not available, so figures were judged from the data they draw, not from the screen. `evalset.py` and the model file still match the hashes in `final_quiz.json`.
 
 Questions are named by their number in `study_sets/GOOGLE_FORMS_QUIZ.md` and a short description. This section does not repeat the answer key.
 
@@ -644,14 +647,15 @@ Ask in this order and record the answer word for word. Do not prompt beyond "Can
 ## 8. RQ1 measures that need no participants
 
 These run before the sessions on the three pre-generated role reports, and read the version 2 report JSON (`trust`,
-`labels`, each section's `ids` and `blocks`). Building a role report makes two real model calls (the short notes and the
-claim check), and 8a and 8c depend on them, so get the researcher's explicit go-ahead before running them. 8b, 8d, 8e and 8f
-need no model call.
+`labels`, each section's `ids` and `blocks`). The participant report holds no model-written text, so 8a and 8c need a report built
+with the notes switch on (`SYSML_REPORT_NOTES=1` or `run_sysml.py report --notes`), which makes two real model calls per role (the
+short notes and the claim check). Get the researcher's explicit go-ahead before running them. 8b, 8d, 8e and 8f need no model call.
 
 ### 8a. Fact check of the model-written notes
 
-A version 2 report is template text filled with parser facts. The only model-written text is a short set of notes (a lead,
-at most one sentence per section and two or three questions), marked "written by the model". The tool checks those notes
+A version 3 report is template text filled with parser facts. With the notes switch on, the only model-written text is a short set of
+notes (a lead, at most one sentence per section and two or three questions), marked "written by the model". Participants
+do not see these notes by default; this check measures the faithfulness of notes the model would write. The tool checks those notes
 claim by claim against the model (`sysml_agents/claims.py`, `check_claims`). A validator model splits the text into atomic
 claims and judges each as supported, contradicted, unsupported or irrelevant. The parser overrules the verdict on
 relations it can see in the file, and flags numbers that appear nowhere in the file. Score = supported / (supported +
@@ -663,12 +667,12 @@ role report, record the claim counts by verdict, the fact score, and the text of
 non-supported claim by hand against the file and mark it "check wrong" or "report wrong". Report both the raw score and the
 score after hand correction. Caveats: the checker is a model, and it can share a blind spot with the model that wrote the
 text (the project notes record a case where a same-model validator missed a wrong description). If a report has no notes
-(`checks.notes_error` is set), say so; do not run the check on the template text.
+(switch off, or `checks.notes_error` is set), say so; do not run the check on the template text.
 
 ### 8b. Share of report statements built from the parser
 
 In version 2 every sentence of the body is template text filled with parser facts, every figure is drawn from the parser,
-and every appendix table row is built from the parser. A model writes only the notes. A statement is one sentence of a text
+and every appendix table row is built from the parser. With notes off the share is 1.0 and no model writes anything; with notes on a model writes only the notes. A statement is one sentence of a text
 block, one list item, one table row or one figure. The report JSON counts them in `trust.statements` (`template`, `static`,
 `figure`, `table`, `model`, `synthesis`, `parser_share`). Parser share = (template + figure + table statements) / (all
 statements except static ones). Take the counts from the report JSON and give the counts and the share per role. The share

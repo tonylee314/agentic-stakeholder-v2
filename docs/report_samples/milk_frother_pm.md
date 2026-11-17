@@ -1,26 +1,26 @@
-> Rendered by the code (`python run_sysml.py report examples/milk_frother.sysml --role all --mock`) on the mock backend, so the notes marked *written by the model* are mock text.
+# Milk Frother System Model
 
-# Final Report: milk frother model for the project manager
+*Summary of the SysML v2 model: what it defines and what is still open*
 
-milk_frother.sysml · source a4758a452d98 · report 2026-11-16 · Built from the model file; notes marked *written by the model* were fact-checked.
+Prepared for the Project Manager
+
+SysML Lens · milk_frother.sysml · Nov 16, 2026
+
+Built from the model file.
 
 ## 1. Executive summary and model organization
-
-*Mock summary for the pm reader: this report comes from the model file.* (written by the model)
 
 This report summarizes the model of the milk frother (MilkFrother), written in SysML v2 text in the file milk_frother.sysml. The model defines four requirements, four main parts, three links between those parts, four operating modes and two equations. It fills in 1 of 11 design values, so it cannot show whether any requirement limit is met.
 
 Figure 1 shows the five packages of the model and the number of elements in each: requirements, structure, engineering analysis (Parametrics), behavior and traceability.
 
-*Figure 1. How the model is organized into packages (package diagram).*
-
-*Mock note: read the summary section.* (written by the model)
+*Figure 1: How the model is organized into packages (package diagram).*
 
 ## 2. Requirements and traceability
 
 The model holds four requirements. 3 of 4 are linked to a design element by a satisfy link, and 1 of 4 has a verification case. Figure 2 shows each requirement with the design element linked to it and the check planned for it.
 
-*Figure 2. Requirements, the design elements that meet them and the checks planned for them; a dashed outline marks a requirement no design element meets (requirement diagram).*
+*Figure 2: Requirements, the design elements that meet them and the checks planned for them; a dashed outline marks a requirement no design element meets (requirement diagram).*
 
 The froth quality requirement (frothQuality) states: “Milk shall be frothed to at least double its volume.” Its limit, the minimum volume ratio (minVolumeRatio), is 2.0. In the model, it is linked by a satisfy link to the milk frother (MilkFrother) as a whole and verified by the froth test (FrothTest). The cycle time requirement (cycleTime) requires: “A full frothing cycle shall complete within 120 s.” Its limit, the maximum cycle time (maxCycleTime), is 120.0. It is also assigned to the milk frother as a whole, but no verification case checks it.
 
@@ -28,31 +28,23 @@ According to the surface temperature requirement (surfaceTemp), “Outer surface
 
 The model records which verification case checks a requirement, not the result of that check, so this report cannot say whether any requirement is met.
 
-*Mock note: read the requirements section.* (written by the model)
-
 ## 3. Operational context and stakeholder needs
 
 The model names one actor, the user, who takes part in two use cases: make frothed milk (MakeFrothedMilk) and clean the frother (CleanFrother). The model describes the use case 'make frothed milk' as “The user prepares hot frothed milk for a drink.” The only port not connected inside the model is the mains power inlet (mainsIn) on the power base (base); the model does not show what it connects to outside the milk frother. The model does not name stakeholders or record stakeholder needs apart from the requirements. Figure 3 shows the milk frother, the people who use it and their goals.
 
-*Figure 3. The milk frother, its users and their goals (context and use case diagram).*
-
-*Mock note: read the context section.* (written by the model)
+*Figure 3: The milk frother, its users and their goals (context and use case diagram).*
 
 ## 4. System structure and interfaces
 
 The milk frother (MilkFrother) is made of four main parts: the power base (base), the jug, the whisk and the lid. The power base passes heat flow (heatFlow) to the jug through the heating interface (heating). It also passes drive torque (torque) to the whisk. Milk flows from the jug to the whisk. 4 of 5 ports are connected; the open one is the mains power inlet (mainsIn) on the power base. Figure 4 shows the parts and what passes between them.
 
-*Figure 4. What passes between the parts of the milk frother.*
-
-*Mock note: read the structure section.* (written by the model)
+*Figure 4: What passes between the parts of the milk frother.*
 
 ## 5. System behavior
 
 The frothing procedure (Froth) lists four steps in order: fill the jug (fillJug), select a mode (selectMode), heat and spin (heatAndSpin) and serve. The frother mode (FrotherStates) defines four operating modes: 'off', 'heating', 'frothing' and 'cooldown'. It starts in 'off' and returns there from 'cooldown' without a trigger and from 'heating' on overheating (OverTemp). The model does not assign the steps or the modes to any part. Figure 5 shows the steps in order.
 
-*Figure 5. Steps of the frothing procedure in order (activity diagram).*
-
-*Mock note: read the behavior section.* (written by the model)
+*Figure 5: Steps of the frothing procedure in order (activity diagram).*
 
 ## 6. Parametric analysis and trade studies
 
@@ -60,9 +52,7 @@ The model contains two equations: the heating energy balance (HeatingEnergy) and
 
 The model holds no analysis cases, so it records no simulation results or trade studies, and it cannot show whether the design meets its targets. Figure 6 shows the equations and the design value they are tied to.
 
-*Figure 6. Equations in the model and the design values they are tied to (parametric diagram).*
-
-*Mock note: read the analysis section.* (written by the model)
+*Figure 6: Equations in the model and the design values they are tied to (parametric diagram).*
 
 ## 7. Open points and next steps
 
@@ -78,11 +68,6 @@ Points to raise with the systems engineer, in the order of the model's gap ranki
 These are gaps in the model, not a risk assessment.
 
 The model does not hold planning data: it states no schedule, costs, risk ratings, work breakdown structure or interface approval status. Trends would need a second version of the model. It also has no stated mass properties or margins. Appendix table C lists these items.
-
-Questions to put to the systems engineer: (written by the model)
-
-- *Mock question: what closes the first gap?*
-- *Mock question: what does the model leave open?*
 
 ## Reference appendix
 
@@ -135,64 +120,64 @@ Questions to put to the systems engineer: (written by the model)
 | part | a part is one component inside the system |
 | operating mode | an operating mode is a state the system can be in |
 
-| Plain name | Technical name | Kind | Source of the plain name |
-|---|---|---|---|
-| milk frother | MilkFrother | system (part definition) | researcher |
-| requirements | Requirements | package | researcher |
-| structure | Structure | package | researcher |
-| engineering analysis | Parametrics | package | researcher |
-| behavior | Behavior | package | researcher |
-| traceability | Traceability | package | researcher |
-| froth quality | frothQuality | requirement | researcher |
-| minimum volume ratio | minVolumeRatio | attribute | researcher |
-| froth test | FrothTest | verification case | researcher |
-| cycle time | cycleTime (in Requirements) | requirement | researcher |
-| maximum cycle time | maxCycleTime | attribute | researcher |
-| surface temperature | surfaceTemp (in Requirements) | requirement | researcher |
-| maximum surface temperature | maxSurfaceTemp | attribute | researcher |
-| lid | Lid | part definition | researcher |
-| ease of cleaning | cleanability | requirement | researcher |
-| jug | jug | part | researcher |
-| whisk | whisk | part | researcher |
-| user | User | actor | researcher |
-| make frothed milk | MakeFrothedMilk | use case | researcher |
-| clean the frother | CleanFrother | use case | researcher |
-| mains power inlet | mainsIn | port | researcher |
-| power base | base | part | researcher |
-| lid | lid | part | researcher |
-| heat flow | heatFlow | attribute | researcher |
-| heating interface | heating (in MilkFrother) | interface | researcher |
-| drive torque | torque | attribute | researcher |
-| milk | Milk | item | researcher |
-| frothing procedure | Froth | activity | researcher |
-| fill the jug | fillJug | action | researcher |
-| select a mode | selectMode | action | researcher |
-| heat and spin | heatAndSpin | action | researcher |
-| serve | serve | action | researcher |
-| frother mode | FrotherStates | state machine | researcher |
-| off | off | operating mode | researcher |
-| heating | heating (in FrotherStates) | operating mode | researcher |
-| frothing | frothing | operating mode | researcher |
-| cooldown | cooldown | operating mode | researcher |
-| overheating | OverTemp | trigger event | researcher |
-| heating energy balance | HeatingEnergy | constraint | researcher |
-| foam ratio formula | FoamRatio | calculation | researcher |
-| foam ratio | foamRatio | attribute | researcher |
-| heat balance | heatBalance | constraint use | researcher |
-| foam calculation | foam | calculation use | researcher |
-| heating power | power | attribute | researcher |
-| heating time | time (in HeatingEnergy) | attribute | researcher |
-| mass of milk heated | mass | attribute | researcher |
-| temperature rise | deltaT | attribute | researcher |
-| rotational speed | rpm (in FoamRatio) | attribute | researcher |
-| frothing time | time (in FoamRatio) | attribute | researcher |
-| supply voltage | voltage | attribute | researcher |
-| milk volume | volume | attribute | researcher |
-| milk temperature | temperature | attribute | researcher |
-| target temperature | targetTemp | attribute | researcher |
-| whisk speed | rpm (in MagneticWhisk) | attribute | researcher |
-| frother cycle time | cycleTime (in MilkFrother) | attribute | researcher |
-| frother surface temperature | surfaceTemp (in MilkFrother) | attribute | researcher |
+| Plain name | Technical name | Kind |
+|---|---|---|
+| milk frother | MilkFrother | system (part definition) |
+| requirements | Requirements | package |
+| structure | Structure | package |
+| engineering analysis | Parametrics | package |
+| behavior | Behavior | package |
+| traceability | Traceability | package |
+| froth quality | frothQuality | requirement |
+| minimum volume ratio | minVolumeRatio | attribute |
+| froth test | FrothTest | verification case |
+| cycle time | cycleTime (in Requirements) | requirement |
+| maximum cycle time | maxCycleTime | attribute |
+| surface temperature | surfaceTemp (in Requirements) | requirement |
+| maximum surface temperature | maxSurfaceTemp | attribute |
+| lid | Lid | part definition |
+| ease of cleaning | cleanability | requirement |
+| jug | jug | part |
+| whisk | whisk | part |
+| user | User | actor |
+| make frothed milk | MakeFrothedMilk | use case |
+| clean the frother | CleanFrother | use case |
+| mains power inlet | mainsIn | port |
+| power base | base | part |
+| lid | lid | part |
+| heat flow | heatFlow | attribute |
+| heating interface | heating (in MilkFrother) | interface |
+| drive torque | torque | attribute |
+| milk | Milk | item |
+| frothing procedure | Froth | activity |
+| fill the jug | fillJug | action |
+| select a mode | selectMode | action |
+| heat and spin | heatAndSpin | action |
+| serve | serve | action |
+| frother mode | FrotherStates | state machine |
+| off | off | operating mode |
+| heating | heating (in FrotherStates) | operating mode |
+| frothing | frothing | operating mode |
+| cooldown | cooldown | operating mode |
+| overheating | OverTemp | trigger event |
+| heating energy balance | HeatingEnergy | constraint |
+| foam ratio formula | FoamRatio | calculation |
+| foam ratio | foamRatio | attribute |
+| heat balance | heatBalance | constraint use |
+| foam calculation | foam | calculation use |
+| heating power | power | attribute |
+| heating time | time (in HeatingEnergy) | attribute |
+| mass of milk heated | mass | attribute |
+| temperature rise | deltaT | attribute |
+| rotational speed | rpm (in FoamRatio) | attribute |
+| frothing time | time (in FoamRatio) | attribute |
+| supply voltage | voltage | attribute |
+| milk volume | volume | attribute |
+| milk temperature | temperature | attribute |
+| target temperature | targetTemp | attribute |
+| whisk speed | rpm (in MagneticWhisk) | attribute |
+| frother cycle time | cycleTime (in MilkFrother) | attribute |
+| frother surface temperature | surfaceTemp (in MilkFrother) | attribute |
 
 ### Table E. About this report
 
@@ -203,4 +188,3 @@ Questions to put to the systems engineer: (written by the model)
 | Analysis checks passed | 4 of 4 (requirements, structure, behavior and packages) |
 | Parser warnings | 0 |
 | Plain names | 56 set by the researcher, 0 proposed by the model, 0 split from the technical name |
-| Text written by the model | ten notes, marked "written by the model"; fact check: 8 of 8 claims supported |

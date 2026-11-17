@@ -5,18 +5,22 @@
     GET  /api/results/{key}    final.json for a finished analysis
     POST /api/explain          on-demand stakeholder explanation (cached)
     POST /api/report           the per-role Final Report (JSON plus its Markdown)
+    POST /api/report/docx      the same report as a Word file (optional figure PNGs in the body)
     GET  /api/health           endpoint check
 """
 from __future__ import annotations
 
 import asyncio
+import base64
+import binascii
 import json
 import os
+import re
 import time
 import uuid
 
 from fastapi import FastAPI, File, Form, HTTPException, UploadFile
-from fastapi.responses import FileResponse, JSONResponse, StreamingResponse
+from fastapi.responses import FileResponse, JSONResponse, Response, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
@@ -28,11 +32,14 @@ from .claims import check_claims
 from .personas import load_personas
 from .quiz_explain import explain_wrong
 from .report import ROLES, build_report
+from .report_docx import DOCX_TYPE, PNG_SIGNATURE, build_docx
 from .synthesizer import explain
 
 WEB = os.path.join(os.path.dirname(__file__), "web")
 EXAMPLES = os.path.join(ROOT, "examples")
 MAX_UPLOAD = 2 * 1024 * 1024
+MAX_DOCX_FIGURES = 12
+MAX_FIGURE_BYTES = 5 * 1024 * 1024
 
 
 class ExplainReq(BaseModel):
@@ -46,6 +53,31 @@ class ExplainReq(BaseModel):
 class ReportReq(BaseModel):
     key: str
     role: str
+
+
+class DocxReq(BaseModel):
+    key: str
+    role: str
+    figures: dict[str, str] | None = None       # figure kind -> "data:image/png;base64,..."
+
+
+def decode_figures(figures) -> dict:
+    """The PNG bytes of at most 12 figures from data URLs. A figure that is not a PNG data URL, is not valid base64 or
+    is larger than 5 MB decoded is ignored."""
+    out = {}
+    for kind, url in list((figures or {}).items())[:MAX_DOCX_FIGURES]:
+        if not isinstance(kind, str) or not isinstance(url, str):
+            continue
+        b64 = url.split(",", 1)[1] if url.startswith("data:") and "," in url else url
+        if len(b64) > MAX_FIGURE_BYTES * 4 // 3 + 8:
+            continue
+        try:
+            raw = base64.b64decode(b64, validate=True)
+        except (binascii.Error, ValueError):
+            continue
+        if len(raw) <= MAX_FIGURE_BYTES and raw.startswith(PNG_SIGNATURE):
+            out[kind] = raw
+    return out
 
 
 class QuizAnswer(BaseModel):
@@ -167,22 +199,34 @@ def create_app(cfg) -> FastAPI:
                                                         out.get("key_points", []), cfg.seed + 31)
         return out
 
+    async def _report(key, role):
+        final = load_final(cfg, key)
+        if not final:
+            raise HTTPException(404, "analyze the file first")
+        if role not in ROLES:
+            raise HTTPException(400, f"role must be one of {', '.join(ROLES)}")
+        index = await asyncio.to_thread(_index, key, final)
+        try:
+            return final, await asyncio.to_thread(build_report, client, vclient, cfg, vcfg, index, final, role)
+        except RuntimeError as e:
+            raise HTTPException(502, f"LLM call failed: {e}")
+
     @app.post("/api/report")
     async def do_report(req: ReportReq):
         """The Final Report for one role (JSON with its Markdown). The text comes from the role's template and the
         parser facts; a failed model call leaves the report complete without notes and is noted under `checks`, so a
         502 is only a last resort."""
-        final = load_final(cfg, req.key)
-        if not final:
-            raise HTTPException(404, "analyze the file first")
-        if req.role not in ROLES:
-            raise HTTPException(400, f"role must be one of {', '.join(ROLES)}")
-        index = await asyncio.to_thread(_index, req.key, final)
-        try:
-            out = await asyncio.to_thread(build_report, client, vclient, cfg, vcfg, index, final, req.role)
-        except RuntimeError as e:
-            raise HTTPException(502, f"LLM call failed: {e}")
-        return out
+        return (await _report(req.key, req.role))[1]
+
+    @app.post("/api/report/docx")
+    async def do_report_docx(req: DocxReq):
+        """The same report as a Word file. The figure PNGs come from the browser (it draws them); without them the
+        file carries the captions only."""
+        final, rep = await _report(req.key, req.role)
+        data = await asyncio.to_thread(build_docx, rep, decode_figures(req.figures))
+        stem = re.sub(r"[^A-Za-z0-9._-]+", "_", os.path.splitext(os.path.basename(final.get("filename") or "report"))[0]) or "report"
+        return Response(data, media_type=DOCX_TYPE,
+                        headers={"Content-Disposition": f'attachment; filename="{stem}_{req.role}.docx"'})
 
     def _quiz_items(key, final):
         if key not in quizzes:

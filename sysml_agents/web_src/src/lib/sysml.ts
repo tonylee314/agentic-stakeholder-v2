@@ -23,7 +23,12 @@ export const ALLOWED_EXT = [".sysml", ".kerml", ".txt"]
 
 export const short = (id: string | null | undefined) => String(id ?? "").split("::").pop() ?? ""
 
-const escapeHtml = (t: string) => t.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;")
+/** Prose for a reader: drops a qualified name in parentheses ("MilkFrother (Model::Structure::MilkFrother)") and shortens any other
+ *  qualified name to its last part. The full id stays in the element's tooltip and in the Inspector. */
+export const plain = (text: string | null | undefined) =>
+  String(text ?? "").replace(/\s*\((?:\w+::)+\w+\)/g, "").replace(/(?:\w+::)+(\w+)/g, "$1")
+
+const escapeHtml =(t: string) => t.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;")
 
 /** Markdown from the model, sanitized. Raw HTML in the text (such as a literal <controller>) is shown as text, not parsed as markup. */
 marked.use({ renderer: { html: ({ text }) => escapeHtml(text) } })
