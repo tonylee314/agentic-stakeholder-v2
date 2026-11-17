@@ -22,9 +22,9 @@ The model holds four requirements. 3 of 4 are linked to a design element by a sa
 
 *Figure 2. Requirements, the design elements that meet them and the checks planned for them; a dashed outline marks a requirement no design element meets (requirement diagram).*
 
-The froth quality requirement (frothQuality) states: “Milk shall be frothed to at least double its volume.” In the model, it is linked by a satisfy link to the milk frother (MilkFrother) as a whole and verified by the froth test (FrothTest). The cycle time requirement (cycleTime) requires: “A full frothing cycle shall complete within 120 s.” It is also assigned to the milk frother as a whole, but no verification case checks it.
+The froth quality requirement (frothQuality) states: “Milk shall be frothed to at least double its volume.” Its limit, the minimum volume ratio (minVolumeRatio), is 2.0. In the model, it is linked by a satisfy link to the milk frother (MilkFrother) as a whole and verified by the froth test (FrothTest). The cycle time requirement (cycleTime) requires: “A full frothing cycle shall complete within 120 s.” Its limit, the maximum cycle time (maxCycleTime), is 120.0. It is also assigned to the milk frother as a whole, but no verification case checks it.
 
-According to the surface temperature requirement (surfaceTemp), “Outer surface temperature shall stay below 45 C for safe handling.” The model assigns it to the lid, but no verification case checks it. Finally, the ease of cleaning requirement (cleanability) states: “The jug and whisk shall be removable for washing.” No design element is linked to it, and no verification case checks it. Its text names the jug and the whisk, but the model links neither part to it.
+According to the surface temperature requirement (surfaceTemp), “Outer surface temperature shall stay below 45 C for safe handling.” Its limit, the maximum surface temperature (maxSurfaceTemp), is 45.0. The model assigns it to the lid, but no verification case checks it. Finally, the ease of cleaning requirement (cleanability) states: “The jug and whisk shall be removable for washing.” No design element is linked to it, and no verification case checks it. Its text names the jug and the whisk, but the model links neither part to it.
 
 The model records which verification case checks a requirement, not the result of that check, so this report cannot say whether any requirement is met.
 
@@ -88,12 +88,12 @@ Questions to put to the systems engineer: (written by the model)
 
 ### Table A. Requirements at a glance
 
-| Requirement | What it asks | Linked design element | Verification case |
-|---|---|---|---|
-| froth quality (frothQuality) | Milk shall be frothed to at least double its volume. | milk frother (MilkFrother), whole system | froth test (FrothTest) |
-| cycle time (cycleTime) | A full frothing cycle shall complete within 120 s. | milk frother (MilkFrother), whole system | none |
-| surface temperature (surfaceTemp) | Outer surface temperature shall stay below 45 C for safe handling. | lid | none |
-| ease of cleaning (cleanability) | The jug and whisk shall be removable for washing. | none | none |
+| Requirement | What it asks | Limit | Linked design element | Verification case |
+|---|---|---|---|---|
+| froth quality (frothQuality) | Milk shall be frothed to at least double its volume. | minimum volume ratio (minVolumeRatio) = 2.0 | milk frother (MilkFrother), whole system | froth test (FrothTest) |
+| cycle time (cycleTime) | A full frothing cycle shall complete within 120 s. | maximum cycle time (maxCycleTime) = 120.0 | milk frother (MilkFrother), whole system | none |
+| surface temperature (surfaceTemp) | Outer surface temperature shall stay below 45 C for safe handling. | maximum surface temperature (maxSurfaceTemp) = 45.0 | lid | none |
+| ease of cleaning (cleanability) | The jug and whisk shall be removable for washing. | none | none | none |
 
 ### Table B. Open points in the model
 
@@ -103,7 +103,7 @@ Questions to put to the systems engineer: (written by the model)
 | 2 | The cycle time requirement (cycleTime) has no verification case. | A requirement with no verification case has no planned evidence. |
 | 3 | The surface temperature requirement (surfaceTemp) has no verification case. | A requirement with no verification case has no planned evidence. |
 | 4 | The mains power inlet (mainsIn) on the power base (base) is never connected. | An open port blocks integration. |
-| 5 | The inputs heating power (power), heating time (time), heated mass (mass) and temperature change (deltaT) of the heat balance (heatBalance) are not tied to design values. | Unbound analysis inputs block sizing. |
+| 5 | The inputs heating power (power), heating time (time), mass of milk heated (mass) and temperature rise (deltaT) of the heat balance (heatBalance) are not tied to design values. | Unbound analysis inputs block sizing. |
 | 6 | The inputs rotational speed (rpm) and frothing time (time) of the foam calculation (foam) are not tied to design values. | Unbound analysis inputs block sizing. |
 | 7 | No step or mode is assigned to a part: frothing procedure (Froth), frother mode (FrotherStates). | Behavior that no part carries has no accountable owner. |
 | 8 | 10 of 11 design values are empty. | Missing values are the most numerous and least specific gaps. |
@@ -112,7 +112,7 @@ Questions to put to the systems engineer: (written by the model)
 
 | Item | In the model? |
 |---|---|
-| Mass properties | partly: only as an equation input (heated mass) |
+| Mass properties | partly: only as an equation input (mass of milk heated) |
 | Margins | not found |
 | Schedule | not in the model |
 | Costs | not in the model |
@@ -144,9 +144,12 @@ Questions to put to the systems engineer: (written by the model)
 | behavior | Behavior | package | researcher |
 | traceability | Traceability | package | researcher |
 | froth quality | frothQuality | requirement | researcher |
+| minimum volume ratio | minVolumeRatio | attribute | researcher |
 | froth test | FrothTest | verification case | researcher |
 | cycle time | cycleTime (in Requirements) | requirement | researcher |
+| maximum cycle time | maxCycleTime | attribute | researcher |
 | surface temperature | surfaceTemp (in Requirements) | requirement | researcher |
+| maximum surface temperature | maxSurfaceTemp | attribute | researcher |
 | lid | Lid | part definition | researcher |
 | ease of cleaning | cleanability | requirement | researcher |
 | jug | jug | part | researcher |
@@ -179,8 +182,8 @@ Questions to put to the systems engineer: (written by the model)
 | foam calculation | foam | calculation use | researcher |
 | heating power | power | attribute | researcher |
 | heating time | time (in HeatingEnergy) | attribute | researcher |
-| heated mass | mass | attribute | researcher |
-| temperature change | deltaT | attribute | researcher |
+| mass of milk heated | mass | attribute | researcher |
+| temperature rise | deltaT | attribute | researcher |
 | rotational speed | rpm (in FoamRatio) | attribute | researcher |
 | frothing time | time (in FoamRatio) | attribute | researcher |
 | supply voltage | voltage | attribute | researcher |
@@ -199,5 +202,5 @@ Questions to put to the systems engineer: (written by the model)
 | Built from | the parser, with no model call, for every count, list, figure and table |
 | Analysis checks passed | 4 of 4 (requirements, structure, behavior and packages) |
 | Parser warnings | 0 |
-| Plain names | 53 set by the researcher, 0 proposed by the model, 0 split from the technical name |
+| Plain names | 56 set by the researcher, 0 proposed by the model, 0 split from the technical name |
 | Text written by the model | ten notes, marked "written by the model"; fact check: 8 of 8 claims supported |

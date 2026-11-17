@@ -276,7 +276,7 @@ Fewer columns than v1, plain headers, `plain (Technical)` in every cell, words i
 
 | Table id | Title | Columns | pm | mechanical | se |
 |---|---|---|---|---|---|
-| `requirements` | Requirements at a glance (se: Traceability matrix) | Requirement, What it asks, Linked design element, Verification case; mechanical adds Limit; se: Requirement, What it asks, Definition and limits, Linked design element, Verification case, Method, Open | A | C | A |
+| `requirements` | Requirements at a glance (se: Traceability matrix) | Requirement, What it asks, Linked design element, Verification case; mechanical and pm add Limit; se: Requirement, What it asks, Definition and limits, Linked design element, Verification case, Method, Open | A | C | A |
 | `connections` | Connections and open ports (se: Ports and links) | From, To, Through, What passes; se: Port or link, Port definition, Carries, Connected to | | B | B |
 | `parts` | Parts and known values | Part, Defined as, Contains, Values, Ports (se without Ports) | | A | C |
 | `equations` | Equations and limit checks | Equation, Kind, Expression, Tied to a design value (se: Bound, Not bound); then Requirement, Limit, Compared with, Result | | D | D |
@@ -363,7 +363,7 @@ The Markdown title uses `header.model_name`. Print uses the same order; figures 
 | Short (two to four sentences) | summary (lead, one paragraph of counts, one sentence for Figure 1), context, structure, behavior, analysis | summary, context, behavior (modes only) | none |
 | Figures | package, trace, context, flows, steps, equations (6) | package, parts, connections, trace, equations, modes, context (7) | package, context, trace, parts, connections, steps, modes, equations (8) |
 | Unit of attention | counts and requirements | parts, values, limits | links, completeness, model quality |
-| Numbers shown | counts ("3 of 4") and requirement text | values, limits, equation expressions | values, limits, expressions, quality counts |
+| Numbers shown | counts ("3 of 4"), requirement text and requirement limits | values, limits, equation expressions | values, limits, expressions, quality counts |
 | Requirements written as | statement and links, two requirements per paragraph | grouped by the part they apply to, then limits, then verification | per requirement: statement, definition, limits, links |
 | Behavior | the steps in order and how the modes return to the start | every mode transition | activity, every transition, reachability, links to structure, sequence note |
 | Open points | gap instructions, planning data the model lacks | gap instructions naming unbound inputs, physical data the model lacks | quality summary, gap edits, data the model cannot hold |

@@ -331,22 +331,22 @@ Result: 10 Body, 0 Figure, 0 Appendix, 0 Not. Question 10 was weak (Figure alter
 
 #### Project manager
 
-Report sections: 1 summary, 2 requirements, 3 context, 4 structure, 5 behavior, 6 analysis, 7 open points. Figures: 1 package, 2 requirements, 3 context, 4 flows (what passes between the parts), 5 steps, 6 equations. Appendix tables A to E. The project manager report quotes each requirement's sentence but has no limit column and prints no limit attribute name.
+Report sections: 1 summary, 2 requirements, 3 context, 4 structure, 5 behavior, 6 analysis, 7 open points. Figures: 1 package, 2 requirements, 3 context, 4 flows (what passes between the parts), 5 steps, 6 equations. Appendix tables A to E. The project manager report quotes each requirement's sentence, states the limit the model sets for it, and lists it in the Limit column of appendix table A.
 
 | Q | Asks about | Fit | Where | Names |
 |---|---|---|---|---|
-| 1 | Limit value of the cycle time requirement | Not | The report never prints the limit attribute or its value as a model value. The requirement sentence quoted in section 2 contains the number, so a reader can guess the option, but the report does not say the model assigns that value. | "CycleTimeReq.maxCycleTime" appears nowhere; the report has "cycle time requirement (cycleTime)". |
+| 1 | Limit value of the cycle time requirement | Body | Section 2 (the sentence "Its limit, the ..."); appendix table A, column Limit | "CycleTimeReq.maxCycleTime" matches "maximum cycle time (maxCycleTime)" in the cycle time paragraph. The options carry no units; the quoted sentence gives "120 s". |
 | 2 | How many requirements have no verification case | Body | Section 2 ("1 of 4" with a verification case, so the count needs one subtraction); Figure 2; appendix table A | The question says "verification case", as the report does. |
 | 3 | Which verification case checks a named requirement | Body | Section 2; Figure 2; appendix table A | "cleanability" matches "ease of cleaning requirement (cleanability)". |
 | 4 | Status of the cycle time requirement | Body | Section 2; Figure 2; appendix table A | "cycleTime" matches "cycle time requirement (cycleTime)". The report says "linked by a satisfy link" or "assigned to"; the question says "satisfy". |
-| 5 | Limit value of the surface temperature requirement | Not | As question 1: the sentence quoted in section 2 contains the number, the limit attribute is not printed. | "SurfaceTempReq.maxSurfaceTemp" appears nowhere. |
+| 5 | Limit value of the surface temperature requirement | Body | As question 1. | "SurfaceTempReq.maxSurfaceTemp" matches "maximum surface temperature (maxSurfaceTemp)". |
 | 6 | Mass of the controller | Body | Section 7 (the paragraph on planning data names mass properties); appendix table C | "Controller" is never named in this report; the answer rests on the general sentence about mass properties. Appendix table C says mass is "partly" present as an equation input, which can make a reader hesitate. |
 | 7 | Status of the froth quality requirement | Body | Section 2; Figure 2; appendix table A | "frothQuality" matches "froth quality requirement (frothQuality)". |
-| 8 | Limit value of the froth quality requirement | Not | As question 1, and the quoted sentence gives the limit in words, not as a number. | "FrothQualityReq.minVolumeRatio" appears nowhere. |
+| 8 | Limit value of the froth quality requirement | Body | As question 1. | "FrothQualityReq.minVolumeRatio" matches "minimum volume ratio (minVolumeRatio)". The quoted sentence gives the limit in words; the report now also prints 2.0. |
 | 9 | Which requirement a given part satisfies | Body | Section 2 ("assigns it to the lid"); Figure 2; appendix table A | "Lid" matches "lid". |
 | 10 | How many requirements are both satisfied and verified | Body | Section 2 (counts and the froth quality paragraph); Figure 2; appendix table A | Derived from the two counts and the per-requirement sentences. |
 
-Result: 7 Body, 0 Figure, 0 Appendix, 3 Not (questions 1, 5 and 8, the three requirement-limit value questions).
+Result: 10 Body, 0 Figure, 0 Appendix, 0 Not. Questions 1, 5 and 8 became answerable on 2026-11-16, when the report started to state each requirement's limit.
 
 #### Systems engineer
 
@@ -372,10 +372,10 @@ Result: 9 Body, 0 Figure, 1 Appendix (question 7, also Figure 4), 0 Not.
 | Role | Body | Figure | Appendix | Not |
 |---|---|---|---|---|
 | Mechanical engineer | 10 | 0 | 0 | 0 |
-| Project manager | 7 | 0 | 0 | 3 (questions 1, 5, 8) |
+| Project manager | 10 | 0 | 0 | 0 |
 | Systems engineer | 9 | 0 | 1 (question 7) | 0 |
 
-Twenty-six of 30 questions are answerable from the report body. One depends on the appendix or a figure, so a participant who skips that part cannot answer it. Three are not answerable from the project manager report, because that report deliberately gives counts and requirement text and not limit values. Plain names with the technical name in brackets work for usage, port, attribute, requirement, mode and trigger names. The weak spot is definition names offered as options, which the body does not print.
+Twenty-nine of 30 questions are answerable from the report body. One depends on the appendix or a figure, so a participant who skips that part cannot answer it. Plain names with the technical name in brackets work for usage, port, attribute, requirement, mode and trigger names. The weak spot is definition names offered as options, which the body does not print.
 
 The check says nothing about whether the participant reads the figures or the appendix in 8 minutes. The facilitator may not point to them (section 2).
 
@@ -383,7 +383,7 @@ The check says nothing about whether the participant reads the figures or the ap
 
 | Question | Recommendation |
 |---|---|
-| Project manager 1, 5, 8 (requirement-limit values) | The `req_value` pool in `evalset.py` holds exactly these three items and all three are in the quiz (the project manager target was two), so there is no replacement of the same kind. Either replace them with other project manager kinds that the report body answers and that do not conflict with the other questions under the no-giveaway rule: `req_count:35d152ab` (how many requirements the model states), `req_count:e2461d98` (how many nothing satisfies), `req_count:be9398ce` (how many are satisfied but not verified), or the `abstain` items for the mass of the power base (`abstain:47889e03`) or of the system (`abstain:62b62e90`). Or keep them and state that participants must use the Requirements tab, which makes them a test of the tab, not of the report. Question 8 is the weakest, because the report gives the limit in words only; replace it first. Questions 1 and 5 can be guessed from the quoted requirement sentence, which measures reading that sentence. |
+| Project manager 1, 5, 8 (requirement-limit values) | Answerable from the report body since 2026-11-16 (the report states each limit). The researcher decides whether to keep them; the options carry no units. If any is replaced, the candidates are `req_count:35d152ab`, `req_count:e2461d98`, `req_count:be9398ce`, `abstain:47889e03` and `abstain:62b62e90`, checked against the no-giveaway rule. |
 | Systems engineer 7 (definition of a part) | Answerable, but only from appendix table C or Figure 4. Keep, and note in the data which participants opened the appendix. The other `type_of` items conflict with question 2, and the one that does not conflict (the analysis part) is not typed anywhere in the report. |
 
 Decision for the researcher: the quiz files are unchanged. Record the decision here and, if a question is replaced, redraw with a new recorded seed (section 3, "How the quiz is drawn", step 4).

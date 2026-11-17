@@ -45,11 +45,11 @@ As of 2026-11-16. Read this first when resuming. How the system works: [ARCHITEC
    on a real model starts that audience's calls (version 2: 2 per audience with a complete names file, plus one shared plain-name call per
    model without one). Items 7 and 8 describe the built version 1 UI and must be rechecked after the version 2 rebuild.
 10. **Quiz fit with the version 2 report (researcher decides):** checked 2026-11-16, see "Quiz fit with the version 2 report" in
-    [STUDY_PROTOCOL.md](STUDY_PROTOCOL.md) section 3. Of 30 questions, 26 are answerable from the report body. Not answerable from the
-    project manager report: questions 1, 5 and 8 (the requirement-limit values; the report carries no limits). Mechanical engineer
+    [STUDY_PROTOCOL.md](STUDY_PROTOCOL.md) section 3. Of 30 questions, 29 are answerable from the report body. Project manager questions 1, 5 and 8 (the
+    requirement-limit values) became answerable on 2026-11-16, when the report started to state each limit. Mechanical engineer
     question 10 was weak and is now in the body (the template names the port type); systems engineer question 7 is answerable only
-    from appendix table C and Figure 4. `study_sets/` is unchanged. Replace the three project manager questions or tell participants
-    to use the Requirements tab, then redraw with a new recorded seed if any question changes.
+    from appendix table C and Figure 4. `study_sets/` is unchanged. The researcher decides whether to keep project manager questions 1, 5
+    and 8, then redraws with a new recorded seed if any question changes.
 
 ## Planned next (approved)
 

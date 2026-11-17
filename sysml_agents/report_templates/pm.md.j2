@@ -61,6 +61,10 @@ The {{ m.n(r, "requirement") }} requires: {{ r.doc|sentence|quote }}
 {% else %}
 According to the {{ m.n(r, "requirement") }}, {{ r.doc|sentence|quote }}
 {% endif %}
+{#- The limit the model sets, so a reader can see what the requirement demands as a value. -#}
+{% for l in r.limits %}
+Its limit, the {{ m.n(l) }}, is {{ l.value }}{{ " " ~ l.unit if l.unit else "" }}.
+{% endfor %}
 {#- Second sentence: what the model links to it. -#}
 {% set same = loop.previtem is defined and loop.previtem.satisfied_by == r.satisfied_by and r.has_design %}
 {% if r.has_design and r.verified %}
@@ -245,10 +249,10 @@ The model does not hold planning data: it states no {{ join_and(absent|map(attri
 {{ m.section("appendix", "Reference appendix") }}
 
 {% call m.table("requirements", "Requirements at a glance") %}
-| Requirement | What it asks | Linked design element | Verification case |
-|---|---|---|---|
+| Requirement | What it asks | Limit | Linked design element | Verification case |
+|---|---|---|---|---|
 {% for r in requirements %}
-| {{ m.full(r)|cell }} | {{ (r.doc or "no statement")|cell }} | {% for s in r.satisfied_by %}{{ m.full(s)|cell }}{{ ", whole system" if s.is_system else "" }}{{ "; " if not loop.last else "" }}{% else %}none{% endfor %} | {% for v in r.verified_by %}{{ m.full(v)|cell }}{{ "; " if not loop.last else "" }}{% else %}none{% endfor %} |
+| {{ m.full(r)|cell }} | {{ (r.doc or "no statement")|cell }} | {% for l in r.limits %}{{ m.full(l)|cell }} = {{ l.value }}{{ " " ~ l.unit if l.unit else "" }}{{ "; " if not loop.last else "" }}{% else %}none{% endfor %} | {% for s in r.satisfied_by %}{{ m.full(s)|cell }}{{ ", whole system" if s.is_system else "" }}{{ "; " if not loop.last else "" }}{% else %}none{% endfor %} | {% for v in r.verified_by %}{{ m.full(v)|cell }}{{ "; " if not loop.last else "" }}{% else %}none{% endfor %} |
 {% endfor %}
 {% endcall %}
 

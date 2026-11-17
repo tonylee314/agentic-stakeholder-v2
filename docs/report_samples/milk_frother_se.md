@@ -74,7 +74,7 @@ The model defines no messages between parts, so no sequence diagram is drawn.
 
 ## 6. Parametric analysis and trade studies
 
-The model contains two equations. The heating energy balance (HeatingEnergy) is a constraint: `power * time == mass * 3900 * deltaT`. Its inputs are heating power (power), heating time (time), heated mass (mass) and temperature change (deltaT). The foam ratio formula (FoamRatio) is a calculation: `ratio = 1 + 0.0004 * rpm * time / 60`. Its inputs are rotational speed (rpm) and frothing time (time), and its result is the calculated foam ratio (ratio). The model uses them as the heat balance (heatBalance) and the foam calculation (foam) in the frother analysis (frotherAnalysis).
+The model contains two equations. The heating energy balance (HeatingEnergy) is a constraint: `power * time == mass * 3900 * deltaT`. Its inputs are heating power (power), heating time (time), mass of milk heated (mass) and temperature rise (deltaT). The foam ratio formula (FoamRatio) is a calculation: `ratio = 1 + 0.0004 * rpm * time / 60`. Its inputs are rotational speed (rpm) and frothing time (time), and its result is the calculated foam ratio (ratio). The model uses them as the heat balance (heatBalance) and the foam calculation (foam) in the frother analysis (frotherAnalysis).
 
 One bind ties an equation to the design: the calculated foam ratio of the foam ratio formula is bound to the foam ratio (foamRatio), which has no value. None of the six equation inputs is bound. Numbers inside the equations (3900, 1, 0.0004 and 60) are shown as written. Three requirements state a limit value. For the froth quality requirement (frothQuality), the constraint `frother.foamRatio >= minVolumeRatio` ties the limit to the foam ratio, but that attribute has no value, so the check cannot be computed. The limits maximum cycle time (maxCycleTime) and maximum surface temperature (maxSurfaceTemp) appear in no constraint. No limit check can be computed from the model.
 
@@ -93,7 +93,7 @@ Model edits to make next, in the order of the gap ranking:
 - Link the ease of cleaning requirement (cleanability) to a design element, or record why none applies.
 - Add a verification case for the cycle time requirement (cycleTime) and the surface temperature requirement (surfaceTemp).
 - Connect the mains power inlet (mainsIn) on the power base (base), or state what it connects to outside the milk frother.
-- Tie the inputs of the heat balance (heatBalance) to design values: heating power (power), heating time (time), heated mass (mass) and temperature change (deltaT). Tie the inputs of the foam calculation (foam) to design values: rotational speed (rpm) and frothing time (time).
+- Tie the inputs of the heat balance (heatBalance) to design values: heating power (power), heating time (time), mass of milk heated (mass) and temperature rise (deltaT). Tie the inputs of the foam calculation (foam) to design values: rotational speed (rpm) and frothing time (time).
 - Assign the frothing procedure (Froth) and the frother mode (FrotherStates) to the parts that carry them out.
 - Fill in the empty design values (10 of 11 have no value).
 - Give the attributes units (0 of 21 have one).
@@ -144,7 +144,7 @@ Questions for the model author: (written by the model)
 
 | Equation | Kind | Expression | Bound | Not bound |
 |---|---|---|---|---|
-| heating energy balance (HeatingEnergy) | constraint | `power * time == mass * 3900 * deltaT` | none | heating power, heating time, heated mass, temperature change |
+| heating energy balance (HeatingEnergy) | constraint | `power * time == mass * 3900 * deltaT` | none | heating power, heating time, mass of milk heated, temperature rise |
 | foam ratio formula (FoamRatio) | calculation | `ratio = 1 + 0.0004 * rpm * time / 60` | calculated foam ratio (ratio) to foam ratio (foamRatio) | rotational speed, frothing time |
 
 | Requirement | Limit | Compared with | Result |
@@ -188,7 +188,7 @@ Questions for the model author: (written by the model)
 | 2 | The cycle time requirement (cycleTime) has no verification case. | A requirement with no verification case has no planned evidence. |
 | 3 | The surface temperature requirement (surfaceTemp) has no verification case. | A requirement with no verification case has no planned evidence. |
 | 4 | The mains power inlet (mainsIn) on the power base (base) is never connected. | An open port blocks integration. |
-| 5 | The inputs heating power (power), heating time (time), heated mass (mass) and temperature change (deltaT) of the heat balance (heatBalance) are not tied to design values. | Unbound analysis inputs block sizing. |
+| 5 | The inputs heating power (power), heating time (time), mass of milk heated (mass) and temperature rise (deltaT) of the heat balance (heatBalance) are not tied to design values. | Unbound analysis inputs block sizing. |
 | 6 | The inputs rotational speed (rpm) and frothing time (time) of the foam calculation (foam) are not tied to design values. | Unbound analysis inputs block sizing. |
 | 7 | No step or mode is assigned to a part: frothing procedure (Froth), frother mode (FrotherStates). | Behavior that no part carries has no accountable owner. |
 | 8 | 10 of 11 design values are empty. | Missing values are the most numerous and least specific gaps. |
@@ -288,8 +288,8 @@ Questions for the model author: (written by the model)
 | heating energy balance | HeatingEnergy | constraint | researcher |
 | heating power | power | attribute | researcher |
 | heating time | time (in HeatingEnergy) | attribute | researcher |
-| heated mass | mass | attribute | researcher |
-| temperature change | deltaT | attribute | researcher |
+| mass of milk heated | mass | attribute | researcher |
+| temperature rise | deltaT | attribute | researcher |
 | foam ratio formula | FoamRatio | calculation | researcher |
 | rotational speed | rpm (in FoamRatio) | attribute | researcher |
 | frothing time | time (in FoamRatio) | attribute | researcher |
