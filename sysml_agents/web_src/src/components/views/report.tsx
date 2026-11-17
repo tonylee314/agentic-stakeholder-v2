@@ -1,20 +1,17 @@
-import { useState } from "react"
-import { ChevronDown, ChevronRight, Download, Loader2, Printer } from "lucide-react"
+import { useEffect, useRef, useState, type CSSProperties } from "react"
+import { ChevronDown, ChevronRight, Download, FileText, Loader2, Printer, ZoomIn, ZoomOut } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible"
 import { Skeleton } from "@/components/ui/skeleton"
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { Notice } from "@/components/bits"
-import { ReportFigureView } from "@/components/report-figure"
+import { ReportFigureView, SHEET_TARGET, drawFigure } from "@/components/report-figure"
+import vtLogo from "@/assets/vt_logo.png"
 import type { ReportState } from "@/hooks/use-report"
-import { renderInline } from "@/lib/sysml"
+import { renderInline, store } from "@/lib/sysml"
 import { cn } from "@/lib/utils"
 import type { ListBlock, Report, ReportBlock, ReportSection, TableBlock, TextBlock } from "@/types"
 
 const secId = (id: string) => `report-sec-${id}`
-/** The reading column: about 75 characters to a line at the document's text size. */
-const COLUMN = "max-w-[40rem]"
-const PARA = cn(COLUMN, "my-4 text-base leading-[1.7] [overflow-wrap:anywhere]")
 
 /** Inline Markdown from the report (emphasis, code) as safe HTML; raw HTML in the text shows as text. */
 const Md = ({ text }: { text: string }) => <span className="md-inline" dangerouslySetInnerHTML={{ __html: renderInline(text) }} />
@@ -28,14 +25,14 @@ function TextView({ b }: { b: TextBlock }) {
   const model = b.prov === "model"
   // The backend writes a model heading such as "Questions for the model author:" plain, and its list items in italics.
   const italic = model && b.field !== "questions"
-  return <p className={cn(PARA, italic && "italic")}><Md text={b.text} />{model && <WrittenBy />}</p>
+  return <p className={italic ? "italic" : undefined}><Md text={b.text} />{model && <WrittenBy />}</p>
 }
 
 function ListView({ b, before }: { b: ListBlock; before?: ReportBlock }) {
   const model = b.prov === "model"
   const labelled = model && !(before?.type === "text" && before.prov === "model")   // a model heading just before it already says so
   return (
-    <ul className={cn(COLUMN, "my-4 list-disc space-y-2 pl-6 text-base leading-[1.7] marker:text-muted-foreground [overflow-wrap:anywhere]", model && "italic")}>
+    <ul className={model ? "italic" : undefined}>
       {b.items.map((it, i) => (
         <li key={i}><Md text={it} />{labelled && i === b.items.length - 1 && <WrittenBy />}</li>
       ))}
@@ -43,38 +40,32 @@ function ListView({ b, before }: { b: ListBlock; before?: ReportBlock }) {
   )
 }
 
-const CELL = "min-w-[6.5rem] max-w-[26rem] whitespace-normal px-2 py-1.5 align-top text-[13px] leading-snug [overflow-wrap:anywhere]"
-
 function TablePanel({ b }: { b: TableBlock }) {
   const [open, setOpen] = useState(false)
   const title = `Table ${b.letter}. ${b.title}`
   return (
-    <Collapsible open={open} onOpenChange={setOpen} className="report-panel border">
-      <h4 className="m-0 text-base font-medium">
-        <CollapsibleTrigger className="group flex w-full items-center gap-2 px-3 py-2.5 text-left hover:bg-muted">
-          <ChevronRight aria-hidden className="size-4 shrink-0 text-muted-foreground transition-transform duration-150 ease-out group-data-[panel-open]:rotate-90 print:hidden" />
+    <Collapsible open={open} onOpenChange={setOpen} className="report-panel">
+      <h4>
+        <CollapsibleTrigger className="group flex w-full items-center gap-2 py-1.5 text-left font-[inherit] hover:opacity-80">
+          <ChevronRight aria-hidden className="size-4 shrink-0 transition-transform duration-150 ease-out group-data-[panel-open]:rotate-90 print:hidden" />
           <span className="min-w-0 [overflow-wrap:anywhere]">{title}</span>
         </CollapsibleTrigger>
       </h4>
-      <CollapsibleContent keepMounted className="report-fold border-t p-3">
-        <div className="flex flex-col gap-4">
-          {b.tables.map((t, ti) => (
-            <Table key={ti} aria-label={b.tables.length > 1 ? `${title}, part ${ti + 1}` : title}>
-              <TableHeader>
-                <TableRow className="hover:bg-transparent">
-                  {t.columns.map((c, i) => <TableHead key={i} className="h-auto whitespace-normal px-2 py-1.5 align-bottom text-xs [overflow-wrap:anywhere]">{c}</TableHead>)}
-                </TableRow>
-              </TableHeader>
-              <TableBody>
+      <CollapsibleContent keepMounted className="report-fold">
+        {b.tables.map((t, ti) => (
+          <div key={ti} data-slot="table-container" className="sheet-table-scroll">
+            <table aria-label={b.tables.length > 1 ? `${title}, part ${ti + 1}` : title}>
+              <thead>
+                <tr>{t.columns.map((c, i) => <th key={i} scope="col">{c}</th>)}</tr>
+              </thead>
+              <tbody>
                 {t.rows.map((r, ri) => (
-                  <TableRow key={ri} className="align-top">
-                    {t.columns.map((_, ci) => <TableCell key={ci} className={CELL}>{r[ci] ?? ""}</TableCell>)}
-                  </TableRow>
+                  <tr key={ri}>{t.columns.map((_, ci) => <td key={ci}>{r[ci] ?? ""}</td>)}</tr>
                 ))}
-              </TableBody>
-            </Table>
-          ))}
-        </div>
+              </tbody>
+            </table>
+          </div>
+        ))}
       </CollapsibleContent>
     </Collapsible>
   )
@@ -98,28 +89,59 @@ function Blocks({ section, report }: { section: ReportSection; report: Report })
 
 function Appendix({ section }: { section: ReportSection }) {
   return (
-    <section id={secId(section.id)} tabIndex={-1} aria-labelledby={`${secId(section.id)}-h`}
-      className="report-section scroll-mt-28 border-t pt-8 outline-none lg:scroll-mt-20">
-      <h3 id={`${secId(section.id)}-h`} className="mb-4 text-xl font-semibold tracking-tight">Reference appendix</h3>
-      <div className="flex flex-col gap-2">
-        {section.blocks.map((b, i) => b.type === "table" ? <TablePanel key={i} b={b} /> : null)}
-      </div>
+    <section id={secId(section.id)} tabIndex={-1} aria-labelledby={`${secId(section.id)}-h`} className="report-section report-appendix">
+      <h3 id={`${secId(section.id)}-h`}>Reference appendix</h3>
+      {section.blocks.map((b, i) => b.type === "table" ? <TablePanel key={i} b={b} /> : null)}
     </section>
   )
 }
 
 // ---------------------------------------------------------------- toolbar and contents
 
-function download(report: Report) {
-  const base = report.header.file.replace(/\.[^.]+$/, "").replace(/[^A-Za-z0-9._-]+/g, "_") || "model"
-  const url = URL.createObjectURL(new Blob([report.markdown], { type: "text/markdown;charset=utf-8" }))
+const fileBase = (report: Report) => report.header.file.replace(/\.[^.]+$/, "").replace(/[^A-Za-z0-9._-]+/g, "_") || "model"
+
+function save(blob: Blob, name: string) {
+  const url = URL.createObjectURL(blob)
   const a = document.createElement("a")
   a.href = url
-  a.download = `${base}_${report.role}_report.md`
+  a.download = name
   document.body.appendChild(a)
   a.click()
   a.remove()
   setTimeout(() => URL.revokeObjectURL(url), 1000)
+}
+
+function download(report: Report) {
+  save(new Blob([report.markdown], { type: "text/markdown;charset=utf-8" }), `${fileBase(report)}_${report.role}_report.md`)
+}
+
+/** The file name the server gave in Content-Disposition (plain or RFC 5987 form), or null. */
+function dispositionName(h: string | null): string | null {
+  if (!h) return null
+  const star = /filename\*\s*=\s*(?:UTF-8|utf-8)''([^;]+)/.exec(h)
+  if (star) { try { return decodeURIComponent(star[1].trim()) } catch { /* fall through */ } }
+  const plain = /filename\s*=\s*"?([^";]+)"?/.exec(h)
+  return plain ? plain[1].trim() : null
+}
+
+/** The Word file: the server builds it, the browser supplies the same light PNGs the print view uses. */
+async function downloadWord(report: Report) {
+  const figures: Record<string, string> = {}
+  for (const [kind, f] of Object.entries(report.figures)) {
+    if (!f.available || !f.elements.length || f.n == null) continue
+    figures[kind] = (await drawFigure(f, SHEET_TARGET)).light
+  }
+  const r = await fetch("/api/report/docx", {
+    method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ key: report.header.analysis_key, role: report.role, figures }),
+  })
+  if (!r.ok) {
+    let msg = r.statusText || `HTTP ${r.status}`
+    try { msg = (await r.json()).detail || msg } catch { /* body was not JSON */ }
+    throw new Error(msg)
+  }
+  const blob = await r.blob()
+  save(blob, dispositionName(r.headers.get("Content-Disposition")) ?? `${fileBase(report)}_${report.role}.docx`)
 }
 
 function jump(id: string) {
@@ -132,17 +154,66 @@ function jump(id: string) {
 interface TocItem { id: string; title: string }
 const tocOf = (r: Report): TocItem[] => r.sections.map((s) => ({ id: s.id, title: s.appendix ? "Reference appendix" : `${s.number}. ${s.title}` }))
 
-function Toolbar({ report, toc }: { report: Report | null; toc: TocItem[] }) {
+/** The page is US Letter wide (8.5 in at 96 px). "Fit" scales it up to fill the space the report has, and the user can zoom from there. */
+const PAGE_PX = 816
+const ZOOM_MIN = 0.6, ZOOM_MAX = 3, ZOOM_STEP = 0.1
+const clampZoom = (z: number) => Math.min(ZOOM_MAX, Math.max(ZOOM_MIN, Math.round(z * 100) / 100))
+
+interface Zoom { value: number; fit: boolean; step: (delta: number) => void; reset: () => void }
+
+/** The zoom of the page: the fitted value until the user picks one (remembered in the browser), "Fit" goes back to fitted. */
+function useZoom(width: number): Zoom {
+  const saved = Number(store("report-zoom"))
+  const [manual, setManual] = useState<number | null>(saved >= ZOOM_MIN && saved <= ZOOM_MAX ? saved : null)
+  const fitted = Math.min(width > 0 ? clampZoom(Math.floor((width / PAGE_PX) * 20) / 20) : 1, 2.2)   // whole 5% steps, never wider than the space
+  useEffect(() => { store("report-zoom", manual === null ? "fit" : String(manual)) }, [manual])
+  return {
+    value: manual ?? fitted, fit: manual === null,
+    step: (d) => setManual((m) => clampZoom((m ?? fitted) + d)),
+    reset: () => setManual(null),
+  }
+}
+
+function ZoomControls({ zoom }: { zoom: Zoom }) {
+  return (
+    <div role="group" aria-label="Zoom the report page" className="flex items-center gap-1">
+      <Button type="button" variant="outline" size="icon-sm" aria-label="Zoom out" disabled={zoom.value <= ZOOM_MIN} onClick={() => zoom.step(-ZOOM_STEP)}><ZoomOut /></Button>
+      <Button type="button" variant="outline" size="sm" className="min-w-[4.5rem] font-mono text-xs" aria-pressed={zoom.fit}
+        title={zoom.fit ? "Zoom follows the window width" : "Fit the page to the window"} onClick={zoom.reset}>
+        {Math.round(zoom.value * 100)}%{zoom.fit && <span className="font-sans text-muted-foreground"> fit</span>}
+      </Button>
+      <Button type="button" variant="outline" size="icon-sm" aria-label="Zoom in" disabled={zoom.value >= ZOOM_MAX} onClick={() => zoom.step(ZOOM_STEP)}><ZoomIn /></Button>
+    </div>
+  )
+}
+
+function Toolbar({ report, toc, zoom }: { report: Report | null; toc: TocItem[]; zoom: Zoom }) {
+  const [busy, setBusy] = useState(false)
+  const [wordError, setWordError] = useState("")
+  const word = async () => {
+    if (!report || busy) return
+    setBusy(true)
+    setWordError("")
+    try { await downloadWord(report) }
+    catch (e) { setWordError((e as Error).message || "Unknown error.") }
+    finally { setBusy(false) }
+  }
   return (
     <div data-no-print className="mb-6 flex flex-wrap items-center gap-2">
       <Button type="button" variant="outline" size="sm" disabled={!report} onClick={() => report && download(report)}>
         <Download data-icon="inline-start" />Download Markdown
       </Button>
+      <Button type="button" variant="outline" size="sm" disabled={!report || busy} aria-busy={busy} onClick={word}>
+        {busy ? <Loader2 data-icon="inline-start" className="animate-spin" /> : <FileText data-icon="inline-start" />}
+        {busy ? "Building Word file" : "Download Word"}
+      </Button>
       <Button type="button" variant="outline" size="sm" disabled={!report} onClick={() => window.print()}>
         <Printer data-icon="inline-start" />Print / save as PDF
       </Button>
+      {wordError && <p role="alert" className="basis-full text-sm text-destructive">The Word file could not be built. {wordError}</p>}
+      <div className="ml-auto"><ZoomControls zoom={zoom} /></div>
       {report && toc.length > 0 && (
-        <label className="relative ml-auto flex min-w-0 items-center gap-1.5 text-xs text-muted-foreground @3xl:hidden">
+        <label className="relative flex min-w-0 items-center gap-1.5 text-xs text-muted-foreground @3xl:hidden">
           <span className="whitespace-nowrap">Jump to</span>
           <span className="relative min-w-0">
             <select value="" onChange={(e) => { if (e.target.value) jump(e.target.value) }} aria-label="Jump to a section of the report"
@@ -201,17 +272,24 @@ function Loading({ audience }: { audience: string }) {
 function Document({ report }: { report: Report }) {
   const h = report.header
   const err = report.checks.template_error
+  const noteLine = report.trust?.notes_present ? h.line : ""
+  const title = h.title || `${h.model_name} System Model`
   return (
     <>
-      <header className="mb-10">
-        <h2 className="max-w-[46rem] text-2xl font-semibold leading-tight tracking-tight [overflow-wrap:anywhere]">Final report: {h.model_name} for the {h.audience}</h2>
-        <p className="mt-2 max-w-[40rem] text-sm leading-relaxed text-muted-foreground [overflow-wrap:anywhere]">{h.line}</p>
-      </header>
+      <PrintHeader title={title} role={h.role} />
       {typeof err === "string" && err && <Notice tone="warning">{err}</Notice>}
-      <div className="flex flex-col gap-12">
+      <div className="sheet">
+        <header className="sheet-title">
+          <img src={vtLogo} alt="Virginia Tech" width={148} height={28} className="sheet-logo" />
+          <h2>{title}</h2>
+          {h.subtitle && <p className="sheet-subtitle">{h.subtitle}</p>}
+          {h.role_line && <p>{h.role_line}</p>}
+          {h.meta_line && <p>{h.meta_line}</p>}
+          {noteLine && <p>{noteLine}</p>}
+        </header>
         {report.sections.map((s) => s.appendix ? <Appendix key={s.id} section={s} /> : (
-          <section key={s.id} id={secId(s.id)} tabIndex={-1} aria-labelledby={`${secId(s.id)}-h`} className="report-section scroll-mt-28 outline-none lg:scroll-mt-20">
-            <h3 id={`${secId(s.id)}-h`} className="max-w-[40rem] text-xl font-semibold leading-snug tracking-tight [overflow-wrap:anywhere]">{s.number}. {s.title}</h3>
+          <section key={s.id} id={secId(s.id)} tabIndex={-1} aria-labelledby={`${secId(s.id)}-h`} className="report-section">
+            <h3 id={`${secId(s.id)}-h`}>{s.number}. {s.title}</h3>
             <Blocks section={s} report={report} />
           </section>
         ))}
@@ -220,15 +298,39 @@ function Document({ report }: { report: Report }) {
   )
 }
 
+/** The running page header and the page numbers are CSS page margin boxes. They cannot read the page, so the text goes into an
+ *  @page rule here. Page 1 has no running header (the logo is in the title block). The rule only exists while a report is shown. */
+function PrintHeader({ title, role }: { title: string; role: string }) {
+  const q = (t: string) => JSON.stringify(t.replace(/[\r\n]+/g, " "))
+  const css = `@page { @top-left { content: ""; background: url("${vtLogo}") no-repeat left center / 1.54in 0.29in; width: 1.54in; }
+    @top-right { content: ${q(title)} "\\A" ${q(role)}; white-space: pre; text-align: right; font: 10pt "Times New Roman", Times, serif; color: #000; line-height: 1.15; vertical-align: middle; }
+    @bottom-right { content: "Page " counter(page) " of " counter(pages); font: bold 10pt "Times New Roman", Times, serif; color: #000; } }
+@page :first { @top-left { content: none; background: none; } @top-right { content: none; } }`
+  return <style data-no-print>{css}</style>
+}
+
 export function ReportView({ state, audience, onRetry }: { state: ReportState; audience: string; onRetry: () => void }) {
   const report = state.status === "ready" ? state.report : null
   const toc = report ? tocOf(report) : []
+  const article = useRef<HTMLElement>(null)
+  const [width, setWidth] = useState(0)
+  useEffect(() => {                                   // the room the page has: it follows the window and the contents column
+    const el = article.current
+    if (!el) return
+    const read = () => setWidth(el.clientWidth)
+    read()
+    const ro = new ResizeObserver(read)
+    ro.observe(el)
+    return () => ro.disconnect()
+  }, [])
+  const zoom = useZoom(width)
   return (
     <div className="@container">
-      <Toolbar report={report} toc={toc} />
-      <div className="report-grid grid gap-8 @3xl:grid-cols-[11rem_minmax(0,1fr)]">
+      <Toolbar report={report} toc={toc} zoom={zoom} />
+      <div className="report-grid grid gap-6 @3xl:grid-cols-[11rem_minmax(0,1fr)]">
         {report && <Contents toc={toc} />}
-        <article id="report-print" className={cn("min-w-0 pb-8", !report && "@3xl:col-span-2")} aria-label="Final report">
+        <article ref={article} id="report-print" style={{ "--sheet-zoom": zoom.value } as CSSProperties}
+          className={cn("min-w-0 pb-8", !report && "@3xl:col-span-2")} aria-label="Final report">
           {state.status === "loading" && <Loading audience={audience} />}
           {state.status === "error" && (
             <div role="alert">

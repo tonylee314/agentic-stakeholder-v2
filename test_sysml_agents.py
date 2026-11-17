@@ -727,6 +727,12 @@ class _ReportEnv:
         self.index = parse_sysml(src)
 
     def report(self, role, **kw):
+        """The report with the model notes on, unless the test says otherwise (the notes are off by default)."""
+        kw.setdefault("with_notes", True)
+        return self.plain(role, **kw)
+
+    def plain(self, role, **kw):
+        """The report exactly as the config decides: no `with_notes` argument."""
         from sysml_agents.report import build_report
         return build_report(self.client, self.vclient, self.cfg, self.vcfg, self.index, self.final, role, **kw)
 
@@ -1255,7 +1261,7 @@ def test_a_failed_or_malformed_notes_reply_still_gives_a_complete_report():
             if what in ("not json at all", "an error", "a list"):
                 assert rep["checks"]["notes_error"].startswith("notes unavailable"), what
             assert rep["checks"]["template_error"] == "" and "Questions for the model author" not in rep["markdown"]
-            assert "none in this report" in rep["markdown"]
+            assert "Text written by the model" not in rep["markdown"] and "written by the model" not in rep["header"]["line"]
             for s in baseline["sections"]:
                 assert s["title"] in rep["markdown"] or s["appendix"]
 
@@ -1281,15 +1287,15 @@ def test_to_markdown_has_every_section_title_and_the_labels():
             rep = env.report(role)
             md = rep["markdown"]
             assert md == to_markdown(rep)
-            assert md.startswith("# Final Report: milk frother model for the ") and "\n## Reference appendix\n" in md
+            assert md.startswith("# Milk Frother System Model") and "\n## Reference appendix\n" in md
             for s in rep["sections"]:
                 assert s["title"] in md or s["appendix"], s["id"]
                 if not s["appendix"]:
                     assert f"## {s['number']}. {s['title']}\n" in md
             tables = [b for b in rep["sections"][-1]["blocks"] if b["type"] == "table"]
             assert all(f"### Table {t['letter']}. {t['title']}\n" in md for t in tables)
-            assert "(written by the model)" in md and "a4758a452d98" in md and "*Figure 1. " in md
-            assert "milk_frother.sysml · source a4758a452d98 · report " in md and "|---|" in md
+            assert "(written by the model)" in md and "a4758a452d98" in md and "*Figure 1: " in md
+            assert "SysML Lens · milk_frother.sysml · " in md and "|---|" in md
         assert "Questions for the model author:" in to_markdown(env.report("se"))
 
 
@@ -1336,12 +1342,15 @@ def test_the_experience_level_is_gone_from_the_python_side():
 def test_server_report_and_explain_endpoints():
     from fastapi import HTTPException
     from sysml_agents.server import ExplainReq, ReportReq, create_app
-    with _ReportEnv(FROTHER) as env:
+    with _ReportEnv(FROTHER, "milk_frother.sysml") as env:
         app = create_app(env.cfg)
         ep = {r.path: r.endpoint for r in app.routes if hasattr(r, "endpoint")}
+        out = asyncio.run(ep["/api/report"](ReportReq(key=env.final["key"], role="pm")))     # notes are off by default
+        assert out["role"] == "pm" and out["spec_version"] == "2" and out["markdown"].startswith("# Milk Frother System Model")
+        assert set(out["figures"]) and out["sections"][0]["blocks"][0]["prov"] == "template" and out["usage"]["model_calls"] == 0
+        env.cfg.report_notes = True
         out = asyncio.run(ep["/api/report"](ReportReq(key=env.final["key"], role="pm")))
-        assert out["role"] == "pm" and out["spec_version"] == "2" and out["markdown"].startswith("# Final Report: ")
-        assert set(out["figures"]) and out["sections"][0]["blocks"][0]["field"] == "lead"
+        assert out["sections"][0]["blocks"][0]["field"] == "lead" and out["usage"]["model_calls"] == 2
         for bad in (ReportReq(key="nope", role="pm"), ReportReq(key=env.final["key"], role="cook")):
             try:
                 asyncio.run(ep["/api/report"](bad))
@@ -1369,8 +1378,331 @@ def test_cli_report_command_writes_markdown_and_json_on_the_mock():
         for role in ROLES3:
             base = os.path.join(out, f"milk_frother_{role}")
             md, js = open(base + ".md", encoding="utf-8").read(), json.load(open(base + ".json", encoding="utf-8"))
-            assert md == js["markdown"] and md.startswith("# Final Report: milk frother model for the ")
+            assert md == js["markdown"] and md.startswith("# Milk Frother System Model")
             assert js["spec_version"] == "2" and js["role"] == role
+
+
+# ---- Final Report version 3: notes off by default, title block, no "::" paths, Word export -----------------------
+
+def _tiny_png(w=2, h=1):
+    """A valid PNG (solid white) of w by h pixels, built with the standard library."""
+    import struct
+    import zlib
+
+    def chunk(kind, data):
+        return struct.pack(">I", len(data)) + kind + data + struct.pack(">I", zlib.crc32(kind + data) & 0xFFFFFFFF)
+    raw = b"".join(b"\x00" + b"\xff\xff\xff" * w for _ in range(h))
+    return (b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", w, h, 8, 2, 0, 0, 0))
+            + chunk(b"IDAT", zlib.compress(raw)) + chunk(b"IEND", b""))
+
+
+def _all_text(rep):
+    return "\n".join(_section_text(s) for s in rep["sections"]) + "\n" + rep["markdown"]
+
+
+def test_notes_are_off_by_default_and_the_milk_frother_report_makes_no_model_call():
+    from sysml_agents import report_render
+    from sysml_agents.config import load_config
+    with _ReportEnv(FROTHER, "milk_frother.sysml") as env:
+        assert env.cfg.report_notes is False
+        renders = []
+        real = report_render.render
+        report_render.render = lambda *a, **k: (renders.append(1), real(*a, **k))[1]
+        try:
+            for role in ROLES3:
+                renders.clear()
+                rep = env.plain(role)                                         # no with_notes argument: the config decides
+                assert rep["usage"] == {"model_calls": 0, "cached": False}, role
+                assert len(renders) == 1, role                                # one render pass without notes
+                assert env.client.n_calls == 0 and env.vclient.n_calls == 0
+                t, c = rep["trust"], rep["checks"]
+                assert t["notes_present"] is False and t["note_count"] == 0 and c["notes_error"] == ""
+                assert t["fact_check"]["total"] == 0 and t["fact_check"]["fact_score"] is None and t["fact_check"]["error"] == ""
+                assert not _model_blocks(rep) and rep["provenance"] == [] and c["template_error"] == ""
+                assert "written by the model" not in _all_text(rep).lower()
+                assert rep["header"]["line"] == "Built from the model file." and "notes" not in rep["header"]["line"]
+                assert "Text written by the model" not in _all_text(rep)
+                assert "Plain names" in _section_text(rep["sections"][-1])
+            renders.clear()
+            env.report("pm")                                                  # notes on: the second render
+            assert len(renders) == 2
+        finally:
+            report_render.render = real
+        env.cfg.report_notes = True                                           # the config switch
+        rep = env.plain("se")
+        assert rep["trust"]["notes_present"] and rep["usage"]["model_calls"] == 2
+        assert "written by the model" in rep["header"]["line"] and "(written by the model)" in rep["markdown"]
+        assert "Text written by the model" in _section_text(rep["sections"][-1])
+        off = env.report("se", with_notes=False)                              # an explicit argument beats the config
+        assert off["trust"]["notes_present"] is False and "written by the model" not in _all_text(off).lower()
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as d:        # SYSML_REPORT_NOTES: 1, true, yes
+        nothing = os.path.join(d, "none.env")
+        keep = os.environ.get("SYSML_REPORT_NOTES")
+        try:
+            for value, want in (("1", True), ("true", True), ("YES", True), ("0", False), ("no", False), ("", False)):
+                os.environ["SYSML_REPORT_NOTES"] = value
+                assert load_config(nothing).report_notes is want, value
+            del os.environ["SYSML_REPORT_NOTES"]
+            assert load_config(nothing).report_notes is False
+        finally:
+            if keep is None:
+                os.environ.pop("SYSML_REPORT_NOTES", None)
+            else:
+                os.environ["SYSML_REPORT_NOTES"] = keep
+
+
+def test_the_notes_prompt_forbids_qualified_paths_and_a_planted_path_is_replaced():
+    from sysml_agents.personas import get as get_persona
+    from sysml_agents import report
+    with _ReportEnv(FROTHER, "milk_frother.sysml") as env:
+        first = env.report("pm", with_notes=False)
+        prompt = report.notes_prompt(env.index, "pm", get_persona("pm"), first["sections"], env.final)
+        assert 'Never write a qualified path that contains "::"' in prompt[-1]["content"]
+        reply = {"lead": {"text": "Check MilkFrotherModel::Behavior::OverTemp and Structure::Lid, not Foo::Bar::Baz.",
+                          "ids": ["Structure::Lid"]},
+                 "section_notes": [{"section": "structure", "text": "See Structure::MilkFrother::heating here.", "ids": []}],
+                 "questions": [{"text": "Is Behavior::OverTemp handled?", "ids": []}, {"text": "Who owns it?", "ids": []}]}
+        rep = _patched_notes(env, "mechanical", reply)
+        text = " ".join(b["text"] for b in _model_blocks(rep) if b["type"] == "text")
+        text += " " + " ".join(i for b in _model_blocks(rep) if b["type"] == "list" for i in b["items"])
+        assert "::" not in text and "::" not in _all_text(rep)
+        assert "overheating" in text and "lid" in text and "Baz" in text and "Foo" not in text
+        done = {(r["path"], r["with"]) for r in rep["checks"]["paths_replaced"]}
+        assert ("MilkFrotherModel::Behavior::OverTemp", "overheating") in done
+        assert ("Structure::Lid", "lid") in done and ("Foo::Bar::Baz", "Baz") in done
+        assert ("Behavior::OverTemp", "overheating") in done
+        assert env.report("mechanical", with_notes=False)["checks"]["paths_replaced"] == []
+
+
+def test_no_qualified_path_appears_in_any_report_text():
+    for src in (FROTHER, DRONE):
+        with _ReportEnv(src) as env:
+            for role in ROLES3:
+                for notes in (False, True):
+                    rep = env.report(role, with_notes=notes)
+                    assert "::" not in _all_text(rep), (role, notes)
+                    assert all("::" not in json.dumps(b) for s in rep["sections"] for b in s["blocks"]), (role, notes)
+
+
+def test_the_title_block_exists_for_every_model_and_role():
+    from sysml_agents import report_render
+    for src, name in ((FROTHER, "milk_frother.sysml"), (DRONE, "d.sysml"), (EMPTY, "e.sysml"), (LONELY, "l.sysml")):
+        with _ReportEnv(src, name) as env:
+            for role in ROLES3:
+                rep = env.report(role, with_notes=False)
+                h = rep["header"]
+                for key in ("title", "subtitle", "role_line", "role", "meta_line"):
+                    assert isinstance(h[key], str) and h[key].strip(), (name, role, key)
+                assert h["role"] == {"pm": "Project Manager", "mechanical": "Mechanical Engineer", "se": "Systems Engineer"}[role]
+                assert h["role_line"] == "Prepared for the " + h["role"]
+                assert h["subtitle"] == "Summary of the SysML v2 model: what it defines and what is still open"
+                assert re.fullmatch(re.escape(f"SysML Lens · {name} · ") + r"[A-Z][a-z]{2} [1-9]\d?, \d{4}", h["meta_line"]), h["meta_line"]
+                assert not re.search(r"\b(?:0[1-9])\b", h["meta_line"].split("·")[-1])
+                md = rep["markdown"]
+                assert md.startswith(f"# {h['title']}\n\n*{h['subtitle']}*\n\n{h['role_line']}\n\n{h['meta_line']}\n\n{h['line']}\n\n## 1. ")
+                for old in ("source_sha256", "report_date", "audience", "model_name", "file", "line"):
+                    assert h[old], old                                          # the existing fields stay
+    with _ReportEnv(FROTHER, "milk_frother.sysml") as env:
+        assert env.report("pm", with_notes=False)["header"]["title"] == "Milk Frother System Model"
+        assert env.report("se", with_notes=False)["header"]["role_line"] == "Prepared for the Systems Engineer"
+    with _ReportEnv(EMPTY, "e.sysml") as env:                                   # no system of interest: the model's name
+        assert env.report("pm", with_notes=False)["header"]["title"] == "Empty"
+    # the three texts are editable in the template; a template without the call falls back to the stock wording
+    with _ReportEnv(FROTHER, "milk_frother.sysml") as env, tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as d:
+        shutil.copytree(report_render.TEMPLATE_DIR, d, dirs_exist_ok=True, ignore=shutil.ignore_patterns("names", "assets"))
+        path = os.path.join(d, "pm.md.j2")
+        good = open(path, encoding="utf-8", newline="").read()
+        custom = re.sub(r"\{\{ m\.front\(.*?\) \}\}", '{{ m.front("Frother \\"Plan\\"", "A short look", "For the board") }}', good, flags=re.S)
+        assert custom != good
+        open(path, "w", encoding="utf-8", newline="").write(custom)
+        h = env.report("pm", template_dir=d, with_notes=False)["header"]
+        assert (h["title"], h["subtitle"], h["role_line"]) == ("Frother 'Plan'", "A short look", "For the board")
+        assert h["role"] == "Project Manager" and "Frother 'Plan'" in env.report("pm", template_dir=d, with_notes=False)["markdown"]
+        open(path, "w", encoding="utf-8", newline="").write(re.sub(r"\{\{ m\.front\(.*?\) \}\}", "", good, flags=re.S))
+        stock = env.report("pm", template_dir=d, with_notes=False)
+        assert stock["checks"]["template_error"] == "" and stock["header"]["title"] == "Milk Frother System Model"
+        assert stock["header"]["role_line"] == "Prepared for the Project Manager"
+
+
+def test_appendix_tables_drop_the_model_note_row_and_the_name_source_column():
+    with _ReportEnv(FROTHER, "milk_frother.sysml") as env:
+        for role in ROLES3:
+            off, on = env.report(role, with_notes=False), env.report(role)
+            for rep, has_row in ((off, False), (on, True)):
+                tables = {b["id"]: b for b in rep["sections"][-1]["blocks"] if b["type"] == "table"}
+                about = [r[0] for r in tables["about"]["tables"][0]["rows"]]
+                assert ("Text written by the model" in about) is has_row and "Plain names" in about
+                names = tables["names"]["tables"][-1]
+                assert names["columns"] == ["Plain name", "Technical name", "Kind"] and names["rows"]
+                assert all(len(r) == 3 for r in names["rows"])
+            assert {l["source"] for l in off["labels"]} == {"override"}          # the JSON keeps the source
+            assert off["trust"]["labels"] == on["trust"]["labels"]
+
+
+# ---- the Word export ---------------------------------------------------------------------------------------
+
+def _docx_parts(data):
+    import io
+    import xml.etree.ElementTree as ET
+    import zipfile
+    z = zipfile.ZipFile(io.BytesIO(data))
+    assert z.testzip() is None
+    names = z.namelist()
+    for n in names:
+        if n.endswith(".xml") or n.endswith(".rels"):
+            ET.fromstring(z.read(n))                                              # every XML part parses
+    return z, names
+
+
+def _docx_text(z):
+    import xml.etree.ElementTree as ET
+    ns = "{http://schemas.openxmlformats.org/wordprocessingml/2006/main}"
+    root = ET.fromstring(z.read("word/document.xml"))
+    return ["".join(t.text or "" for t in p.iter(ns + "t")) for p in root.iter(ns + "p")]
+
+
+def test_docx_is_a_valid_package_with_the_title_block_sections_figures_and_footer():
+    from sysml_agents.report_docx import build_docx, png_size
+    png = _tiny_png(3, 2)
+    assert png_size(png) == (3, 2) and png_size(b"not a png") is None
+    with _ReportEnv(FROTHER, "milk_frother.sysml") as env:
+        for role in ROLES3:
+            rep = env.report(role, with_notes=False)
+            kinds = [b["kind"] for s in rep["sections"] for b in s["blocks"] if b["type"] == "figure"]
+            assert kinds
+            data = build_docx(rep, {k: png for k in kinds})
+            z, names = _docx_parts(data)
+            for part in ("[Content_Types].xml", "_rels/.rels", "word/document.xml", "word/_rels/document.xml.rels", "word/styles.xml",
+                         "word/numbering.xml", "word/settings.xml", "word/header1.xml", "word/header2.xml", "word/footer1.xml",
+                         "word/footer2.xml", "word/media/vtlogo.png"):
+                assert part in names, part
+            figs = [n for n in names if n.startswith("word/media/figure")]
+            assert len(figs) == len(kinds) and all(z.read(n) == png for n in figs)
+            paras = _docx_text(z)
+            text = "\n".join(paras)
+            h = rep["header"]
+            assert paras[0] == h["title"] and h["role_line"] in paras and h["meta_line"] in paras and h["subtitle"] in paras
+            for s in rep["sections"]:
+                assert ("Reference appendix" if s["appendix"] else f"{s['number']}. {s['title']}") in paras, s["id"]
+            figure_blocks = [b for s in rep["sections"] for b in s["blocks"] if b["type"] == "figure"]
+            assert all(f"Figure {b['n']}: {b['caption']}" in paras for b in figure_blocks)
+            tables = [b for s in rep["sections"] for b in s["blocks"] if b["type"] == "table"]
+            assert all(f"Table {b['letter']}. {b['title']}" in paras for b in tables)
+            doc = z.read("word/document.xml").decode("utf-8")
+            assert doc.count("<w:tbl>") >= len(tables) and "<w:cantSplit/>" in doc and "<w:tblHeader/>" in doc
+            assert 'w:fill="EDEDED"' in doc and 'w:w="12240" w:h="15840"' in doc and 'w:left="1080"' in doc
+            assert doc.count("<w:drawing>") == len(kinds) and "<w:titlePg/>" in doc
+            rels = z.read("word/_rels/document.xml.rels").decode("utf-8")
+            assert all(f'Target="media/{n.split("/")[-1]}"' in rels for n in figs)
+            for n in ("word/footer1.xml", "word/footer2.xml"):
+                footer = z.read(n).decode("utf-8")
+                assert " PAGE " in footer and " NUMPAGES " in footer and 'w:fldCharType="begin"' in footer and "<w:b/>" in footer
+                assert 'w:jc w:val="right"' in footer and "Page " in footer
+            hd, hf = z.read("word/header1.xml").decode("utf-8"), z.read("word/header2.xml").decode("utf-8")
+            assert h["title"] in hd and h["role"] in hd and "<w:drawing>" in hd and "<w:drawing>" in hf and h["title"] not in hf
+            assert "Times New Roman" in z.read("word/styles.xml").decode("utf-8")
+        rep = env.report("pm", with_notes=False)
+        z, names = _docx_parts(build_docx(rep))                                  # no figures: captions only
+        assert not [n for n in names if n.startswith("word/media/figure")] and "word/media/vtlogo.png" in names
+        assert any(p.startswith("Figure 1: ") for p in _docx_text(z))
+        z, names = _docx_parts(build_docx(rep, {"package": b"not a png", "zzz": png}))   # a bad or unknown figure is ignored
+        assert not [n for n in names if n.startswith("word/media/figure")]
+        notes = env.report("pm")                                                  # note blocks are italic paragraphs
+        doc = _docx_parts(build_docx(notes))[0].read("word/document.xml").decode("utf-8")
+        assert "<w:i/>" in doc and "Mock summary for the pm reader" in doc
+
+
+def test_docx_escapes_text_and_keeps_a_template_error_visible():
+    from sysml_agents.report_docx import build_docx
+    rep = {"header": {"title": "A & B <C>", "subtitle": 'Say "hi"', "role_line": "Prepared for the X", "role": "X & Y",
+                      "meta_line": "m", "model_name": "n"},
+           "checks": {"template_error": "template error in pm.md.j2, line 3: <oops>"},
+           "sections": [{"id": "summary", "number": 1, "title": "T & <U>", "appendix": False, "blocks": [
+               {"type": "text", "prov": "template", "text": "a < b & c > d \x01 end"},
+               {"type": "list", "prov": "template", "items": ["one & two", "three"]},
+               {"type": "figure", "prov": "parser", "kind": "package", "n": 1, "caption": "cap <1>", "alt": ""},
+               {"type": "table", "prov": "parser", "id": "x", "letter": "A", "title": "Tab",
+                "tables": [{"columns": ["a", "b"], "rows": [["x < y", ""], ["only one"]]}]}]}]}
+    z, _ = _docx_parts(build_docx(rep, {"package": _tiny_png(1, 1)}))
+    paras = _docx_text(z)
+    assert paras[0] == "A & B <C>" and "1. T & <U>" in paras and "a < b & c > d  end" in paras and "one & two" in paras
+    assert "Figure 1: cap <1>" in paras and "template error in pm.md.j2, line 3: <oops>" in paras
+    assert "x < y" in paras and "only one" in paras and any(p.endswith("Tab") for p in paras)
+    z, names = _docx_parts(build_docx({"header": {}, "sections": []}))             # an empty report still builds
+    assert "word/document.xml" in names
+
+
+def test_docx_figures_keep_their_aspect_ratio_and_fit_the_page():
+    import re as _re
+    from sysml_agents.report_docx import build_docx
+    rep = {"header": {"title": "t"}, "sections": [{"id": "s", "number": 1, "title": "S", "appendix": False, "blocks": [
+        {"type": "figure", "prov": "parser", "kind": "wide", "n": 1, "caption": "w", "alt": ""},
+        {"type": "figure", "prov": "parser", "kind": "tall", "n": 2, "caption": "t", "alt": ""},
+        {"type": "figure", "prov": "parser", "kind": "small", "n": 3, "caption": "s", "alt": ""}]}]}
+    z, _ = _docx_parts(build_docx(rep, {"wide": _tiny_png(2800, 1400), "tall": _tiny_png(500, 2000), "small": _tiny_png(96, 48)}))
+    doc = z.read("word/document.xml").decode("utf-8")
+    sizes = [(int(a), int(b)) for a, b in _re.findall(r'<wp:extent cx="(\d+)" cy="(\d+)"/>', doc)]
+    assert sizes[0] == (7 * 914400, 3 * 914400 + 457200)                          # 7 in wide, 2:1
+    assert sizes[1][1] <= 8 * 914400 and abs(sizes[1][0] / sizes[1][1] - 0.25) < 0.01
+    assert sizes[2] == (914400, 457200)                                           # small ones stay small
+    assert doc.count("<w:keepNext/>") >= 3
+
+
+def test_server_docx_endpoint_returns_a_word_file_with_the_decoded_figures():
+    import base64
+    import io
+    import zipfile
+    from fastapi import HTTPException
+    from sysml_agents.report_docx import DOCX_TYPE
+    from sysml_agents.server import DocxReq, create_app, decode_figures
+    png = _tiny_png(4, 2)
+    url = "data:image/png;base64," + base64.b64encode(png).decode()
+    with _ReportEnv(FROTHER, "milk_frother.sysml") as env:
+        ep = {r.path: r.endpoint for r in create_app(env.cfg).routes if hasattr(r, "endpoint")}
+        base = env.client.n_calls + env.vclient.n_calls
+        res = asyncio.run(ep["/api/report/docx"](DocxReq(key=env.final["key"], role="pm", figures={"package": url, "trace": url})))
+        assert res.status_code == 200 and res.media_type == DOCX_TYPE == "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+        assert res.headers["content-disposition"] == 'attachment; filename="milk_frother_pm.docx"'
+        z, names = _docx_parts(res.body)
+        assert len([n for n in names if n.startswith("word/media/figure")]) == 2
+        assert any(p == "Milk Frother System Model" for p in _docx_text(z))
+        assert env.client.n_calls + env.vclient.n_calls == base                    # notes are off: no model call
+        res = asyncio.run(ep["/api/report/docx"](DocxReq(key=env.final["key"], role="se")))   # figures are optional
+        assert res.status_code == 200 and res.headers["content-disposition"].endswith('milk_frother_se.docx"')
+        assert not [n for n in zipfile.ZipFile(io.BytesIO(res.body)).namelist() if n.startswith("word/media/figure")]
+        for bad in (DocxReq(key="nope", role="pm"), DocxReq(key=env.final["key"], role="cook")):
+            try:
+                asyncio.run(ep["/api/report/docx"](bad))
+                raise AssertionError("expected an HTTPException")
+            except HTTPException as e:
+                assert e.status_code == (404 if bad.key == "nope" else 400)
+    many = {f"k{i}": url for i in range(20)}
+    assert list(decode_figures(many)) == [f"k{i}" for i in range(12)]              # at most 12
+    big = "data:image/png;base64," + base64.b64encode(png + b"\x00" * (5 * 1024 * 1024)).decode()
+    mixed = {"ok": url, "bare": base64.b64encode(png).decode(), "text": "data:image/png;base64," + base64.b64encode(b"hello").decode(),
+             "garbage": "data:image/png;base64,@@@@", "big": big, "num": 5}
+    assert set(decode_figures(mixed)) == {"ok", "bare"} and decode_figures(mixed)["ok"] == png
+    assert decode_figures(None) == {}
+
+
+def test_cli_report_flags_notes_and_docx():
+    import argparse
+    import sys
+    sys.path.insert(0, HERE)
+    import run_sysml
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as d:
+        cfg = SysmlConfig(backend="mock", cache_dir=d, results_dir=d).resolve()
+        path = os.path.join(HERE, "examples", "milk_frother.sysml")
+        run_sysml.report_command(cfg, argparse.Namespace(file=path, role="pm", out=os.path.join(d, "a"), notes=False, docx=True), FROTHER)
+        base = os.path.join(d, "a", "milk_frother_pm")
+        js = json.load(open(base + ".json", encoding="utf-8"))
+        assert js["usage"]["model_calls"] == 0 and js["trust"]["notes_present"] is False
+        z, names = _docx_parts(open(base + ".docx", "rb").read())
+        assert not [n for n in names if n.startswith("word/media/figure")] and js["header"]["title"] in _docx_text(z)
+        run_sysml.report_command(cfg, argparse.Namespace(file=path, role="pm", out=os.path.join(d, "b"), notes=True, docx=False), FROTHER)
+        js = json.load(open(os.path.join(d, "b", "milk_frother_pm.json"), encoding="utf-8"))
+        assert js["trust"]["notes_present"] is True and not os.path.exists(os.path.join(d, "b", "milk_frother_pm.docx"))
+        assert "written by the model" in js["header"]["line"]
 
 
 if __name__ == "__main__":

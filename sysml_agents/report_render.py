@@ -74,6 +74,11 @@ def cell(s) -> str:
     return str(s).replace("|", "\\|").replace("\r", " ").replace("\n", " ")
 
 
+def titlecase(s) -> str:
+    """First letter of every word upper case, the rest untouched (so "UAV" and "OverTemp" keep their capitals)."""
+    return re.sub(r"(?<![\w'])([a-z])", lambda m: m.group(1).upper(), str(s))
+
+
 def attr(s) -> str:
     return str(s).replace('"', "'").replace("\r", " ").replace("\n", " ")
 
@@ -120,6 +125,15 @@ class Tracker:
             raise KeyError(f"appendix table '{tid}' is not in set_appendix([...])")
         return chr(65 + self.appendix.index(tid))
 
+    def label_counts(self):
+        """How many of the labels named so far come from each source (the About table reads this at its end)."""
+        out = {"override": 0, "model": 0, "rule": 0}
+        for eid in self.order:
+            e = self.entities.get(eid)
+            if e:
+                out[e["source"]] += 1
+        return out
+
     def used_terms(self):
         return list(self.terms)
 
@@ -137,7 +151,7 @@ def make_env(template_dir=None) -> SandboxedEnvironment:
     env = SandboxedEnvironment(loader=FileSystemLoader(template_dir or TEMPLATE_DIR), undefined=StrictUndefined,
                                autoescape=False, trim_blocks=True, lstrip_blocks=True)
     env.globals.update(num=num, count=count, words=words, of=of, join_and=join_and)
-    env.filters.update(cap=cap, sentence=sentence, quote=quote, cell=cell, attr=attr)
+    env.filters.update(cap=cap, sentence=sentence, quote=quote, cell=cell, attr=attr, titlecase=titlecase)
     return env
 
 
@@ -166,6 +180,30 @@ def render(facts, role, template_dir=None):
 
 
 # ---- the intermediate format -----------------------------------------------------------------------------------
+
+FRONT_SUBTITLE = "Summary of the SysML v2 model: what it defines and what is still open"
+
+
+def default_front(facts) -> dict:
+    """The title block texts a template would give with its stock wording. Used when a template has no `m.front` call."""
+    soi, model = facts.get("soi"), facts.get("model") or {}
+    name = soi["plain"] if soi else model.get("plain", "") or "model"
+    return {"title": titlecase(name) + (" System Model" if soi else ""), "subtitle": FRONT_SUBTITLE,
+            "prepared_for": "Prepared for the " + titlecase(facts.get("audience", ""))}
+
+
+def parse_front(text, facts) -> dict:
+    """The title block from the `<!--@front ...-->` marker of the rendered text; stock wording for anything missing."""
+    front = default_front(facts)
+    for line in text.replace(chr(13) + chr(10), chr(10)).split(chr(10)):
+        m = _MARKER.match(line.strip())
+        if m and m.group(1) == "front":
+            for k, v in _ATTR.findall(m.group(2)):
+                if v.strip():
+                    front[k] = " ".join(v.split())
+            break
+    return front
+
 
 def _cells(line):
     inner = line.strip()[1:-1] if line.strip().endswith("|") else line.strip()[1:]
@@ -226,6 +264,8 @@ def parse_report(text, tracker) -> list:
                 st["sec"] = {"id": attrs.get("id", ""), "title": attrs.get("title", ""), "blocks": []}
                 sections.append(st["sec"])
                 st["pending"] = None
+            elif kind == "front":
+                pass                                               # the title block; read by parse_front
             elif st["sec"] is None:
                 raise TemplateError(f"the marker '{kind}' comes before the first section marker")
             elif kind == "static":

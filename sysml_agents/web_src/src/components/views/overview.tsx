@@ -3,7 +3,7 @@ import { ArrowRight, ChevronDown, ChevronRight } from "lucide-react"
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible"
 import { Notice, Ref, Refs, SectionTitle, Severity } from "@/components/bits"
 import { useApp } from "@/lib/app-context"
-import { PILLARS, plural, short } from "@/lib/sysml"
+import { PILLARS, plain, plural, short } from "@/lib/sysml"
 import { cn } from "@/lib/utils"
 import type { Finding, Json } from "@/types"
 
@@ -27,7 +27,7 @@ function StepRow({ steps, label, empty }: { steps: Step[]; label: string; empty:
                 {label} {i + 1}
                 <ChevronDown aria-hidden className={cn("size-3.5 text-muted-foreground transition-transform duration-150 ease-out", open === i && "rotate-180")} />
               </span>
-              <span className="line-clamp-2 text-[13px] leading-snug [overflow-wrap:anywhere]">{s.summary}</span>
+              <span className="line-clamp-2 text-[13px] leading-snug [overflow-wrap:anywhere]">{plain(s.summary)}</span>
             </button>
             {i < steps.length - 1 && <ArrowRight aria-hidden className="mx-1 size-4 shrink-0 self-center text-muted-foreground" />}
           </li>
@@ -37,8 +37,8 @@ function StepRow({ steps, label, empty }: { steps: Step[]; label: string; empty:
         {cur && (
           <div className="rise mt-2 border bg-muted/30 p-3 text-sm">
             <div className="mb-1 font-mono text-[10.5px] font-semibold uppercase tracking-wider text-primary">{label} {open! + 1}</div>
-            <p>{cur.summary}</p>
-            {cur.detail && <p className="mt-1 text-muted-foreground">{cur.detail}</p>}
+            <p>{plain(cur.summary)}</p>
+            {cur.detail && <p className="mt-1 text-muted-foreground">{plain(cur.detail)}</p>}
             {!!cur.ids?.length && <div className="mt-1"><Refs ids={cur.ids} /></div>}
           </div>
         )}
@@ -53,7 +53,7 @@ function FindingRow({ f }: { f: Finding }) {
     <div className="flex gap-3 border-b py-2.5 last:border-b-0">
       <Severity level={f.severity} />
       <div className="min-w-0 text-sm">
-        {f.text}
+        {plain(f.text)}
         <span className="ml-2 font-mono text-[10.5px] text-muted-foreground">{f.source}</span>
         <div><Refs ids={f.ids} /></div>
       </div>
@@ -93,8 +93,8 @@ export function OverviewView() {
               {soi.name || short(soi.id) || "System of interest"}
               {elements[soi.id] && <Ref id={soi.id} label={elements[soi.id].kind} />}
             </h2>
-            <p className="text-sm text-muted-foreground">{soi.purpose}</p>
-            <p className="mt-2 text-sm">{syn.overview}</p>
+            <p className="text-sm text-muted-foreground">{plain(soi.purpose)}</p>
+            <p className="mt-2 text-sm">{plain(syn.overview)}</p>
           </div>
         </div>
 
@@ -135,7 +135,7 @@ export function OverviewView() {
               </CollapsibleTrigger>
               <CollapsibleContent className="border-t px-4 py-3">
                 <dl className={cn("grid grid-cols-[minmax(0,10rem)_minmax(0,1fr)] gap-x-4 gap-y-2 text-sm [overflow-wrap:anywhere]")}>
-                  {syn.glossary.map((g: Json) => (<><dt key={g.term} className="font-medium">{g.term}</dt><dd className="text-muted-foreground">{g.definition}</dd></>))}
+                  {syn.glossary.map((g: Json) => (<><dt key={g.term} className="font-medium">{g.term}</dt><dd className="text-muted-foreground">{plain(g.definition)}</dd></>))}
                 </dl>
               </CollapsibleContent>
             </Collapsible>

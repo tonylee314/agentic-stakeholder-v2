@@ -7,6 +7,7 @@ import { Skeleton } from "@/components/ui/skeleton"
 import { Textarea } from "@/components/ui/textarea"
 import { Empty, Ref, Refs, SectionTitle } from "@/components/bits"
 import { FactCheckPanel } from "@/components/fact-check"
+import { LlmProgress } from "@/components/llm-progress"
 import type { Answer } from "@/hooks/use-guide"
 import { useApp } from "@/lib/app-context"
 import { AGENT_STYLE, PILLARS, renderMarkdown, short } from "@/lib/sysml"
@@ -89,8 +90,8 @@ function AnswerCard({ a, ask }: { a: Answer; ask: (question: string) => void }) 
   if (a.pending) return (
     <div className="border p-3" aria-busy>{head}
       <Skeleton className="my-2 h-3.5" /><Skeleton className="my-2 h-3.5 w-4/5" /><Skeleton className="my-2 h-3.5 w-3/5" />
-      <p className="text-xs text-muted-foreground">Thinking, then fact-checking the answer against the file. This usually takes
-        10 to 40 seconds; repeated questions answer instantly.</p>
+      <LlmProgress kind="answer" label="Thinking, then fact-checking against the file" />
+      <p className="mt-1.5 text-xs text-muted-foreground">The estimate comes from your earlier questions. Repeated questions answer instantly.</p>
     </div>
   )
   if (a.error || !a.res) return (

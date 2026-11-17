@@ -45,6 +45,7 @@ class SysmlConfig:
     claim_check: bool = True                 # fact-check every Guide answer (+1 call per answer)
     run_timeout_s: float = 900.0             # hard limit on one analysis; stops redos when reached
     run_max_calls: int = 24                  # model-call budget for one analysis (clean run uses 6)
+    report_notes: bool = False               # Final Report: add the short model-written notes (2 calls per role)
 
     # ---- paths / server ----------------------------------------------------------
     cache_dir: str = os.path.join(ROOT, "cache_sysml")
@@ -111,6 +112,7 @@ def load_config(env_file: str | None = None) -> SysmlConfig:
     c.claim_check = _env("CLAIM_CHECK", "1") not in ("0", "false", "False")
     c.run_timeout_s = float(_env("RUN_TIMEOUT_S", c.run_timeout_s))
     c.run_max_calls = int(_env("RUN_MAX_CALLS", c.run_max_calls))
+    c.report_notes = _env("SYSML_REPORT_NOTES", "").strip().lower() in ("1", "true", "yes")
     c.host = _env("HOST", c.host)
     c.port = int(_env("PORT", c.port))
     return c.resolve()

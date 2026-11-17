@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react"
+import { recordSeconds } from "@/lib/eta"
 import { api, forget, short, store } from "@/lib/sysml"
 import type { ExplainResult, Persona } from "@/types"
 
@@ -45,11 +46,13 @@ export function useGuide(key: string | null) {
     setT((t) => [{ id, label, role, focus, pending: true }, ...t])
     setBusy(true)
     const done = (p: Partial<Answer>) => setT((t) => t.map((a) => (a.id === id ? { ...a, ...p, pending: false } : a)))
+    const t0 = Date.now()
     try {
       const res = await api<ExplainResult>("/api/explain", {
         method: "POST", headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ key, role, focus_id: focus ?? null, question: question ?? null }),
       })
+      if (!res.cached) recordSeconds("answer", (Date.now() - t0) / 1000)       // feeds the progress bar's estimate
       done({ res })
     } catch (e) {
       done({ error: (e as Error).message })

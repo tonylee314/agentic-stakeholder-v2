@@ -129,6 +129,17 @@ the {{ n(x) }}{% if x.is_system %} as a whole{% endif %}
 {%- endmacro -%}
 
 
+{#- ================================================================ title block -->
+
+  front(title, subtitle, prepared_for)   the title block at the top of the document and the running header of the
+                                         Word file. Call it once at the top of each role template, before the first
+                                         section. The three texts are plain text; double quotes are turned into single quotes.
+-#}
+{%- macro front(title, subtitle, prepared_for) -%}
+{{ "\n" }}<!--@front title="{{ title|attr }}" subtitle="{{ subtitle|attr }}" prepared_for="{{ prepared_for|attr }}"-->{{ "\n" }}
+{%- endmacro -%}
+
+
 {#- =================================================================== figures -->
 
   fig_ref(kind)   "Figure 3". Numbers are given in the order figures are first referred to or placed.
@@ -235,10 +246,10 @@ Give the attributes units ({{ of(gs[0].total - gs[0].count, gs[0].total) }} {{ w
 | {{ key }} | {{ TERMS[key]|cell }} |
 {% endfor %}
 
-| Plain name | Technical name | Kind | Source of the plain name |
-|---|---|---|---|
+| Plain name | Technical name | Kind |
+|---|---|---|
 {% for l in tracker.mentioned_labels() %}
-| {{ l.plain|cell }} | {{ l.name|cell }} | {{ l.kind_plain|cell }} | {{ {"override": "researcher", "model": "model", "rule": "name rule"}[l.source] }} |
+| {{ l.plain|cell }} | {{ l.name|cell }} | {{ l.kind_plain|cell }} |
 {% endfor %}
 {% endcall %}
 {%- endmacro -%}
@@ -251,7 +262,10 @@ Give the attributes units ({{ of(gs[0].total - gs[0].count, gs[0].total) }} {{ w
 | Built from | the parser, with no model call, for every count, list, figure and table |
 | Analysis checks passed | {{ of(trust.pillars_validated|length, 4) }} ({{ join_and(trust.pillars_validated) or "none" }}) |
 | Parser warnings | {{ trust.parser_warnings }} |
-| Plain names | {{ trust.labels.override }} set by the researcher, {{ trust.labels.model }} proposed by the model, {{ trust.labels.rule }} split from the technical name |
-| Text written by the model | {% if trust.notes_present %}{{ count(trust.note_count, "note") }}, marked "written by the model"; fact check: {% if trust.fact_check.error %}unavailable{% else %}{{ of(trust.fact_check.supported, trust.fact_check.total) }} claims supported{% endif %}{% else %}none in this report{% endif %} |
+{% set lc = tracker.label_counts() %}
+| Plain names | {{ lc.override }} set by the researcher, {{ lc.model }} proposed by the model, {{ lc.rule }} split from the technical name |
+{% if trust.notes_present %}
+| Text written by the model | {{ count(trust.note_count, "note") }}, marked "written by the model"; fact check: {% if trust.fact_check.error %}unavailable{% else %}{{ of(trust.fact_check.supported, trust.fact_check.total) }} claims supported{% endif %} |
+{% endif %}
 {% endcall %}
 {%- endmacro -%}

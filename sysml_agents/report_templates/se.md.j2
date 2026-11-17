@@ -8,6 +8,9 @@
 {% import "_macros.j2" as m with context %}
 {{ tracker.set_appendix(["requirements", "connections", "parts", "equations", "modes", "quality", "open_points", "not_in_model", "names", "about"]) }}
 
+{{ m.front((soi.plain|titlecase ~ " System Model") if soi else (model.plain|titlecase),
+           "Summary of the SysML v2 model: what it defines and what is still open",
+           "Prepared for the " ~ audience|titlecase) }}
 
 {{ m.section("summary", "Executive summary and model organization") }}
 

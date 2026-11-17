@@ -14,9 +14,11 @@ As of 2026-11-16. Read this first when resuming. How the system works: [ARCHITEC
   fallback lists in `personas.py` still hold the version 1 ids.
 - **Models:** the hosted API works with `gpt-oss-120b` pillars and a `claude-on-arc` validator. `claude-on-arc` also works as a pillar
   model (all agents passed). The cluster path (Qwen2.5-14B under `ai4mbse`) is in [ARC_SETUP.md](ARC_SETUP.md).
-- **Final Report:** version 2 backend done 2026-11-16 (templates, `report_facts.py`, `report_names.py`, `report_render.py`, `report_figures.py`;
-  `POST /api/report` and `python run_sysml.py report` return the version 2 JSON). The UI for version 2 is in progress: the built UI
-  (`sysml_agents/web`, from the 2026-11-15 sources) still expects the version 1 JSON and does not show version 2 yet.
+- **Final report:** version 3 backend done 2026-11-16 ([REPORT_SPEC.md](REPORT_SPEC.md)). No model-written text by default (with a complete
+  names file: 0 calls, identical every run); `SYSML_REPORT_NOTES=1` or `--notes` turns on the notes and their fact check for the RQ1
+  test. Title block, names table without a source column, Word export (`report_docx.py`, `POST /api/report/docx`, `--docx`).
+  10 new offline tests. **UI part in progress, checked later:** the whitepaper-style sheet, print rules and "Download Word" button
+  are being built and are not verified. Until the UI is rebuilt, the built UI (`sysml_agents/web`) does not match version 3.
 - **Experience level:** removed everywhere on 2026-11-15. The Python side has one `READER_BASELINE` (`/api/explain` ignores a `level`
   field; `/api/personas` returns `levels: []`) and the top bar has only the "I am a" menu.
 
@@ -41,15 +43,22 @@ As of 2026-11-16. Read this first when resuming. How the system works: [ARCHITEC
 8. **Final report, ids in the body:** table rows carry an "Open in Inspector" column built from each row's `ids` (the backend gives ids per
    row, not per cell). Text blocks carry ids too, but only the "About this report" table shows them as buttons; the numbered next
    actions do not. Decide whether the next actions should open the Inspector.
-9. **Final report, first open costs model calls:** a report is requested when its tab first shows for an audience, so opening a new analysis
-   on a real model starts that audience's calls (version 2: 2 per audience with a complete names file, plus one shared plain-name call per
-   model without one). Items 7 and 8 describe the built version 1 UI and must be rechecked after the version 2 rebuild.
+9. **Final report, first open costs model calls:** a report is requested when its tab first shows for an audience. Version 3 with notes off
+   makes no call with a complete names file (one shared plain-name call per model without one); with notes on, 2 per audience.
+   Items 7 and 8 describe the built version 1 UI and must be rechecked after the UI rebuild.
 10. **Quiz fit with the version 2 report (researcher decides):** checked 2026-11-16, see "Quiz fit with the version 2 report" in
-    [STUDY_PROTOCOL.md](STUDY_PROTOCOL.md) section 3. Of 30 questions, 26 are answerable from the report body. Not answerable from the
-    project manager report: questions 1, 5 and 8 (the requirement-limit values; the report carries no limits). Mechanical engineer
+    [STUDY_PROTOCOL.md](STUDY_PROTOCOL.md) section 3. Of 30 questions, 29 are answerable from the report body. Project manager questions 1, 5 and 8 (the
+    requirement-limit values) became answerable on 2026-11-16, when the report started to state each limit. Mechanical engineer
     question 10 was weak and is now in the body (the template names the port type); systems engineer question 7 is answerable only
-    from appendix table C and Figure 4. `study_sets/` is unchanged. Replace the three project manager questions or tell participants
-    to use the Requirements tab, then redraw with a new recorded seed if any question changes.
+    from appendix table C and Figure 4. `study_sets/` is unchanged. The researcher decides whether to keep project manager questions 1, 5
+    and 8, then redraws with a new recorded seed if any question changes.
+
+11. **Final Report version 3, checks for the researcher.** Open one .docx in Word and one printed PDF and confirm the layout (margins,
+    table header shading, captions, logo, running header, footer). The UI build is pending verification. The footer total shows
+    "of 1" in viewers that never recalculate the page-count field (Word recalculates). RQ1 notes need a run with the switch on
+    (`--notes`), since the default reports hold none. Notes are off by default because of two observations from the first real
+    run: the model-written lead had a long technical path and one wrong package count ("seven packages" where the parser finds six
+    including the root), and the fact check summary does not keep per-claim flags.
 
 ## Planned next (approved)
 
@@ -86,6 +95,12 @@ which is the bug fixed in the fourth session. With the pillars' own model as val
 were caught but the wrong Jug description was missed. Keep `claude-on-arc` as validator.
 
 ## Changelog
+
+- **2026-11-16 (Final Report version 3):** model-written notes are off by default (`SYSML_REPORT_NOTES`, `--notes`); with notes on, `A::B::C`
+  paths in notes are replaced by plain names (`checks.paths_replaced`). Title block (`front` macro, header fields `title`, `subtitle`,
+  `role_line`, `role`, `meta_line`); header line and About table mention notes only when they exist; the names table lost its source
+  column. Word export `report_docx.py` (adapted from the MIT-licensed nathan-whitepaper skill), `POST /api/report/docx`, `--docx`.
+  10 new tests. Docs and the three samples in `docs/report_samples/` updated. UI part in progress, checked later.
 
 - **2026-11-16 (study documents for Final Report version 2):** `STUDY_PROTOCOL.md` describes the version 2 report, has the RQ1 measures on
   the version 2 fields, a debrief question on figures, two new limitations and the quiz-fit tables. Personas' `report_sections` and the

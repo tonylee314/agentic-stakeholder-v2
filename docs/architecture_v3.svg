@@ -1,0 +1,241 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 900" width="1600" height="900" font-family="Arial, Helvetica, sans-serif">
+  <title>SysML Lens: agentic architecture</title>
+  <desc>A SysML v2 file is parsed without a model into ground-truth facts. Four pillar agents analyze it in parallel, pass an automatic check and a validator agent, and a synthesizer merges the validated results. The stakeholder then gets a Final Report, model views, a quiz and an on-demand guide, each checked against the parser facts.</desc>
+  <defs>
+    <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#333"/></marker>
+    <marker id="ao" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#E5751F"/></marker>
+    <marker id="ag" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#75787B"/></marker>
+  </defs>
+  <rect width="1600" height="900" fill="#FFFFFF"/>
+
+  <!-- title -->
+  <rect x="0" y="0" width="1600" height="8" fill="#861F41"/>
+  <text x="40" y="52" font-size="30" font-weight="700" fill="#861F41">SysML Lens: agentic architecture</text>
+  <text x="40" y="80" font-size="15" fill="#333">A fixed agent workflow: 4 pillar agents + 1 validator + 1 synthesizer. A clean analysis is 6 model calls. The parser, not a model, is the ground truth.</text>
+
+  <!-- band labels -->
+  <text x="40" y="122" font-size="13" font-weight="700" fill="#75787B" letter-spacing="1.5">A · ANALYZE THE MODEL ONCE (per uploaded file, then saved)</text>
+  <text x="312" y="514" font-size="13" font-weight="700" fill="#75787B" letter-spacing="1.5">B · EXPLAIN IT TO EACH STAKEHOLDER</text>
+
+  <!-- step labels -->
+  <g font-size="12" font-weight="700" fill="#861F41">
+    <text x="105" y="176" text-anchor="middle">INPUT</text>
+    <text x="295" y="176" text-anchor="middle">1 · PARSE</text>
+    <text x="535" y="140" text-anchor="middle">2 · ANALYZE (in parallel)</text>
+    <text x="775" y="176" text-anchor="middle">3 · GATE 1</text>
+    <text x="1010" y="176" text-anchor="middle">4 · GATE 2</text>
+    <text x="1255" y="176" text-anchor="middle">5 · SYNTHESIZE</text>
+    <text x="1480" y="176" text-anchor="middle">SAVED</text>
+  </g>
+
+  <!-- input -->
+  <rect x="40" y="190" width="130" height="140" fill="#FFFFFF" stroke="#333" stroke-width="1.5"/>
+  <text x="105" y="250" font-size="16" font-weight="700" text-anchor="middle" fill="#111">.sysml file</text>
+  <text x="105" y="272" font-size="13" text-anchor="middle" fill="#333">SysML v2 text</text>
+
+  <!-- parser -->
+  <rect x="210" y="190" width="170" height="140" fill="#F2F2F2" stroke="#75787B" stroke-width="1.5"/>
+  <text x="295" y="222" font-size="16" font-weight="700" text-anchor="middle" fill="#111">Parser</text>
+  <text x="295" y="244" font-size="13" text-anchor="middle" fill="#333">no model call</text>
+  <text x="295" y="272" font-size="13" text-anchor="middle" fill="#333">index of every element</text>
+  <text x="295" y="289" font-size="13" text-anchor="middle" fill="#333">and relation</text>
+  <text x="295" y="315" font-size="13" font-weight="700" text-anchor="middle" fill="#111">= ground truth</text>
+
+  <!-- pillar agents -->
+  <g>
+    <rect x="430" y="150" width="210" height="46" fill="#F5E6EB" stroke="#861F41" stroke-width="1.5"/>
+    <rect x="430" y="205" width="210" height="46" fill="#F5E6EB" stroke="#861F41" stroke-width="1.5"/>
+    <rect x="430" y="260" width="210" height="46" fill="#F5E6EB" stroke="#861F41" stroke-width="1.5"/>
+    <rect x="430" y="315" width="210" height="46" fill="#F5E6EB" stroke="#861F41" stroke-width="1.5"/>
+    <g text-anchor="middle" fill="#111">
+      <text x="535" y="169" font-size="14" font-weight="700">Requirements agent</text>
+      <text x="535" y="186" font-size="12" fill="#333">satisfy / verify trace</text>
+      <text x="535" y="224" font-size="14" font-weight="700">Structure agent</text>
+      <text x="535" y="241" font-size="12" fill="#333">parts · ports · equations</text>
+      <text x="535" y="279" font-size="14" font-weight="700">Behavior agent</text>
+      <text x="535" y="296" font-size="12" fill="#333">use cases · steps · modes</text>
+      <text x="535" y="334" font-size="14" font-weight="700">Packages agent</text>
+      <text x="535" y="351" font-size="12" fill="#333">organization · reading order</text>
+    </g>
+  </g>
+
+  <!-- gate 1 -->
+  <rect x="690" y="190" width="170" height="140" fill="#F2F2F2" stroke="#E5751F" stroke-width="2.5"/>
+  <text x="775" y="220" font-size="16" font-weight="700" text-anchor="middle" fill="#111">Automatic check</text>
+  <text x="775" y="240" font-size="13" text-anchor="middle" fill="#333">no model call</text>
+  <text x="775" y="266" font-size="13" text-anchor="middle" fill="#333">cited ids exist in the file</text>
+  <text x="775" y="283" font-size="13" text-anchor="middle" fill="#333">key elements covered</text>
+  <text x="775" y="300" font-size="13" text-anchor="middle" fill="#333">fields filled</text>
+  <text x="775" y="320" font-size="13" font-weight="700" text-anchor="middle" fill="#111">score ≥ 0.8 to pass</text>
+
+  <!-- gate 2 validator -->
+  <rect x="910" y="190" width="200" height="140" fill="#F5E6EB" stroke="#E5751F" stroke-width="2.5"/>
+  <text x="1010" y="220" font-size="16" font-weight="700" text-anchor="middle" fill="#111">Validator agent</text>
+  <text x="1010" y="240" font-size="13" text-anchor="middle" fill="#333">1 call, a different model</text>
+  <text x="1010" y="266" font-size="13" text-anchor="middle" fill="#333">reads the source next to all</text>
+  <text x="1010" y="283" font-size="13" text-anchor="middle" fill="#333">four outputs; rejects claims</text>
+  <text x="1010" y="300" font-size="13" text-anchor="middle" fill="#333">the file does not support</text>
+  <text x="1010" y="320" font-size="12" text-anchor="middle" fill="#333">parser overrules it on relations</text>
+
+  <!-- synthesizer -->
+  <rect x="1160" y="190" width="190" height="140" fill="#F5E6EB" stroke="#861F41" stroke-width="1.5"/>
+  <text x="1255" y="222" font-size="16" font-weight="700" text-anchor="middle" fill="#111">Synthesizer agent</text>
+  <text x="1255" y="244" font-size="13" text-anchor="middle" fill="#333">1 call</text>
+  <text x="1255" y="272" font-size="13" text-anchor="middle" fill="#333">merges only the</text>
+  <text x="1255" y="289" font-size="13" text-anchor="middle" fill="#333">validated pillars</text>
+  <text x="1255" y="306" font-size="13" text-anchor="middle" fill="#333">+ the original file</text>
+
+  <!-- saved analysis -->
+  <rect x="1400" y="190" width="160" height="140" fill="#FFFFFF" stroke="#333" stroke-width="1.5"/>
+  <text x="1480" y="232" font-size="16" font-weight="700" text-anchor="middle" fill="#111">Saved analysis</text>
+  <text x="1480" y="258" font-size="13" text-anchor="middle" fill="#333">validated pillars</text>
+  <text x="1480" y="275" font-size="13" text-anchor="middle" fill="#333">+ synthesis</text>
+  <text x="1480" y="301" font-size="12" text-anchor="middle" fill="#333">same file reloads at once</text>
+
+  <!-- main flow arrows -->
+  <g stroke="#333" stroke-width="1.8" fill="none" marker-end="url(#a)">
+    <path d="M170 260H208"/>
+    <path d="M380 260H405V173H428"/>
+    <path d="M405 228H428"/>
+    <path d="M405 260V283H428"/>
+    <path d="M405 283V338H428"/>
+    <path d="M640 173H665V260H688"/>
+    <path d="M860 260H908"/>
+    <path d="M1110 260H1158"/>
+    <path d="M1350 260H1398"/>
+  </g>
+  <g stroke="#333" stroke-width="1.8" fill="none">
+    <path d="M640 228H665"/><path d="M640 283H665"/><path d="M640 338H665V260"/>
+  </g>
+
+  <!-- redo loops -->
+  <g stroke="#E5751F" stroke-width="1.8" fill="none" stroke-dasharray="6 4" marker-end="url(#ao)">
+    <path d="M775 330V390H560V363"/>
+    <path d="M1010 330V428H500V363"/>
+  </g>
+  <rect x="580" y="380" width="176" height="20" fill="#FFFFFF"/>
+  <text x="668" y="395" font-size="12" text-anchor="middle" fill="#B3560F">fail: redo that pillar with feedback</text>
+  <rect x="566" y="418" width="424" height="20" fill="#FFFFFF"/>
+  <text x="778" y="433" font-size="12" text-anchor="middle" fill="#B3560F">major error: redo that pillar with the validator's notes (at most 2 redos)</text>
+
+  <!-- parser facts bus -->
+  <g stroke="#75787B" stroke-width="2" fill="none">
+    <path d="M295 478H1200"/>
+  </g>
+  <g stroke="#75787B" stroke-width="2" fill="none" marker-end="url(#ag)">
+    <path d="M295 330V538"/>
+    <path d="M660 478V538"/>
+    <path d="M955 478V538"/>
+    <path d="M1200 478V538"/>
+  </g>
+  <rect x="318" y="452" width="330" height="20" fill="#FFFFFF"/>
+  <text x="322" y="467" font-size="12" font-weight="700" fill="#4D4F52">parser facts feed every output and every check below</text>
+
+  <!-- saved analysis to guide -->
+  <path d="M1480 330V538" stroke="#333" stroke-width="1.8" fill="none" marker-end="url(#a)"/>
+  <rect x="1392" y="440" width="176" height="20" fill="#FFFFFF"/>
+  <text x="1480" y="455" font-size="12" text-anchor="middle" fill="#333">validated analysis only</text>
+
+  <!-- band B boxes -->
+  <!-- final report -->
+  <rect x="40" y="540" width="460" height="280" fill="#FFFFFF" stroke="#333" stroke-width="1.5"/>
+  <rect x="40" y="540" width="460" height="34" fill="#861F41"/>
+  <text x="56" y="563" font-size="16" font-weight="700" fill="#FFFFFF">Final Report, one per role</text>
+  <rect x="58" y="592" width="128" height="62" fill="#F2F2F2" stroke="#75787B" stroke-width="1.2"/>
+  <text x="122" y="618" font-size="13" font-weight="700" text-anchor="middle" fill="#111">Facts dictionary</text>
+  <text x="122" y="636" font-size="12" text-anchor="middle" fill="#333">from the parser</text>
+  <rect x="206" y="592" width="128" height="62" fill="#F2F2F2" stroke="#75787B" stroke-width="1.2"/>
+  <text x="270" y="612" font-size="13" font-weight="700" text-anchor="middle" fill="#111">Role template</text>
+  <text x="270" y="629" font-size="12" text-anchor="middle" fill="#333">order and depth</text>
+  <text x="270" y="645" font-size="12" text-anchor="middle" fill="#333">per role, editable</text>
+  <rect x="354" y="592" width="128" height="62" fill="#FFFFFF" stroke="#333" stroke-width="1.2"/>
+  <text x="418" y="612" font-size="13" font-weight="700" text-anchor="middle" fill="#111">Report</text>
+  <text x="418" y="629" font-size="12" text-anchor="middle" fill="#333">screen · PDF</text>
+  <text x="418" y="645" font-size="12" text-anchor="middle" fill="#333">Word · Markdown</text>
+  <g stroke="#333" stroke-width="1.5" fill="none" marker-end="url(#a)"><path d="M186 623H204"/><path d="M334 623H352"/></g>
+  <g font-size="13" fill="#333">
+    <text x="58" y="684">Six sections with a figure each, plus open points and an appendix.</text>
+    <text x="58" y="704">Plain names from a researcher-reviewed file: "overheating (OverTemp)".</text>
+    <text x="58" y="732" font-weight="700" fill="#111">Default: 0 model calls. Every sentence is template text + parser facts.</text>
+    <text x="58" y="760">Optional switch for the faithfulness test: 1 model call writes short</text>
+    <text x="58" y="777">notes, then a claim-by-claim fact check on the validator model.</text>
+    <text x="58" y="805" fill="#4D4F52">Says "the model states" and "the model does not state".</text>
+  </g>
+
+  <!-- model views -->
+  <rect x="530" y="540" width="260" height="280" fill="#FFFFFF" stroke="#333" stroke-width="1.5"/>
+  <rect x="530" y="540" width="260" height="34" fill="#75787B"/>
+  <text x="546" y="563" font-size="16" font-weight="700" fill="#FFFFFF">Model views</text>
+  <g font-size="13" fill="#333">
+    <text x="546" y="600" font-weight="700" fill="#111">No model call: drawn from parser data</text>
+    <text x="546" y="626">Structure: parts, connections</text>
+    <text x="546" y="646">Requirements: trace table, graph</text>
+    <text x="546" y="666">Behavior: modes, steps, use cases</text>
+    <text x="546" y="686">Packages · Source · Inspector</text>
+    <text x="546" y="716" font-weight="700" fill="#111">Rule checks on the parsed model</text>
+    <text x="546" y="736">requirements nothing satisfies,</text>
+    <text x="546" y="753">open ports, dead-end states</text>
+    <text x="546" y="783">Overview tab shows the</text>
+    <text x="546" y="800">synthesizer's summary.</text>
+  </g>
+
+  <!-- quiz -->
+  <rect x="820" y="540" width="270" height="280" fill="#FFFFFF" stroke="#333" stroke-width="1.5"/>
+  <rect x="820" y="540" width="270" height="34" fill="#75787B"/>
+  <text x="836" y="563" font-size="16" font-weight="700" fill="#FFFFFF">Understanding quiz</text>
+  <g font-size="13" fill="#333">
+    <text x="836" y="600" font-weight="700" fill="#111">No model call: built by the parser</text>
+    <text x="836" y="626">Questions with exact answers:</text>
+    <text x="836" y="646">what satisfies a requirement, what</text>
+    <text x="836" y="663">connects to a port, what triggers</text>
+    <text x="836" y="680">a mode change.</text>
+    <text x="836" y="708">Some have the right answer "the</text>
+    <text x="836" y="725">model does not specify this".</text>
+    <text x="836" y="755">Used in the study before and after</text>
+    <text x="836" y="772">(comprehension and accuracy).</text>
+    <text x="836" y="800" fill="#4D4F52">Optional: 1 call explains an answer.</text>
+  </g>
+
+  <!-- guide -->
+  <rect x="1120" y="540" width="440" height="280" fill="#FFFFFF" stroke="#333" stroke-width="1.5"/>
+  <rect x="1120" y="540" width="440" height="34" fill="#861F41"/>
+  <text x="1136" y="563" font-size="16" font-weight="700" fill="#FFFFFF">Stakeholder guide, on demand</text>
+  <rect x="1138" y="592" width="118" height="62" fill="#FFFFFF" stroke="#333" stroke-width="1.2"/>
+  <text x="1197" y="612" font-size="13" font-weight="700" text-anchor="middle" fill="#111">Question</text>
+  <text x="1197" y="629" font-size="12" text-anchor="middle" fill="#333">+ role persona</text>
+  <text x="1197" y="645" font-size="12" text-anchor="middle" fill="#333">(ME · PM · SE)</text>
+  <rect x="1276" y="592" width="124" height="62" fill="#F5E6EB" stroke="#861F41" stroke-width="1.5"/>
+  <text x="1338" y="612" font-size="13" font-weight="700" text-anchor="middle" fill="#111">Explain agent</text>
+  <text x="1338" y="629" font-size="12" text-anchor="middle" fill="#333">1 call, answer</text>
+  <text x="1338" y="645" font-size="12" text-anchor="middle" fill="#333">written for the role</text>
+  <rect x="1420" y="592" width="124" height="62" fill="#F5E6EB" stroke="#E5751F" stroke-width="2.5"/>
+  <text x="1482" y="612" font-size="13" font-weight="700" text-anchor="middle" fill="#111">Fact-check agent</text>
+  <text x="1482" y="629" font-size="12" text-anchor="middle" fill="#333">1 call, claim by</text>
+  <text x="1482" y="645" font-size="12" text-anchor="middle" fill="#333">claim vs the file</text>
+  <g stroke="#333" stroke-width="1.5" fill="none" marker-end="url(#a)"><path d="M1256 623H1274"/><path d="M1400 623H1418"/></g>
+  <g font-size="13" fill="#333">
+    <text x="1138" y="684">The answer uses only validated pillars and the original file.</text>
+    <text x="1138" y="712">Each claim is marked supported, contradicted or not in the model;</text>
+    <text x="1138" y="729">the reader sees the score, for example "9 of 11 claims supported".</text>
+    <text x="1138" y="757">Each answer lists what the model does not say, and does not</text>
+    <text x="1138" y="774">fill gaps with typical values.</text>
+    <text x="1138" y="805" fill="#4D4F52">2 model calls per new question; answers are cached.</text>
+  </g>
+
+  <!-- legend -->
+  <g font-size="12" fill="#333">
+    <rect x="40" y="846" width="22" height="16" fill="#F5E6EB" stroke="#861F41" stroke-width="1.5"/>
+    <text x="70" y="859">model agent (LLM call)</text>
+    <rect x="225" y="846" width="22" height="16" fill="#F2F2F2" stroke="#75787B" stroke-width="1.5"/>
+    <text x="255" y="859">code, no model call</text>
+    <rect x="390" y="846" width="22" height="16" fill="#FFFFFF" stroke="#E5751F" stroke-width="2.5"/>
+    <text x="420" y="859">check (gate)</text>
+    <path d="M520 854H560" stroke="#E5751F" stroke-width="1.8" stroke-dasharray="6 4" marker-end="url(#ao)"/>
+    <text x="568" y="859">redo loop</text>
+    <path d="M650 854H690" stroke="#75787B" stroke-width="2" marker-end="url(#ag)"/>
+    <text x="698" y="859">parser facts</text>
+    <text x="1560" y="859" text-anchor="end">Models in our runs (VT ARC): pillars and synthesizer gpt-oss-120b · validator and fact check claude-on-arc</text>
+    <text x="1560" y="880" text-anchor="end">Run budget: 24 pillar + validator calls or 900 s per analysis</text>
+    <text x="40" y="880">Stakeholder roles: mechanical engineer (ME) · project manager (PM) · systems engineer (SE)</text>
+  </g>
+</svg>

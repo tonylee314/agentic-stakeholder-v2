@@ -7,7 +7,7 @@
     python run_sysml.py parse examples/milk_frother.sysml     # parser only, no LLM
     python run_sysml.py analyze FILE --mock          # offline run with the fake LLM
     python run_sysml.py eval FILE --condition text   # verified Q&A vs ground truth (text | views | both | all)
-    python run_sysml.py report FILE --role all       # Final Report per role from a saved analysis (--mock, --out DIR)
+    python run_sysml.py report FILE --role all       # Final Report per role from a saved analysis (--mock, --out DIR, --notes, --docx)
 
 Settings come from .env (copy .env.example).
 """
@@ -22,9 +22,9 @@ from sysml_agents.config import load_config
 
 
 def report_command(cfg, a, text):
-    """Write <name>_<role>.md and .json for a file that `analyze` has already processed (or, with --mock, run the
-    mock analysis first). The text comes from the role templates and costs no model call; the notes, the claim check and (without a complete
-    names file) the plain names are cached model calls."""
+    """Write <name>_<role>.md and .json (and .docx with --docx) for a file that `analyze` has already processed (or, with
+    --mock, run the mock analysis first). The text comes from the role templates and costs no model call; with --notes
+    the notes and the claim check are cached model calls, and without a complete names file so are the plain names."""
     import os
     from sysml_agents.parser import parse_sysml
     from sysml_agents.pipeline import file_key, load_final, make_llm, make_validator_llm, run_pipeline
@@ -43,17 +43,21 @@ def report_command(cfg, a, text):
     os.makedirs(out_dir, exist_ok=True)
     stem = os.path.splitext(os.path.basename(a.file))[0]
     for role in (ROLES if a.role == "all" else [a.role]):
-        rep = build_report(client, vclient, cfg, vcfg, index, final, role)
+        rep = build_report(client, vclient, cfg, vcfg, index, final, role, with_notes=True if getattr(a, "notes", False) else None)
         base = os.path.join(out_dir, f"{stem}_{role}")
         with open(base + ".md", "w", encoding="utf-8") as f:
             f.write(rep["markdown"])
         with open(base + ".json", "w", encoding="utf-8") as f:
             json.dump(rep, f, indent=1)
+        if getattr(a, "docx", False):
+            from sysml_agents.report_docx import build_docx
+            with open(base + ".docx", "wb") as f:
+                f.write(build_docx(rep))
         t = rep["trust"]
         err = rep["checks"]["template_error"] or rep["checks"]["notes_error"]
         print(f"{role:10} fact score {t['fact_check']['fact_score']}  parser share {t['statements']['parser_share']}  "
               f"model calls {rep['usage']['model_calls']}  {('NOTE ' + err) if err else ''}")
-        print(f"           wrote {base}.md and .json")
+        print(f"           wrote {base}.md and .json" + (" and .docx" if getattr(a, "docx", False) else ""))
 
 
 def main():
@@ -65,6 +69,8 @@ def main():
     p.add_argument("--n", type=int, default=30, help="eval: number of questions (stratified by kind)")
     p.add_argument("--role", default="all", choices=["mechanical", "pm", "se", "all"], help="report: which role")
     p.add_argument("--out", help="report: folder for <name>_<role>.md and .json (default: the analysis folder)")
+    p.add_argument("--notes", action="store_true", help="report: add the short notes written by the model (off by default)")
+    p.add_argument("--docx", action="store_true", help="report: also write <name>_<role>.docx (captions only, no figure images)")
     p.add_argument("--mock", action="store_true", help="offline fake LLM (no API key needed)")
     p.add_argument("--fresh", action="store_true", help="ignore a saved result for this file")
     p.add_argument("--threshold", type=float, help="override PASS_THRESHOLD")

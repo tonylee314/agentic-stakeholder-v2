@@ -3,7 +3,8 @@
 @import "shadcn/tailwind.css";
 @import "@fontsource-variable/geist";
 
-@custom-variant dark (&:is(.dark *));
+/* The report sheet is always light, so `dark:` styles never apply inside it. */
+@custom-variant dark (&:is(.dark *):not(:is(.sheet, .sheet *)));
 
 @theme inline {
     --font-heading: var(--font-sans);
@@ -230,20 +231,77 @@
 .md-inline code { font-family: var(--font-mono); font-size: 0.85em; background: var(--muted); padding: 0.05em 0.3em; overflow-wrap: anywhere; }
 .md-inline a { color: var(--primary); text-decoration: underline; text-underline-offset: 2px; }
 
-/* Report figures: two pictures of the same drawing. The light one (white background) is the default, on paper and in the light theme.
-   The dark one replaces it on screen in the dark theme only. */
+/* Report figures: the light picture (white background) is the one shown, because the sheet is always light. The dark picture is kept
+   in the DOM but hidden. */
 .fig-light, .fig-dark { display: block; }
 .fig-dark { display: none; }
-.dark .fig-dark { display: block; }
-.dark .fig-light { display: none; }
+
+/* The Final report tab: Virginia Tech Chicago Maroon, bold, on a pale maroon chip. Maroon text alone is 1.5:1 on the dark card, so the
+   chip carries the contrast (maroon on the chip is 7.8:1) in both themes. */
+.tab-final, .tab-final:hover, .tab-final[data-active] { color: #861F41; font-weight: 700; }
+.tab-final { background: #F6E9EE; border-color: #861F41; }
+.tab-final:hover { background: #EFD6DF; }
+.tab-final[data-active] { background: #F6E9EE; border-color: #861F41; }
+
+/* ---- The report sheet (the "whitepaper" look): US Letter, Times New Roman 10 pt, left aligned, line height 1.15 ----
+   The sheet is light in both themes (the app around it stays dark), like the paper and the Word file. It sets its own light tokens, so
+   everything inside it (links, code, buttons) reads as light. The margins are 0.75 in left and right and 1 in top and bottom on a wide
+   screen, and shrink on a phone. `--sheet-zoom` (set by the report toolbar) scales the whole page; CSS `zoom` changes the layout size,
+   so the page stays one column and text reflows with it. */
+.sheet {
+  color-scheme: light;
+  --background: #fff; --foreground: oklch(0.145 0 0); --card: #fff; --card-foreground: oklch(0.145 0 0);
+  --popover: #fff; --popover-foreground: oklch(0.145 0 0);
+  --primary: #861F41; --primary-foreground: #fff;
+  --secondary: oklch(0.97 0 0); --secondary-foreground: oklch(0.205 0 0);
+  --muted: oklch(0.97 0 0); --muted-foreground: #6B6E71; --accent: oklch(0.97 0 0); --accent-foreground: oklch(0.205 0 0);
+  --border: #D9DADB; --input: #75787B;
+  --sheet-line: color-mix(in oklab, var(--foreground) 60%, transparent);
+  --sheet-fill: #EDEDED;
+  --sheet-pad-x: clamp(1rem, 6vw, 0.75in);
+  --sheet-pad-y: clamp(1.25rem, 6vw, 1in);
+  zoom: var(--sheet-zoom, 1);
+  max-width: 8.5in; margin: 0 auto; min-width: 0;
+  padding: var(--sheet-pad-y) var(--sheet-pad-x);
+  background: var(--card); color: var(--card-foreground);
+  border: 1px solid var(--border);
+  font-family: "Times New Roman", Times, serif; font-size: 10pt; line-height: 1.15; text-align: left;
+  overflow-wrap: anywhere;
+}
+.sheet p { margin: 0 0 10pt; }
+.sheet ul { margin: 0 0 10pt; padding-left: 1.5em; list-style: disc; }
+.sheet li { margin: 0 0 4pt; }
+.sheet code { font-family: var(--font-mono); font-size: 0.9em; background: transparent; padding: 0; }
+.sheet a { color: inherit; text-decoration: underline; text-underline-offset: 2px; }
+.sheet h2, .sheet h3, .sheet h4 { font-family: inherit; line-height: 1.15; break-after: avoid; page-break-after: avoid; }
+.sheet-title { text-align: center; margin-bottom: 8pt; }
+.sheet-title p { margin: 0; font-size: 10pt; }
+.sheet-title h2 { margin: 0 0 4pt; font-size: 18pt; font-weight: 700; }
+.sheet-title .sheet-subtitle { font-style: italic; margin-bottom: 6pt; }
+.sheet-title .sheet-logo { display: block; width: 1.54in; max-width: 60%; height: auto; margin: 0 0 12pt; }
+.sheet .report-section { margin: 0; }
+.sheet .report-section > h3 { margin: 14pt 0 6pt; font-size: 14pt; font-weight: 700; }
+.sheet .report-panel > h4 { margin: 10pt 0 4pt; font-size: 12pt; font-weight: 700; }
+.sheet .report-fold { margin-bottom: 10pt; }
+.sheet-table-scroll { overflow-x: auto; margin: 0 0 10pt; }
+.sheet table { border-collapse: collapse; width: 100%; font-size: 10pt; line-height: 1.15; }
+.sheet th, .sheet td { border: 1px solid var(--sheet-line); padding: 3pt 5pt; vertical-align: top; text-align: left; min-width: 5rem; overflow-wrap: break-word; }
+.sheet th { background: var(--sheet-fill); font-weight: 700; }
+.sheet tr { break-inside: avoid; page-break-inside: avoid; }
+.sheet thead { display: table-header-group; }
+.sheet .report-figure { margin: 10pt 0; text-align: center; break-inside: avoid; page-break-inside: avoid; }
+.sheet .report-figure .fig-frame { border: 1px solid var(--border); max-width: 100%; }
+.sheet .report-figure img { max-width: 100%; }
+.sheet figcaption { margin-top: 4pt; font-style: italic; text-align: center; font-size: 10pt; }
+.report-figure-link { font-family: var(--font-sans); text-align: center; margin-top: 2pt; }
 
 /* ---- Print and "save as PDF": only the Final report, black on white ---- */
+@page { size: 8.5in 11in; margin: 1in 0.75in; }
 @media print {
-  @page { margin: 16mm 14mm; }
   /* Plain page colours in both themes. Both selectors are needed because the dark theme sets its tokens on .dark. */
   :root, .dark {
     --background: #fff; --foreground: #000; --card: #fff; --card-foreground: #000; --popover: #fff; --popover-foreground: #000;
-    --primary: #000; --muted: #fff; --muted-foreground: #333; --border: #8a8a8a; --input: #666;
+    --primary: #000; --muted: #fff; --muted-foreground: #000; --border: #000; --input: #000;
     --success: #000; --warning: #000; --destructive: #000;
   }
   html, body { background: #fff !important; color: #000 !important; }
@@ -255,25 +313,25 @@
   .report-grid { display: block !important; }
   #report-print { color: #000; padding-bottom: 0; }
   #report-print * { color: #000 !important; text-shadow: none !important; box-shadow: none !important; animation: none !important; }
+  /* The page margins come from @page, so the sheet has none of its own */
+  #report-print .sheet { zoom: 1 !important; max-width: none !important; padding: 0 !important; border: 0 !important; background: #fff !important; --sheet-line: #000; --sheet-fill: #EDEDED; overflow: visible; }
+  .sheet-title .sheet-logo { background: none !important; padding: 0 !important; max-width: none !important; }
+  #report-print .sheet th { background: #EDEDED !important; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
   /* Headings stay with the paragraph after them; paragraphs do not leave one or two lines alone */
   #report-print h2, #report-print h3, #report-print h4 { break-after: avoid; page-break-after: avoid; }
   #report-print p, #report-print li { orphans: 3; widows: 3; }
   #report-print .report-section { break-inside: auto; }
   /* A figure and its caption are one block that is never split. Paper always gets the light picture. */
-  #report-print figure { break-inside: avoid; page-break-inside: avoid; margin: 1rem 0 !important; }
+  #report-print figure { break-inside: avoid; page-break-inside: avoid; }
   #report-print .fig-light { display: block !important; }
   #report-print .fig-dark { display: none !important; }
   #report-print figure img { max-width: 100% !important; height: auto !important; }
-  #report-print figure > div:first-child > div { border: 0 !important; }
+  #report-print figure .fig-frame { border: 0 !important; }
   /* Appendix: every table open, header repeats on each page, a row never splits */
-  #report-print .report-panel { border: 0 !important; margin-top: 0.75rem; }
-  #report-print .report-panel > h4 { break-after: avoid; }
-  #report-print .report-panel [data-slot="collapsible-content"] { border: 0 !important; padding: 0.25rem 0 0 !important; }
+  #report-print .report-panel [data-slot="collapsible-content"] { border: 0 !important; padding: 0 !important; }
   #report-print [data-slot="table-container"] { overflow: visible !important; }
-  #report-print table { width: 100% !important; table-layout: auto; }
-  #report-print thead { display: table-header-group; }
-  #report-print tr { break-inside: avoid; page-break-inside: avoid; border-bottom: 1px solid #8a8a8a !important; }
-  #report-print th, #report-print td { min-width: 0 !important; max-width: none !important; overflow-wrap: anywhere; }
+  #report-print table { width: 100% !important; }
+  #report-print th, #report-print td { min-width: 0 !important; max-width: none !important; overflow-wrap: anywhere; border-color: #000 !important; }
   .skeleton, [data-slot="skeleton"] { display: none !important; }
 }
 

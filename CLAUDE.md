@@ -11,7 +11,8 @@ Research questions: **RQ1** can an agentic system generate faithful, role-specif
 - **Never print or commit `.env`.** It holds API keys and is git-ignored. Read `.env.example` for key names.
 - **Run everything from the inner folder.** Two nested folders share the name `frother_gabm-v0.5-arc-full`; the inner one holds `run_sysml.py`.
 - **No real ARC model calls without the user's go-ahead.** Test with `python run_sysml.py serve --mock` and `python test_sysml_agents.py`
-  (offline, temporary folders). `compare_audiences.py`, `run_model_variant.py`, `run_sysml.py eval` and `run_sysml.py report` without `--mock` call real models.
+  (offline, temporary folders). `compare_audiences.py`, `run_model_variant.py` and `run_sysml.py eval` call real models. `run_sysml.py report` without `--mock` calls real models only
+  when notes are on (`SYSML_REPORT_NOTES=1` or `--notes`) or the plain-names file for the model is missing (one names call); with notes off and a complete names file it makes no call.
 - **UI source is `sysml_agents/web_src`; the built output `sysml_agents/web` is committed.** After a UI change run
   `cd sysml_agents/web_src && npm run build` so `web/` matches the source. Other UI notes: [sysml_agents/web_src/README.md](sysml_agents/web_src/README.md).
 - **The shadcn `nova` preset is on Base UI, not Radix.** Custom triggers take the `render` prop, not `asChild`; toggle groups take `value` as an
@@ -33,10 +34,11 @@ Research questions: **RQ1** can an agentic system generate faithful, role-specif
 - `pipeline.py`: parallel pillars, validator rounds, selective redo, run budget, saved results, `events.jsonl`.
 - `prompting.py`: shared system message and file prefix. `views_text.py`: text views for agents. `views.py`: GUI graph and table data, rule checks.
 - `claims.py`: claim-by-claim fact check of Guide answers. `evalset.py`: questions with exact answers, quiz options. `evaluate.py`: eval harness.
-- `report.py`: the per-role Final Report: parser helpers, the short model notes and their checks, `build_report`, Markdown export (contract: `docs/REPORT_SPEC.md`).
+- `report.py`: the per-role Final Report: parser helpers, the optional short model notes and their checks (setting `report_notes`, env `SYSML_REPORT_NOTES`, off by default), `build_report`, Markdown export (contract: `docs/REPORT_SPEC.md`).
   `report_facts.py`: the facts dictionary the templates read (no model call). `report_names.py`: plain names (override file, one model call, rule).
   `report_render.py`: sandboxed Jinja2, the `tracker`, the parser of the rendered text. `report_figures.py`: the figure graphs.
-  `report_templates/`: one editable template per role, `_macros.j2`, `names/<model>.json` and a README (the sentences live here, not in Python).
+  `report_docx.py`: the Word export (`POST /api/report/docx`, `run_sysml.py report --docx`).
+  `report_templates/`: one editable template per role, `_macros.j2`, `names/<model>.json`, `assets/` (logo) and a README (the sentences and the title block live here, not in Python).
 - `quiz_explain.py`: the Quiz's one optional model call. `personas.py` and `personas/*.md`: audiences and explanation guidance.
 - `mock.py`: offline fake model. `server.py`: FastAPI and Server-Sent Events, serves `web/`.
 - `compare_audiences.py`, `run_model_variant.py`, `build_comparison_docs.py`: comparison runs and the documents built from them.
