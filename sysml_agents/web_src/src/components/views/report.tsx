@@ -1,5 +1,5 @@
 import { useEffect, useState, type CSSProperties } from "react"
-import { ChevronDown, ChevronRight, FileText, Loader2, Printer, Upload, ZoomIn, ZoomOut } from "lucide-react"
+import { ArrowUp, ChevronDown, ChevronRight, FileText, Loader2, Printer, Upload, ZoomIn, ZoomOut } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible"
@@ -303,12 +303,33 @@ function PrintHeader({ title, role }: { title: string; role: string }) {
   return <style data-no-print>{css}</style>
 }
 
+/** The report scrolls the whole page, so this button follows the window scroll (the side panel has its own). */
+function BackToTop() {
+  const [shown, setShown] = useState(false)
+  useEffect(() => {
+    const onScroll = () => setShown(window.scrollY > 480)
+    onScroll()
+    window.addEventListener("scroll", onScroll, { passive: true })
+    return () => window.removeEventListener("scroll", onScroll)
+  }, [])
+  if (!shown) return null
+  return (
+    <div data-no-print className="pointer-events-none fixed bottom-5 right-5 z-20">
+      <Button type="button" size="sm" className="pointer-events-auto shadow-md" aria-label="Back to the top of the report"
+        onClick={() => window.scrollTo({ top: 0, behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" })}>
+        <ArrowUp data-icon="inline-start" />Back to top
+      </Button>
+    </div>
+  )
+}
+
 export function ReportView({ state, audience, onRetry }: { state: ReportState; audience: string; onRetry: () => void }) {
   const report = state.status === "ready" ? state.report : null
   const toc = report ? tocOf(report) : []
   const zoom = useZoom()
   return (
     <div className="@container">
+      <BackToTop />
       <Toolbar report={report} toc={toc} zoom={zoom} />
       <div className="report-grid grid gap-6 @3xl:grid-cols-[11rem_minmax(0,1fr)]">
         {report && <Contents toc={toc} />}
