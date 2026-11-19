@@ -11,6 +11,11 @@
 
 {%- set SYS = soi.plain if soi else "system" -%}
 
+{#- How long a list may get in the executive summary before it gives a count instead: SHORT for lists of requirements,
+    connections, ports and values; LONG for parts, modes and steps. -#}
+{%- set SHORT = 6 -%}
+{%- set LONG = 10 -%}
+
 {#- SysML terms. Each definition is a whole clause, so it reads well after any form of the term. -#}
 {%- set TERMS = {
   "package": "a package is a folder that groups model elements",
@@ -64,6 +69,25 @@
 {%- macro nn(xs, noun="", article="", conj="and") -%}
 {%- for x in xs -%}
 {{ article ~ " " if article else "" }}{{ n(x, noun) }}{% if loop.revindex == 2 %} {{ conj }} {% elif not loop.last %}, {% endif %}
+{%- endfor -%}
+{%- endmacro -%}
+
+{#- pn(p): names a part usage and, on its first mention in a section, the definition when its name differs from the usage name.
+  "power base (base, defined as PowerBase)", "whisk (defined as MagneticWhisk)", and just "jug" when the definition is Jug.
+  pp(list, article, conj) joins several, like nn. -#}
+{%- macro pn(p, noun="") -%}
+{%- set first = tracker.first_mention(p.id) -%}
+{%- set d = p.definition if p.definition is defined else none -%}
+{%- set sys = p.is_system if p.is_system is defined else false -%}
+{%- set show_name = first and p.plain|lower != p.name|lower -%}
+{%- set show_def = first and d and not sys and d.id != p.id and d.name|lower != p.name|lower -%}
+{%- if show_def -%}{%- set _ = tracker.first_mention(d.id) -%}{%- endif -%}
+{{ p.plain }}{{ " " ~ noun if noun else "" }}{% if show_name or show_def %} ({{ p.name if show_name else "" }}{{ ", " if show_name and show_def else "" }}{{ "defined as " ~ d.name if show_def else "" }}){% endif %}
+{%- endmacro -%}
+
+{%- macro pp(xs, article="", conj="and") -%}
+{%- for x in xs -%}
+{{ article ~ " " if article else "" }}{{ pn(x) }}{% if loop.revindex == 2 %} {{ conj }} {% elif not loop.last %}, {% endif %}
 {%- endfor -%}
 {%- endmacro -%}
 
@@ -137,6 +161,111 @@ the {{ n(x) }}{% if x.is_system %} as a whole{% endif %}
 -#}
 {%- macro front(title, subtitle, prepared_for) -%}
 {{ "\n" }}<!--@front title="{{ title|attr }}" subtitle="{{ subtitle|attr }}" prepared_for="{{ prepared_for|attr }}"-->{{ "\n" }}
+{%- endmacro -%}
+
+
+{#- ============================================================ executive summary pieces -->
+
+  Shared sentences for section 1 of the three role templates. Each one is built from facts only and reads well for any model.
+  values_state()       how many design values are filled in, whether attributes carry units, whether a limit can be checked
+  limits(r)            "the minimum volume ratio (minVolumeRatio) at 2.0" for the limits of one requirement
+  trace(r)             what the model links to one requirement, as a predicate: "is linked by a satisfy link to ... and has ..."
+  conn_line(c, typed)  one connection, port to port, with what it carries (typed=True adds the port definition)
+  flow_line(f)         one flow of an item between two parts
+  open_port_line(o)    one port that connects to nothing
+  eq_line(e)           one equation: inputs, result, which inputs are tied to design values
+  gap_clause(rank, gs), open_points(gaps)   the largest gaps, as statements, with the closing sentence about gaps
+-#}
+{%- macro values_state() -%}
+{%- if counts.design_attributes -%}
+It fills in {{ of(counts.design_values, counts.design_attributes) }} design values{% if counts.attributes and not counts.attributes_with_units %} and no attribute carries a unit{% endif %}{% if counts.limit_checks and not counts.limit_checks_computable %}, so no requirement limit can be checked against the design{% endif %}.
+{%- else -%}
+It names no design values.
+{%- endif -%}
+{%- if counts.limit_checks_computable -%}
+{{ " " }}{{ of(counts.limit_checks_computable, counts.limit_checks)|cap }} requirement limits can be checked against a design value; the analysis section gives the results.
+{%- endif -%}
+{%- endmacro -%}
+
+{%- macro limits(r) -%}
+{%- for l in r.limits -%}
+the {{ n(l) }} at {{ l.value }}{{ " " ~ l.unit if l.unit else "" }}{% if loop.revindex == 2 %} and {% elif not loop.last %}, {% endif %}
+{%- endfor -%}
+{%- endmacro -%}
+
+{%- macro trace(r) -%}
+{%- if r.has_design and r.verified -%}
+is linked by a satisfy link to {{ who_list(r.satisfied_by) }} and has the verification case {{ nn(r.verified_by) }}
+{%- elif r.has_design -%}
+is linked by a satisfy link to {{ who_list(r.satisfied_by) }} but has no verification case
+{%- elif r.verified -%}
+has the verification case {{ nn(r.verified_by) }} but is linked to no design element
+{%- else -%}
+is linked to no design element and has no verification case
+{%- endif -%}
+{%- endmacro -%}
+
+{%- macro end(port, part) -%}
+{%- if port.id == part.id -%}the {{ pn(part) }}{%- else -%}the {{ n(port) }} of the {{ pn(part) }}{%- endif -%}
+{%- endmacro -%}
+
+{%- macro conn_line(c, typed=False) -%}
+{%- if c.named -%}The {{ n(c) }} joins{%- else -%}An unnamed connection joins{%- endif %} {{ end(c.from_port, c.from_part) }} to {{ end(c.to_port, c.to_part) }}
+{%- if typed and c.port_def.kind == "port def" -%}, using the {{ n(c.port_def) }}{% if c.carries %}, which carries {{ nn(c.carries) }}{% endif %}
+{%- elif c.carries %} and carries {{ nn(c.carries) }}{% endif -%}.
+{%- endmacro -%}
+
+{%- macro flow_line(f) -%}
+{{ n(f.item)|cap }} flows directly from the {{ pn(f.from_part) }} to the {{ pn(f.to_part) }}{% if f.carries %}, and the model gives it {{ count(f.carries|length, "attribute") }}, {{ nn(f.carries) }}{% endif %}.
+{%- endmacro -%}
+
+{%- macro open_port_line(o) -%}
+The {{ n(o) }} on the {{ pn(o.owner) }}{% if o.carries %}, which {{ "takes in" if o.carries[0].direction == "in" else "gives out" if o.carries[0].direction == "out" else "carries" }} {{ nn(o.carries) }},{% endif %} is not connected to anything in the model.
+{%- endmacro -%}
+
+{%- macro eq_line(e) -%}
+The {{ n(e) }} {% if e.inputs %}takes {{ nn(e.inputs) }} as {{ words(e.inputs|length, "its input", "inputs") }}{% else %}has no inputs{% endif %}{% if e.output %} and gives the {{ n(e.output) }}{% endif %}.
+{%- if e.inputs -%}
+{{ " " }}{% if e.unbound|length == e.inputs|length %}{{ "Its input is not" if e.inputs|length == 1 else "None of its inputs is" }} tied to a design value.
+{%- elif e.unbound %}{{ of(e.unbound|length, e.inputs|length)|cap }} inputs {{ words(e.unbound|length, "is", "are") }} not tied to a design value.
+{%- else %}{{ "Its input is" if e.inputs|length == 1 else "All its inputs are" }} tied to a design value.{% endif %}
+{%- endif -%}
+{%- for b in e.bound -%}
+{{ " " }}Its {{ n(b.param) }} is tied to the {{ n(b.attribute) }}, which {% if b.attribute.has_value %}is {{ value(b.attribute) }}{% else %}has no value in the model{% endif %}.
+{%- endfor -%}
+{%- endmacro -%}
+
+{%- macro gap_clause(rank, gs) -%}
+{%- set ents = gs|map(attribute="entities")|sum(start=[]) -%}
+{%- set many = ents|length > SHORT -%}
+{%- if rank == 1 -%}
+no design element is linked to {{ (num(ents|length) ~ " requirements") if many else nn(ents, "requirement", "the") }}
+{%- elif rank == 2 -%}
+no verification case checks {{ (num(ents|length) ~ " requirements") if many else nn(ents, "requirement", "the") }}
+{%- elif rank == 3 and many -%}
+{{ num(ents|length) }} ports are not connected to anything inside the model
+{%- elif rank == 3 -%}
+{% for p in ents %}the {{ n(p) }} on the {{ pn(p.owner) }}{% if loop.revindex == 2 %} and {% elif not loop.last %}, {% endif %}{% endfor %} {{ words(ents|length, "is", "are") }} not connected to anything inside the model
+{%- elif rank == 4 -%}
+the inputs of {{ (num(ents|length) ~ " equations") if many else nn(ents, "", "the") }} are not tied to design values
+{%- elif rank == 5 and many -%}
+no step or mode is assigned to a part
+{%- elif rank == 5 -%}
+the model assigns {{ nn(ents, "", "the") }} to no part
+{%- elif rank == 6 -%}
+{{ of(gs[0].count, gs[0].total) }} design {{ words(gs[0].count, "value is", "values are") }} empty
+{%- else -%}
+{{ of(gs[0].count, gs[0].total) }} {{ words(gs[0].count, "attribute has", "attributes have") }} no unit stated
+{%- endif -%}
+{%- endmacro -%}
+
+{%- macro open_points(gaps) -%}
+{%- set groups = (gaps|groupby("rank")|list)[:3] -%}
+{%- if groups -%}
+{{ "The largest gap is" if groups|length == 1 else "The largest gaps are" }}: {% for rank, gs in groups %}{{ gap_clause(rank, gs) }}{% if groups|length > 2 and loop.revindex == 2 %}; and {% elif not loop.last %}; {% endif %}{% endfor %}. These are gaps in the model, not a risk assessment.
+{%- else -%}
+The parser found no model gaps of the kinds it checks.
+{%- endif -%}
 {%- endmacro -%}
 
 

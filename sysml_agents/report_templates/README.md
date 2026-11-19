@@ -50,6 +50,11 @@ first time the element appears in a section, for example "overheating (OverTemp)
 operating modes with `m.q(...)`, which adds single quotes: 'heating'. Write a SysML term with `m.term("port")`; the sentence prints the term only, and the "Terms" table in the appendix
 lists its definition from `TERMS` in `_macros.j2`. A term you never wrap in `m.term` is not listed.
 
+Name a part with `m.pn(p)` (or a list of parts with `m.pp(parts, "the")`). It works like `m.n`, and on the first mention in a
+section it also gives the definition when the definition name differs from the usage name: "power base (base, defined as
+PowerBase)", "whisk (defined as MagneticWhisk)", and just "jug" when the definition is `Jug`. Use it where a section first
+names a part.
+
 Counts have helpers so the grammar stays right whatever the model holds: `count(n, "equation")` gives "two equations" or
 "no equations", `of(3, 4)` gives "3 of 4", and `words(n, "is", "are")` picks the form that agrees with n.
 
@@ -63,7 +68,16 @@ lines with one space. A marker such as `{{ m.fixed() }}` or `{{ m.figure("modes"
 
 Each section starts with a line like `{{ m.section("context", "Operational context and stakeholder needs") }}` and runs to
 the next such line. Cut the whole block and paste it where you want it. The report numbers the sections in the order
-they appear, and figure numbers follow the order too. Keep `open_points` before `appendix`.
+they appear, and figure numbers follow the order too. Keep `open_points` before `appendix`. The last body section is
+`organization` ("Model organization": the package paragraph and the package figure); the reference appendix holds tables
+only, so a figure placed there is not shown on screen.
+
+Section 1 (the executive summary) points at later sections by number ("Section 4 describes ..."). The list `order` near the
+top of each template (`{% set order = [...] %}`) must match the order of the `m.section` lines; the tests check it. When you
+move a section, change the list too. The shared sentences of section 1 (design values, a requirement's links, one connection,
+one equation, the largest gaps) are macros at the end of `_macros.j2`: `values_state`, `limits`, `trace`, `conn_line`,
+`flow_line`, `open_port_line`, `eq_line`, `open_points`. A long list in section 1 turns into a count above `SHORT` (6) or
+`LONG` (10), both set at the top of `_macros.j2`.
 
 ## Change the depth of a section
 

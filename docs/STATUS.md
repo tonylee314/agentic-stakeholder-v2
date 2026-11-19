@@ -1,11 +1,11 @@
 # SysML Lens: status
 
-As of 2026-11-18. Read this first when resuming. How the system works: [ARCHITECTURE.md](ARCHITECTURE.md). Setup: [README.md](../README.md).
+As of 2026-11-19. Read this first when resuming. How the system works: [ARCHITECTURE.md](ARCHITECTURE.md). Setup: [README.md](../README.md).
 
 ## Current state
 
 - **Pipeline:** parser, four pillar agents, validator, synthesizer, selective redo, saved results and the stakeholder guide all work.
-  The 97 offline tests in `test_sysml_agents.py` pass (checked 2026-11-17).
+  The 107 offline tests in `test_sysml_agents.py` pass (checked 2026-11-19).
 - **GUI:** React + shadcn/ui, built output committed. Earlier sessions checked it in a browser against the mock backend: upload, live
   progress, every view that existed then (Structure, Requirements, Behavior and Packages, now replaced by the Diagrams tab), Inspector,
   Guide, fact-check panel, assumptions block, the full quiz flow, theme toggle, confirm-on-new-file, reopening a result from the URL,
@@ -29,7 +29,9 @@ As of 2026-11-18. Read this first when resuming. How the system works: [ARCHITEC
 - **Final report:** version 3 backend done 2026-11-16 ([REPORT_SPEC.md](REPORT_SPEC.md)). No model-written text by default (with a complete
   names file: 0 calls, identical every run); `SYSML_REPORT_NOTES=1` or `--notes` turns on the notes and their fact check for the RQ1
   test. Title block, names table without a source column, Word export (`report_docx.py`, `POST /api/report/docx`, `--docx`).
-  10 new offline tests. **UI part in progress, checked later:** the whitepaper-style sheet, print rules and "Download Word" button
+  10 new offline tests. Section 1 of every role report is now a detailed executive summary and the package figure is the last
+  figure, in a new last body section "Model organization" (2026-11-19, backend and templates done; the built UI is not rechecked for it).
+  **UI part in progress, checked later:** the whitepaper-style sheet, print rules and "Download Word" button
   are being built and are not verified. Until the UI is rebuilt, the built UI (`sysml_agents/web`) does not match version 3.
 - **Experience level:** removed everywhere on 2026-11-15. The Python side has one `READER_BASELINE` (`/api/explain` ignores a `level`
   field; `/api/personas` returns `levels: []`) and the top bar has only the "I am a" menu.
@@ -59,12 +61,13 @@ As of 2026-11-18. Read this first when resuming. How the system works: [ARCHITEC
 9. **Final report, first open costs model calls:** a report is requested when its tab first shows for an audience. Version 3 with notes off
    makes no call with a complete names file (one shared plain-name call per model without one); with notes on, 2 per audience.
    Items 7 and 8 describe the built version 1 UI and must be rechecked after the UI rebuild.
-10. **Quiz fit with the version 2 report (researcher decides):** checked 2026-11-16, see "Quiz fit with the version 2 report" in
-    [STUDY_PROTOCOL.md](STUDY_PROTOCOL.md) section 3. Of 30 questions, 29 are answerable from the report body. Project manager questions 1, 5 and 8 (the
-    requirement-limit values) became answerable on 2026-11-16, when the report started to state each limit. Mechanical engineer
-    question 10 was weak and is now in the body (the template names the port type); systems engineer question 7 is answerable only
-    from appendix table C and Figure 4. `study_sets/` is unchanged. The researcher decides whether to keep project manager questions 1, 5
-    and 8, then redraws with a new recorded seed if any question changes.
+10. **Quiz fit with the version 3 report (researcher decides):** re-checked 2026-11-19 against the executive-summary reports, see
+    "Quiz fit with the version 3 report (executive summary)" in [STUDY_PROTOCOL.md](STUDY_PROTOCOL.md) section 3. The totals are unchanged: of 30
+    questions, 29 are answerable from the report body, and systems engineer question 7 only from appendix table C, the names table and Figure 3.
+    Nothing got worse. Section 1 alone states 25 of the 30 answers (mechanical engineer 6 of 10, project manager 10 of 10, systems engineer
+    9 of 10), so a participant who reads only the executive summary can answer most of the quiz; this is recorded as limitation 7. Project manager
+    questions 1, 5 and 8 (the requirement-limit values) are answerable from the body and from section 1. `study_sets/` is unchanged. The
+    researcher decides whether to keep project manager questions 1, 5 and 8, then redraws with a new recorded seed if any question changes.
 
 11. **Final Report version 3, checks for the researcher.** Open one .docx in Word and one printed PDF and confirm the layout (margins,
     table header shading, captions, logo, running header, footer). The UI build is pending verification. The footer total shows
@@ -119,6 +122,16 @@ which is the bug fixed in the fourth session. With the pillars' own model as val
 were caught but the wrong Jug description was missed. Keep `claude-on-arc` as validator.
 
 ## Changelog
+
+- **2026-11-19 (Final Report: executive summary, docs):** section 1 of all three role reports is now "Executive summary" (detailed prose: bottom
+  line, findings for the role, what each later section covers, largest gaps; no sentence about the report or the file; parts named with their
+  definition, "power base (base, defined as PowerBase)"). The package paragraph and figure moved to a new last body section 8, "Model
+  organization" (they cannot sit in the appendix, because `Appendix()` in `report.tsx` renders only tables), so the package figure is now the
+  last figure (Figure 6, 7 and 8 for project manager, mechanical engineer and systems engineer). The project manager body is about 1,290 words
+  and the test limit is 1,400 words (the 900-word target is dropped). New shared macros in `_macros.j2`. `REPORT_SPEC.md`, the templates README,
+  the three samples, the quiz-fit tables in `STUDY_PROTOCOL.md` (version 3, executive summary: 29 of 30 in the body, no question worse) and
+  `ARCHITECTURE.md` updated. 107 offline tests pass. Also repaired five rows of the facts table in `REPORT_SPEC.md` (`parts`, `connections`, `flows`,
+  `modes`, `equations`) and four rows of its appendix table that held figure text. Not committed; the built UI was not rechecked.
 
 - **2026-11-18 (study baseline changed, docs only):** the "before" condition of the pilot is now the SysML Lens Diagrams tab only (nine
   diagram types in Cameo notation, the frother has eight), with the Overview tab and the side panel closed, in place of a Cameo model.

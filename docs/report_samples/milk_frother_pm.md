@@ -4,23 +4,29 @@
 
 Prepared for the Project Manager
 
-SysML Lens · milk_frother.sysml · Nov 16, 2026
+SysML Lens · milk_frother.sysml · Nov 19, 2026
 
 Built from the model file.
 
-## 1. Executive summary and model organization
+## 1. Executive summary
 
-This report summarizes the model of the milk frother (MilkFrother), written in SysML v2 text in the file milk_frother.sysml. The model defines four requirements, four main parts, three links between those parts, four operating modes and two equations. It fills in 1 of 11 design values, so it cannot show whether any requirement limit is met.
+The model describes the milk frother (MilkFrother), which is made of four main parts: the power base (base, defined as PowerBase), the jug, the whisk (defined as MagneticWhisk) and the lid. It holds four requirements: 3 of 4 are linked to a design element by a satisfy link, and 1 of 4 has a verification case. It fills in 1 of 11 design values and no attribute carries a unit, so no requirement limit can be checked against the design.
 
-Figure 1 shows the five packages of the model and the number of elements in each: requirements, structure, engineering analysis (Parametrics), behavior and traceability.
+The froth quality requirement (frothQuality) states: “Milk shall be frothed to at least double its volume.” It sets the minimum volume ratio (minVolumeRatio) at 2.0. It is linked by a satisfy link to the milk frother as a whole and has the verification case froth test (FrothTest). The cycle time requirement (cycleTime) requires: “A full frothing cycle shall complete within 120 s.” It sets the maximum cycle time (maxCycleTime) at 120.0. It is linked by a satisfy link to the milk frother as a whole but has no verification case.
 
-*Figure 1: How the model is organized into packages (package diagram).*
+According to the surface temperature requirement (surfaceTemp), “Outer surface temperature shall stay below 45 C for safe handling.” It sets the maximum surface temperature (maxSurfaceTemp) at 45.0. It is linked by a satisfy link to the lid but has no verification case. The ease of cleaning requirement (cleanability) states: “The jug and whisk shall be removable for washing.” It is linked to no design element and has no verification case. The model records which verification case checks a requirement, not the result of that check.
+
+The model holds no planning data: it states no schedule, costs, risk ratings, work breakdown structure or interface approval status. It also has no stated mass properties or margins. Trends would need a second version of the model.
+
+Section 2 sets out each requirement with its statement, limit and links, and shows which have no design element or no verification case. Section 3 says who uses the system and for what: one actor and two use cases. Section 4 describes the four main parts and what passes between the parts, and says which port is not connected inside the model. Section 5 gives the four steps in order and the four operating modes, and notes that the model assigns none of this behavior to a part. Section 6 covers the two equations and notes that 1 of 2 is tied to a design value, and it says whether any requirement limit can be checked against the design. Section 7 lists the open points in the order of the model's gap ranking, and the planning data the model lacks. Section 8 shows how the model is organized into five packages. The reference appendix holds the tables behind these sections.
+
+The largest gaps are: no design element is linked to the ease of cleaning requirement; no verification case checks the cycle time requirement and the surface temperature requirement; and the mains power inlet (mainsIn) on the power base is not connected to anything inside the model. These are gaps in the model, not a risk assessment.
 
 ## 2. Requirements and traceability
 
-The model holds four requirements. 3 of 4 are linked to a design element by a satisfy link, and 1 of 4 has a verification case. Figure 2 shows each requirement with the design element linked to it and the check planned for it.
+The model holds four requirements. 3 of 4 are linked to a design element by a satisfy link, and 1 of 4 has a verification case. Figure 1 shows each requirement with the design element linked to it and the check planned for it.
 
-*Figure 2: Requirements, the design elements that meet them and the checks planned for them; a dashed outline marks a requirement no design element meets (requirement diagram).*
+*Figure 1: Requirements, the design elements that meet them and the checks planned for them; a dashed outline marks a requirement no design element meets (requirement diagram).*
 
 The froth quality requirement (frothQuality) states: “Milk shall be frothed to at least double its volume.” Its limit, the minimum volume ratio (minVolumeRatio), is 2.0. In the model, it is linked by a satisfy link to the milk frother (MilkFrother) as a whole and verified by the froth test (FrothTest). The cycle time requirement (cycleTime) requires: “A full frothing cycle shall complete within 120 s.” Its limit, the maximum cycle time (maxCycleTime), is 120.0. It is also assigned to the milk frother as a whole, but no verification case checks it.
 
@@ -30,29 +36,29 @@ The model records which verification case checks a requirement, not the result o
 
 ## 3. Operational context and stakeholder needs
 
-The model names one actor, the user, who takes part in two use cases: make frothed milk (MakeFrothedMilk) and clean the frother (CleanFrother). The model describes the use case 'make frothed milk' as “The user prepares hot frothed milk for a drink.” The only port not connected inside the model is the mains power inlet (mainsIn) on the power base (base); the model does not show what it connects to outside the milk frother. The model does not name stakeholders or record stakeholder needs apart from the requirements. Figure 3 shows the milk frother, the people who use it and their goals.
+The model names one actor, the user, who takes part in two use cases: make frothed milk (MakeFrothedMilk) and clean the frother (CleanFrother). The model describes the use case 'make frothed milk' as “The user prepares hot frothed milk for a drink.” The only port not connected inside the model is the mains power inlet (mainsIn) on the power base (base); the model does not show what it connects to outside the milk frother. The model does not name stakeholders or record stakeholder needs apart from the requirements. Figure 2 shows the milk frother, the people who use it and their goals.
 
-*Figure 3: The milk frother, its users and their goals (context and use case diagram).*
+*Figure 2: The milk frother, its users and their goals (context and use case diagram).*
 
 ## 4. System structure and interfaces
 
-The milk frother (MilkFrother) is made of four main parts: the power base (base), the jug, the whisk and the lid. The power base passes heat flow (heatFlow) to the jug through the heating interface (heating). It also passes drive torque (torque) to the whisk. Milk flows from the jug to the whisk. 4 of 5 ports are connected; the open one is the mains power inlet (mainsIn) on the power base. Figure 4 shows the parts and what passes between them.
+The milk frother (MilkFrother) is made of four main parts: the power base (base, defined as PowerBase), the jug, the whisk (defined as MagneticWhisk) and the lid. The power base passes heat flow (heatFlow) to the jug through the heating interface (heating). It also passes drive torque (torque) to the whisk. Milk flows from the jug to the whisk. 4 of 5 ports are connected; the open one is the mains power inlet (mainsIn) on the power base. Figure 3 shows the parts and what passes between them.
 
-*Figure 4: What passes between the parts of the milk frother.*
+*Figure 3: What passes between the parts of the milk frother.*
 
 ## 5. System behavior
 
-The frothing procedure (Froth) lists four steps in order: fill the jug (fillJug), select a mode (selectMode), heat and spin (heatAndSpin) and serve. The frother mode (FrotherStates) defines four operating modes: 'off', 'heating', 'frothing' and 'cooldown'. It starts in 'off' and returns there from 'cooldown' without a trigger and from 'heating' on overheating (OverTemp). The model does not assign the steps or the modes to any part. Figure 5 shows the steps in order.
+The frothing procedure (Froth) lists four steps in order: fill the jug (fillJug), select a mode (selectMode), heat and spin (heatAndSpin) and serve. The frother mode (FrotherStates) defines four operating modes: 'off', 'heating', 'frothing' and 'cooldown'. It starts in 'off' and returns there from 'cooldown' without a trigger and from 'heating' on overheating (OverTemp). The model does not assign the steps or the modes to any part. Figure 4 shows the steps in order.
 
-*Figure 5: Steps of the frothing procedure in order (activity diagram).*
+*Figure 4: Steps of the frothing procedure in order (activity diagram).*
 
 ## 6. Parametric analysis and trade studies
 
 The model contains two equations: the heating energy balance (HeatingEnergy) and the foam ratio formula (FoamRatio). Only the foam ratio formula is tied to a design value: the foam ratio (foamRatio), which has no value in the model.
 
-The model holds no analysis cases, so it records no simulation results or trade studies, and it cannot show whether the design meets its targets. Figure 6 shows the equations and the design value they are tied to.
+The model holds no analysis cases, so it records no simulation results or trade studies, and it cannot show whether the design meets its targets. Figure 5 shows the equations and the design value they are tied to.
 
-*Figure 6: Equations in the model and the design values they are tied to (parametric diagram).*
+*Figure 5: Equations in the model and the design values they are tied to (parametric diagram).*
 
 ## 7. Open points and next steps
 
@@ -68,6 +74,12 @@ Points to raise with the systems engineer, in the order of the model's gap ranki
 These are gaps in the model, not a risk assessment.
 
 The model does not hold planning data: it states no schedule, costs, risk ratings, work breakdown structure or interface approval status. Trends would need a second version of the model. It also has no stated mass properties or margins. Appendix table C lists these items.
+
+## 8. Model organization
+
+Figure 6 shows the five packages of the model and the number of elements in each: requirements, structure, engineering analysis (Parametrics), behavior and traceability.
+
+*Figure 6: How the model is organized into packages (package diagram).*
 
 ## Reference appendix
 
@@ -110,24 +122,25 @@ The model does not hold planning data: it states no schedule, costs, risk rating
 
 | Term | Meaning |
 |---|---|
-| package | a package is a folder that groups model elements |
+| part | a part is one component inside the system |
 | requirement | a requirement is a statement the system shall meet |
 | satisfy link | a satisfy link names the design element meant to meet a requirement |
 | verification case | a verification case is a planned check that a requirement is met |
 | actor | an actor is a person or outside system that takes part in a use case |
 | use case | a use case is a goal a user reaches with the system |
 | port | a port is a named point on a part's boundary where something crosses |
-| part | a part is one component inside the system |
 | operating mode | an operating mode is a state the system can be in |
+| package | a package is a folder that groups model elements |
 
 | Plain name | Technical name | Kind |
 |---|---|---|
 | milk frother | MilkFrother | system (part definition) |
-| requirements | Requirements | package |
-| structure | Structure | package |
-| engineering analysis | Parametrics | package |
-| behavior | Behavior | package |
-| traceability | Traceability | package |
+| power base | base | part |
+| power base | PowerBase | part definition |
+| jug | jug | part |
+| whisk | whisk | part |
+| magnetic whisk | MagneticWhisk | part definition |
+| lid | lid | part |
 | froth quality | frothQuality | requirement |
 | minimum volume ratio | minVolumeRatio | attribute |
 | froth test | FrothTest | verification case |
@@ -137,14 +150,10 @@ The model does not hold planning data: it states no schedule, costs, risk rating
 | maximum surface temperature | maxSurfaceTemp | attribute |
 | lid | Lid | part definition |
 | ease of cleaning | cleanability | requirement |
-| jug | jug | part |
-| whisk | whisk | part |
+| mains power inlet | mainsIn | port |
 | user | User | actor |
 | make frothed milk | MakeFrothedMilk | use case |
 | clean the frother | CleanFrother | use case |
-| mains power inlet | mainsIn | port |
-| power base | base | part |
-| lid | lid | part |
 | heat flow | heatFlow | attribute |
 | heating interface | heating (in MilkFrother) | interface |
 | drive torque | torque | attribute |
@@ -165,6 +174,11 @@ The model does not hold planning data: it states no schedule, costs, risk rating
 | foam ratio | foamRatio | attribute |
 | heat balance | heatBalance | constraint use |
 | foam calculation | foam | calculation use |
+| requirements | Requirements | package |
+| structure | Structure | package |
+| engineering analysis | Parametrics | package |
+| behavior | Behavior | package |
+| traceability | Traceability | package |
 | heating power | power | attribute |
 | heating time | time (in HeatingEnergy) | attribute |
 | mass of milk heated | mass | attribute |
@@ -187,4 +201,4 @@ The model does not hold planning data: it states no schedule, costs, risk rating
 | Built from | the parser, with no model call, for every count, list, figure and table |
 | Analysis checks passed | 4 of 4 (requirements, structure, behavior and packages) |
 | Parser warnings | 0 |
-| Plain names | 56 set by the researcher, 0 proposed by the model, 0 split from the technical name |
+| Plain names | 58 set by the researcher, 0 proposed by the model, 0 split from the technical name |

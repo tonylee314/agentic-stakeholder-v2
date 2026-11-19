@@ -1,6 +1,6 @@
 # Final Report specification, version 3
 
-Status: version 2 was approved by the researcher with three trims (section 13). Version 3 (2026-11-16) is built in the backend: model-written notes are off by default, the report has a title block, and it exports to Word. The UI part of version 3 (whitepaper-style sheet, "Download Word" button) is in progress; see [STATUS.md](STATUS.md).
+Status: version 2 was approved by the researcher with three trims (section 13). Version 3 (2026-11-16) is built in the backend: model-written notes are off by default, the report has a title block, and it exports to Word. The UI part of version 3 (whitepaper-style sheet, "Download Word" button) is in progress; see [STATUS.md](STATUS.md). On 2026-11-19 section 1 became a detailed executive summary and the package figure moved to a last body section, "Model organization" (section 15).
 Version 1 (tables per role, 2026-11-15) is replaced. Its parser helpers, notes post-processing chain and claim check stay, and run only when the notes switch is on (section 7).
 Sample output: [report_samples/](report_samples/) (one report per role for the milk frother, rendered by the code on the mock backend).
 Templates: [../sysml_agents/report_templates/](../sysml_agents/report_templates/). Sources for the structure: [ARTIFACT_EVIDENCE.md](ARTIFACT_EVIDENCE.md), last section.
@@ -8,7 +8,7 @@ Templates: [../sysml_agents/report_templates/](../sysml_agents/report_templates/
 ## 1. What the report is
 
 - A short, figure-led summary of one SysML v2 model for one reader: project manager (`pm`), mechanical engineer (`mechanical`) or systems engineer (`se`).
-- Six sections from the researcher's outline plus "Open points and next steps", then a reference appendix of plain tables.
+- Eight body sections: the six from the researcher's outline (the executive summary and five more), "Open points and next steps" and "Model organization", then a reference appendix of plain tables. Section 1 holds no figure; the package figure is in the last body section (section 6).
 - Every sentence is template text filled with parser facts. By default no model writes any text. A switch (section 7) adds a few short, fact-checked notes.
 - With a complete plain-names file a report needs 0 model calls and is identical on every run.
 - Readers who want detail use the SysML Lens tabs; the report says what the model holds, in plain words with the technical name in brackets.
@@ -66,24 +66,24 @@ An entity used as a satisfier also has `is_system` (true for the system of inter
 | `requirements` | list of requirement (next row) | `views.requirement_table`, `report._req_parts` | 4 |
 | requirement | entity plus `defined_by` (entity or None), `subject` (entity: the subject's definition, or None), `limits` (list of entity plus `value`, `unit`), `satisfied_by` (entities with `is_system`), `verified_by` (entities), `has_design`, `verified` (bool), `method` (str, "not stated" or a `VerificationMethodKind` value), `mentions_unlinked` (part entities named as whole words in `doc` that are not linked to it; the v1 consistency rule) | as above, `report._verification_methods` | cleanability: no satisfier, no verifier, `mentions_unlinked` = jug, whisk |
 | `verifications` | list of entity plus `verifies` (requirements), `method` | relations `verify` | FrothTest verifies frothQuality, method "not stated" |
-| `parts` | block definition | `bdd` diagrams kept to the part definitions of the part tree, each marked in plain words («system», «part definition»), with the composition links labeled by the plain name of the part. Compartments are not drawn. | `parts` has more than one row and the parts have part definitions
+| `parts` | list of part: entity plus `path`, `depth` (0 for the system of interest), `is_system`, `definition` (entity; the part's own entity when it has no definition), `contains` (parts), `attributes` (design attributes with `value`, `unit`), `ports` (ports on the part or its definition), `requirements` (requirements it satisfies) | `report.part_tree` | six in all: MilkFrother (depth 0), base, controller (inside base), jug, whisk and lid |
 | `top_parts` | parts with depth 1 | `part_tree` | base, jug, whisk, lid |
 | `attributes` | design attributes (owned by part, port and item definitions): entity plus `owner` (entity), `value` (str or None), `unit` (str or None: the bracketed unit when the model writes one, as in `10 [kg]`, with `value` then holding `10`; a quantity type alone gives no unit, because the model does not say which), `has_value` | `report._attr_groups` | 11; only `Jug::capacity` = "0.3", unit None |
 | `ports` | list of port: entity plus `owner` (part entity in the tree, else its definition), `port_def` (entity), `conjugated`, `connected` (bool), `connected_to` (port entity with `owner`, or None), `carries` (attribute entities plus `direction` seen from this port, `value`) | elements kind `port`, `report._payload`, relations `connect` | 5 |
 | `open_ports` | ports on part definitions with `connected` false | `views.rule_checks` "is never connected" | `PowerBase::mainsIn`, owner base, port_def PowerPort, carries voltage (in) |
-| `connections` | internal block | `ibd` of the system of interest: parts with their ports on the border, connections (a named one labeled by its plain name) and item flows labeled with the item. Each part also shows its own parts one level down, connected or not (the controller inside the power base). Part values are not drawn. Used by the mechanical and systems engineer reports. | a connection or flow exists and the system of interest has inner parts and connections of its own
-| `flows` | internal block (simplified) | new `_flows` in `report_figures.py` from the facts `top_parts`, `connections`, `flows` and `open_ports`, built as a spec in the same schema: one plain box per top-level part of the system of interest (no stereotype, no ports, no nesting), one arrow per connection or flow between parts (an end inside a top-level part is drawn on that part), solid, labeled in plain words with what passes (the carried attributes, the port definition if none, or the flowing item), and each inlet nothing is connected to as a note with a short dashed arrow labeled "not connected". The header is `ibd [Block] <system> [ what passes between the parts ]`. Used by the project manager report instead of `connections` | Milk from jug to whisk, carries volume, temperature |
+| `connections` | list: entity (the interface element when the connection is named, else a connection entity) plus `named` (bool), `from_part`, `to_part`, `from_port`, `to_port` (entities), `port_def` (entity), `carries` (attribute entities plus `direction`, `value`) | `report.interfaces` | the heating interface (HeatPort) and an unnamed connection (TorquePort) |
+| `flows` | list: {`id`, `item` (entity), `from_part`, `to_part`, `carries` (attribute entities)} | `report.interfaces` | Milk from jug to whisk, carrying volume and temperature |
 | `use_cases` | list: entity plus `subject` (entity), `actors` (entities), `linked_behavior` (entities reached by `includes` or `performs`) | elements kind `use case def`, `use case`; relations `subject`, `actor` | MakeFrothedMilk (doc "The user prepares hot frothed milk for a drink."), CleanFrother (no doc); both link to no behavior |
 | `actors` | list of actor definitions: entity plus `use_cases` | relations `actor`, resolved to the actor's type | User, in both use cases |
 | `stakeholders` | list of entity | elements kind `stakeholder`, `concern`, `concern def` | empty |
 | `state_machines` | list: entity plus `states` (entities), `initial` (state entity or None), `transitions` (list of transition) | `report._state_machines` | FrotherStates: off, heating, frothing, cooldown; initial off |
 | `transitions` | list over all machines: {`from` (state entity or None), `to`, `trigger` (entity or None), `machine`, `is_initial`} in file order | relations `initial`, `transition` | 6: entry to off; off to heating on StartPressed; heating to frothing on TempReached; frothing to cooldown on CycleDone; cooldown to off with no trigger; heating to off on OverTemp |
-| `modes` | state machine | `stm` diagrams of the state machines: states, the start node, and transitions labeled by the plain name of the trigger. Guards and effects are not drawn. | 4, all reachable |
+| `modes` | list of state entities plus `machine` (entity) and `reachable` (bool) | `report._state_machines` | off, heating, frothing, cooldown, all reachable |
 | `activities` | list: entity plus `steps` (action entities in succession order) | relations `succession` (as `report._activities`) | Froth: fillJug, selectMode, heatAndSpin, serve |
 | `main_activity`, `steps` | the activity with most successions, and its steps | as above | Froth; 4 steps |
 | `interactions` | list | always empty: the parser files `message` under kind `flow`, so a message cannot be told from a flow | empty |
 | `behavior_links` | list of {`kind`, `from`, `to`} | `report._behavior_links` | empty |
-| `equations` | parametric | `par` diagrams: each constraint or calc block with its equation written in plain words (parameter names replaced by plain names), its inputs on the border (hollow when not tied to a design value, filled when tied), the design values and the binding lines. An equation no analysis block uses is drawn as a block of its own. | HeatingEnergy `power * time == mass * 3900 * deltaT`, constants [3900], 4 inputs unbound; FoamRatio `ratio = 1 + 0.0004 * rpm * time / 60`, constants [1, 0.0004, 60], ratio bound to MilkFrother.foamRatio |
+| `equations` | list of constraint and calculation definitions: entity plus `kind` ("constraint" or "calculation"), `expression` (as written), `constants` (numbers in it), `inputs`, `output` (entity or None), `used_in` (uses, with `owner`), `bound` (list of {`param`, `attribute`, `equation`}), `unbound` (input entities no design value feeds), `is_bound` (bool) | `report._equation`, relations `bind` | HeatingEnergy (constraint, 4 inputs, none bound) and FoamRatio (calculation, 2 inputs, result bound to foamRatio) |
 | `analysis_cases` | list of entity | elements kind `analysis def`, `analysis` | empty |
 | `limit_checks` | list: {`requirement` (entity), `limit` (entity plus `value`), `attribute` (entity or None), `expression`, `design_value`, `computable` (bool), `result` ("meets", "does not meet" or None), `reason` (None, "no_value", "not_number", "limit_not_number", "no_attribute")} | `report.limit_checks` | 3 rows, none computable; frothQuality tied to foamRatio by `frother.foamRatio >= minVolumeRatio`, reason no_value |
 | `gaps` | gaps for **this role** only: {`ref`, `rank` (1 to 7), `type` (v1 words), `entities`, `params` (rank 4, else empty), `count`, `total` (ranks 6, 7), `text_plain` (one sentence with plain names, built in Python as `plain (Technical)`), `why`} | `report.gap_list`, filtered by `roles` | pm: G1 to G8; mechanical: G1 to G6, G8, G9; se: G1 to G9 |
@@ -145,6 +145,7 @@ Templates load them with `{% import "_macros.j2" as m with context %}`. Because 
 |---|---|---|
 | `n(x, noun="")` | `plain noun (Technical)` the first time in the section, then `plain noun` | records `x.id` for the section |
 | `nn(xs, noun, article, conj)` | a joined list of `n` | `nn(top_parts, "", "the")` gives "the power base (base), the jug, the whisk and the lid" |
+| `pn(p, noun="")`, `pp(xs, article, conj)` | a part usage and, on its first mention in a section, its definition when the definition's name differs: "power base (base, defined as PowerBase)", "whisk (defined as MagneticWhisk)", just "jug" | `pp` joins several like `nn`; records the ids of the part and of its definition |
 | `full(x)` | always `plain (Technical)` | appendix cells |
 | `q(x)`, `qq(xs)` | 'plain' in single quotes, same bracket rule | modes and use case names |
 | `who(x)`, `who_list(xs)` | "the milk frother as a whole" for the system of interest, else "the lid" | satisfy links |
@@ -157,11 +158,12 @@ Templates load them with `{% import "_macros.j2" as m with context %}`. Because 
 | `lead()`, `note(section_id)`, `questions(intro)` | the model notes with a note marker, or nothing | |
 | `table(id, title)` (call block), `table_ref(id)` | an appendix table marker and the Markdown table; "Appendix table C" | letters from `tracker.set_appendix([...])` |
 | `gap_action(rank, gaps, detail=False)` | one plain instruction per gap rank | |
+| `values_state()`, `limits(r)`, `trace(r)`, `end(port, part)`, `conn_line(c, typed)`, `flow_line(f)`, `open_port_line(o)`, `eq_line(e)`, `gap_clause(rank, gs)`, `open_points(gaps)` | the shared sentences of section 1 (the executive summary) | Built from facts only. What each one prints, and the `SHORT` and `LONG` limits after which a list becomes a count: [report_templates/README.md](../sysml_agents/report_templates/README.md), "Reorder sections", and the comment above the macros in `_macros.j2` |
 | `gap_text(g)` | the plain sentence of a gap for an appendix table, and records the elements it names | keeps the Terms and plain names table complete |
 | `front(title, subtitle, prepared_for)` | the title block marker (5.4); call it once at the top of each role template, before the first section | texts are plain; `"` becomes `'`. Wording and defaults: [report_templates/README.md](../sysml_agents/report_templates/README.md), "Title block" |
 | `names_table()`, `about_table()` | the two shared closing tables | the names table has no source column; the About table has a model-notes row only when notes exist |
 
-Section ids: `summary`, `context`, `requirements`, `structure`, `behavior`, `analysis`, `open_points`, `appendix`. Body sections are numbered by the backend in the order they appear; the appendix is not numbered.
+Section ids: `summary`, `context`, `requirements`, `structure`, `behavior`, `analysis`, `open_points`, `organization`, `appendix`. Body sections are numbered by the backend in the order they appear; the appendix is not numbered. `summary` ("Executive summary") is first and `organization` ("Model organization") is the last body section, right before `appendix`. Each template also lists its body ids in `order`, so that section 1 can point at later sections by number; the tests check that the list matches the section lines.
 
 ### 5.3 The `tracker` object
 
@@ -202,14 +204,17 @@ Example of rendered intermediate text (start of the project manager report; the 
 
 ```
 <!--@front title="Milk Frother System Model" subtitle="..." prepared_for="Prepared for the Project Manager"-->
-<!--@section id="summary" title="Executive summary and model organization"-->
+<!--@section id="summary" title="Executive summary"-->
 <!--@note field="lead"-->
 The model gives a clear outline of a countertop milk frother: ...
 
-This report summarizes the model of the milk frother (MilkFrother), written in SysML v2 text in the file
-milk_frother.sysml.
+The model describes the milk frother (MilkFrother), which is made of four main parts: the power base (base, defined as
+PowerBase), the jug, the whisk (defined as MagneticWhisk) and the lid. It holds four requirements: ...
 ...
-<!--@figure kind="package" n="1" caption="How the model is organized into packages (package diagram)" alt="Package diagram. ..."-->
+<!--@section id="organization" title="Model organization"-->
+Figure 6 shows the five packages of the model and the number of elements in each: ...
+
+<!--@figure kind="package" n="6" caption="How the model is organized into packages (package diagram)" alt="Package diagram. ..."-->
 ```
 
 ### 5.5 Render sequence
@@ -233,6 +238,8 @@ All figures are drawn from parser data with no model call. Each one is a Cameo-s
 | `modes` | state machine | `stm` diagrams of the state machines: states, the start node, and transitions labeled by the plain name of the trigger. Guards and effects are not drawn. | a state machine exists | Operating modes of the {system} and what switches between them (state machine diagram) | "State machine diagram. {machine} starts in {s}. {from} to {to} on {trigger}; ..." | "State machine diagram. FrotherStates starts in off. off to heating on StartPressed; heating to frothing on TempReached; frothing to cooldown on CycleDone; cooldown to off; heating to off on OverTemp." |
 | `steps` | activity | `act` diagrams of the activities that have a succession: actions and succession arrows | an activity has a succession | Steps of the {activity} in order (activity diagram) | "Activity diagram. {activity}: {step} then {step} ..." | "Activity diagram. Froth: fillJug then selectMode then heatAndSpin then serve." |
 | `equations` | parametric | `par` diagrams: each constraint or calc block with its equation written in plain words (parameter names replaced by plain names), its inputs on the border (hollow when not tied to a design value, filled when tied), the design values and the binding lines. An equation no analysis block uses is drawn as a block of its own. | an equation exists | Equations in the model and the design values they are tied to (parametric diagram) | "Parametric diagram. {equation}: {expression}; {bound or not bound} ..." | "Parametric diagram. HeatingEnergy: power * time == mass * 3900 * deltaT, no input bound; FoamRatio: ratio = 1 + 0.0004 * rpm * time / 60, ratio bound to MilkFrother.foamRatio." |
+
+Figure numbers follow the order the figures are first referred to or placed. Section 1 has no figure. The `package` figure is placed in the last body section, "Model organization", so it is the last figure in every report (Figure 6 for the project manager, 7 for the mechanical engineer, 8 for the systems engineer). It is not in the reference appendix because the on-screen `Appendix()` component in `report.tsx` renders only table blocks, so a figure placed there would not show on screen. The templates README says the same to template authors.
 
 | Case | What the template prints instead of the figure |
 |---|---|
@@ -284,17 +291,17 @@ Fewer columns than v1, plain headers, `plain (Technical)` in every cell, words i
 | Table id | Title | Columns | pm | mechanical | se |
 |---|---|---|---|---|---|
 | `requirements` | Requirements at a glance (se: Traceability matrix) | Requirement, What it asks, Linked design element, Verification case; mechanical and pm add Limit; se: Requirement, What it asks, Definition and limits, Linked design element, Verification case, Method, Open | A | C | A |
-| `connections` | internal block | `ibd` of the system of interest: parts with their ports on the border, connections (a named one labeled by its plain name) and item flows labeled with the item. Each part also shows its own parts one level down, connected or not (the controller inside the power base). Part values are not drawn. Used by the mechanical and systems engineer reports. | a connection or flow exists and the system of interest has inner parts and connections of its own | B |
-| `parts` | block definition | `bdd` diagrams kept to the part definitions of the part tree, each marked in plain words («system», «part definition»), with the composition links labeled by the plain name of the part. Compartments are not drawn. | `parts` has more than one row and the parts have part definitions | C |
-| `equations` | parametric | `par` diagrams: each constraint or calc block with its equation written in plain words (parameter names replaced by plain names), its inputs on the border (hollow when not tied to a design value, filled when tied), the design values and the binding lines. An equation no analysis block uses is drawn as a block of its own. | | D | D |
-| `modes` | state machine | `stm` diagrams of the state machines: states, the start node, and transitions labeled by the plain name of the trigger. Guards and effects are not drawn. | | E | E |
+| `connections` | Connections and open ports (se: Ports and links) | mechanical: From, To, Through, What passes; se: Port or link, Port definition, Carries, Connected to | | B | B |
+| `parts` | Parts and known values | Part, Defined as, Contains, Values; mechanical adds Ports | | A | C |
+| `equations` | Equations and limit checks | two tables: Equation, Kind, Expression, Tied to a design value (se: Bound, Not bound); then Requirement, Limit, Compared with, Result | | D | D |
+| `modes` | Operating modes (se: Operating modes and transitions) | From, Trigger, To | | E | E |
 | `quality` | Model-quality checklist | Check, Count in the model, Result | | | F |
 | `open_points` | Open points in the model | #, What is open, Why it matters | B | F | G |
 | `not_in_model` | What the model does not hold (mechanical: Physical data the model does not hold) | Item, In the model? | C | G | H |
 | `names` | Terms and plain names used in this report | Term, Meaning; then Plain name, Technical name, Kind | D | H | I |
 | `about` | About this report | Item, Detail: model file and source hash, what was built from the parser, analysis checks passed, parser warnings, plain-name sources; a model-notes row with its fact check only when notes exist | E | I | J |
 
-Above section 1 sits the title block (section 10): title, subtitle, role line and a meta line with the file name and report date. It does not show the source hash. Under it, one line reads "Built from the model file." (with notes on: "Built from the model file; notes marked written by the model were fact-checked."). The hash and the rest are in "About this report". The names table does not show where a plain name came from; the labels in the report JSON keep `source` for RQ1.
+The reference appendix holds tables only; why a figure cannot go there is in section 6. Above section 1 sits the title block (section 10): title, subtitle, role line and a meta line with the file name and report date. It does not show the source hash. Under it, one line reads "Built from the model file." (with notes on: "Built from the model file; notes marked written by the model were fact-checked."). The hash and the rest are in "About this report". The names table does not show where a plain name came from; the labels in the report JSON keep `source` for RQ1.
 
 ## 9. Honesty rules for template authors
 
@@ -385,10 +392,11 @@ Endpoint: `POST /api/report/docx`, body `{"key", "role", "figures"?}` where `fig
 
 | Dimension | Project manager | Mechanical engineer | Systems engineer |
 |---|---|---|---|
-| Section order | summary, requirements, context, structure, behavior, analysis, open points | summary, structure, requirements (by part), analysis, behavior, context, open points | summary, context, requirements, structure, behavior, analysis, open points |
+| Section order | summary, requirements, context, structure, behavior, analysis, open points, model organization | summary, structure, requirements (by part), analysis, behavior, context, open points, model organization | summary, context, requirements, structure, behavior, analysis, open points, model organization |
+| Executive summary (section 1, no figure; about 510, 490 and 810 words for the milk frother) | bottom line, each requirement with its limit and links, design values, what the model lacks for planning, what each later section covers, largest gaps | parts with their definitions, connections and flows, design values, both equations and their inputs, what each later section covers, largest gaps | the model's own description, requirements and their links, actors, structure with port definitions, every mode transition and the steps, equations, the quality check count, what each later section covers, largest gaps |
 | Full depth | requirements | structure, analysis | all |
-| Short (two to four sentences) | summary (lead, one paragraph of counts, one sentence for Figure 1), context, structure, behavior, analysis | summary, context, behavior (modes only) | none |
-| Figures | package, trace, context, flows, steps, equations (6) | package, parts, connections, trace, equations, modes, context (7) | package, context, trace, parts, connections, steps, modes, equations (8) |
+| Short (two to four sentences) | context, structure, behavior, analysis, model organization | context, behavior (modes only), model organization | none |
+| Figures (the package figure is last) | trace, context, flows, steps, equations, package (6) | parts, connections, trace, equations, modes, context, package (7) | context, trace, parts, connections, steps, modes, equations, package (8) |
 | Unit of attention | counts and requirements | parts, values, limits | links, completeness, model quality |
 | Numbers shown | counts ("3 of 4"), requirement text and requirement limits | values, limits, equation expressions | values, limits, expressions, quality counts |
 | Requirements written as | statement and links, two requirements per paragraph | grouped by the part they apply to, then limits, then verification | per requirement: statement, definition, limits, links |
@@ -400,7 +408,7 @@ Endpoint: `POST /api/report/docx`, body `{"key", "role", "figures"?}` where `fig
 Departures from the plan's starting table, and why:
 1. **Mechanical order puts requirements before analysis** (plan: analysis, then requirements). The limit checks in section 6 compare design values with requirement limits, so the reader should meet the limits first. The Samares example document also presents each component with its requirements.
 2. **Project manager behavior uses the steps (activity) figure, not the modes figure.** An ordered list of user steps needs no notation knowledge; the Samares article notes that many readers of generated documents do not read modeling notation. The modes appear in one sentence.
-3. **Project manager structure shows the flows figure only**, not the parts or connections figure: one picture shows the parts and what passes between them in plain words, with no ports, which keeps the report near two pages.
+3. **Project manager structure shows the flows figure only**, not the parts or connections figure: one picture shows the parts and what passes between them in plain words, with no ports, which keeps the report short.
 4. **The systems engineer keeps the outline order**, which matches the order of the sysml.org example model (architecture and packages, then requirements with use cases, then analysis with activities, then design with blocks, sequence and state machines).
 
 ## 12. Open questions for the researcher
@@ -412,7 +420,7 @@ Questions 2 and 3 are decided (section 13, and no template prints `synthesis`). 
 | 1 | Approve the frother plain-name list (`names/milk_frother.json`) as the frozen override file for the pilot? Labels I was unsure of: "ease of cleaning" (cleanability), "heat outlet" (coilOut), "heated mass" (mass), "temperature change" (deltaT), "rotational speed" (FoamRatio rpm), "frothing procedure" (Froth), "frother cycle time" and "frother surface temperature" (design attributes that share a name with requirements). | Review the list once and freeze it, so no plain-names model call runs in the study. |
 | 2 | The root package doc mentions "the frother_gabm fixation study", and every report quotes it as the model's own description. Keep it? | Keep it in the systems engineer report; delete the one `model.doc` line from the other two templates, since it describes the study rather than the frother. |
 | 3 | The validated synthesis paragraph is available as `synthesis` but no template prints it. Use it? | No. It is model-written, the notes already carry the model's voice, and leaving it out saves one claim-check call per model. |
-| 4 | Six figures in a two-page project manager report. Drop the package and equations figures for that role? | Keep all six for the pilot (the researcher asked for a diagram per section); add a debrief question on which figures helped. |
+| 4 | Six figures in a project manager report. Drop the package and equations figures for that role? | Keep all six for the pilot (the researcher asked for a diagram per section); add a debrief question on which figures helped. |
 | 5 | Quiz fit: each role's 10 questions in `study_sets/final_quiz.json` must be answerable from the report body, figures or appendix. | Check right after this checkpoint, before code; redraw any question that is not answerable, or tell participants the GUI tabs are part of the "after" condition. |
 | 6 | (Version 2 question; moot while notes are off by default.) Model notes: keep the lead, one note per section and two or three questions (about 300 words), or only the lead and the questions? | Keep the section notes; they carry much of the role shaping RQ1 measures. Drop them first if the claim-check cap (15 claims) is reached. |
 
@@ -422,7 +430,7 @@ The researcher approved the samples with three trims, applied in the templates:
 
 1. **Term definitions leave the sentences.** `term()` prints the term only. It still records the term, so the "Terms" table in the appendix lists its definition (`TERMS` in `_macros.j2`). A template must call `m.term()` for a term to be listed (the project manager report does this for the verification case in section 2).
 2. **The model's own description is not quoted** in the project manager and mechanical engineer reports ("The model describes itself as ..."). The systems engineer report keeps it. The descriptions of packages, use cases, parts and verification cases stay.
-3. **The project manager report is shorter.** Its body before the appendix is about 900 words or fewer for the milk frother (801 words of template text, 872 with the mock notes; it was about 1,330). Section 1 is the lead note, one short paragraph of counts and one sentence that introduces Figure 1 (it also names the packages). The traceability sentence, the "model describes itself" sentence, the "summary for planning and review" sentence and the description of the verification case in section 2 were removed. No section, figure or honesty statement ("the model does not state ...") was removed.
+3. **The project manager report is shorter.** Its body before the appendix was about 900 words or fewer for the milk frother (801 words of template text, 872 with the mock notes; it was about 1,330). Section 1 was the lead note, one short paragraph of counts and one sentence that introduced Figure 1 (it also named the packages). The traceability sentence, the "model describes itself" sentence, the "summary for planning and review" sentence and the description of the verification case in section 2 were removed. No section, figure or honesty statement ("the model does not state ...") was removed. **Superseded on 2026-11-19 (section 15):** section 1 is now a detailed executive summary, so the project manager body is about 1,290 words and the 900-word target no longer holds.
 
 ## 14. Where the build differs from the first draft of this file
 
@@ -443,3 +451,11 @@ The researcher approved the samples with three trims, applied in the templates:
 - Word export and `POST /api/report/docx` (section 10a).
 - `checks.paths_replaced` is new. `spec_version` stays "2" in the code.
 - Figures (2026-11-17): each figure is a Cameo-style diagram spec with plain names, drawn with the Diagrams tab renderer (section 6). The report JSON field `figures.<kind>` holds `spec` in place of `layout` and `elements`. Cytoscape is gone from the UI.
+
+### Executive summary and model organization (2026-11-19)
+
+- Section 1 of all three reports is "Executive summary": detailed prose with the bottom line, the findings for the role, what each later section covers (pointing at sections by number) and the largest gaps, built from the shared macros at the end of `_macros.j2` (section 5.2). It has no figure and no sentence about the report or the file. A part is named with its definition where the definition differs: "power base (base, defined as PowerBase)". The sizes for the milk frother are about 510 words (project manager), 490 (mechanical engineer) and 810 (systems engineer).
+- A new last body section 8, "Model organization" (id `organization`), holds the package paragraph and the package figure, which left section 1. They cannot go in the reference appendix because the on-screen `Appendix()` component renders only tables (section 6). The package figure is now the last figure in every report: Figure 6, 7 and 8 for the project manager, mechanical engineer and systems engineer.
+- The project manager body is about 1,290 words (the test limit is 1,400 words, counted over the text blocks and lists of the body sections). The 900-word target of trim 3 (section 13) is dropped.
+- The quiz fit was re-checked on the new reports: [STUDY_PROTOCOL.md](STUDY_PROTOCOL.md) section 3, "Quiz fit with the version 3 report (executive summary)".
+- `spec_version` stays "2" in the code.

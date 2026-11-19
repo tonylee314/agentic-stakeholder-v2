@@ -1,40 +1,124 @@
 {#-
   Final Report template: mechanical engineer.
-  Order: summary, structure, requirements (by part), analysis, behavior (modes), context, open points, appendix.
+  Order: summary, structure, requirements (by part), analysis, behavior (modes), context, open points, model organization, appendix.
   Depth: structure and analysis in full; requirements grouped by part; behavior limited to the operating modes;
   context two sentences.
   How to edit this file: README.md in this folder. Every fact you can use: docs/REPORT_SPEC.md, section 3.
 -#}
 {% import "_macros.j2" as m with context %}
 {{ tracker.set_appendix(["parts", "connections", "requirements", "equations", "modes", "open_points", "not_in_model", "names", "about"]) }}
+{% set order = ["summary", "structure", "requirements", "analysis", "behavior", "context", "open_points", "organization"] %}
+{% macro sec(id) %}section {{ order.index(id) + 1 }}{% endmacro %}
 
 {{ m.front((soi.plain|titlecase ~ " System Model") if soi else (model.plain|titlecase),
            "Summary of the SysML v2 model",
            "Prepared for the " ~ audience|titlecase) }}
 
-{{ m.section("summary", "Executive summary and model organization") }}
+{{ m.section("summary", "Executive summary") }}
 
 {{ m.lead() }}
 
-{% if soi %}
-This report summarizes the model of the {{ m.n(soi) }} for the design of its parts. The model is written in SysML v2 text in
-the file {{ model.file }}.
+{% if soi and top_parts %}
+The model describes the {{ m.n(soi) }}, which is made of {{ num(top_parts|length) }} main {{ m.term("part", words(top_parts|length, "part", "parts")) }}{% if top_parts|length <= m.LONG %}:
+{{ m.pp(top_parts, "the") }}{% endif %}.
+{% elif soi %}
+The model describes the {{ m.n(soi) }}, but it defines no parts under it.
 {% else %}
-This report summarizes the model in the file {{ model.file }}, written in SysML v2 text. The model does not point to one
-system of interest, so the sections below describe the model as a whole.
+The model does not point to one system of interest and defines no parts under one.
+{% endif %}
+{{ m.values_state() }}
+{% if counts.ports %}In all, {{ of(counts.ports_connected, counts.ports) }} {{ m.term("port", words(counts.ports, "port", "ports")) }} {{ words(counts.ports_connected, "is", "are") }} connected. {% endif %}
+
+
+{% if soi and top_parts %}
+{% for p in top_parts if p.contains %}The {{ m.n(p) }} contains {% if p.contains|length <= m.LONG %}{{ m.pp(p.contains, "the") }}{% else %}{{ num(p.contains|length) }} inner parts{% endif %}. {% endfor %}
+{% set bare = top_parts|rejectattr("contains")|list %}
+{% if bare and bare|length <= m.SHORT %}{{ m.nn(bare, "", "the")|cap }} {{ words(bare|length, "contains", "contain") }} no inner {{ words(bare|length, "part", "parts") }}. {% elif bare %}{{ num(bare|length)|cap }} of the main parts contain no inner parts. {% endif %}
+{% endif %}
+{% if connections|length > m.SHORT %}
+The model joins the parts in {{ num(connections|length) }} {{ m.term("connection", "connections") }}, listed in {{ sec("structure") }}.
+{% else %}
+{% for c in connections %}{{ m.conn_line(c) }} {% endfor %}
+{% endif %}
+{% if flows|length > m.SHORT %}
+The model has {{ num(flows|length) }} {{ m.term("flow", "flows") }} of items between parts.
+{% else %}
+{% for f in flows %}{{ m.flow_line(f) }} {% endfor %}
+{% endif %}
+{% if not connections and not flows and soi and top_parts %}
+The model defines no connections or flows between parts.
+{% endif %}
+{% if open_ports|length > 3 %}
+{{ num(open_ports|length)|cap }} ports are not connected to anything in the model.
+{% else %}
+{% for o in open_ports %}{{ m.open_port_line(o) }} {% endfor %}
+{% endif %}
+{% set carried = (connections|map(attribute="carries")|sum(start=[])) + (flows|map(attribute="carries")|sum(start=[])) %}
+{% if carried and not carried|selectattr("value")|list %}None of the quantities carried between the parts has a value in the model. {% endif %}
+
+
+{% set valued = attributes|selectattr("has_value")|list %}
+{% if counts.design_attributes %}
+The model names {{ num(counts.design_attributes) }} design {{ m.term("attribute", words(counts.design_attributes, "attribute", "attributes")) }} on its parts, ports and items.
+{% if valued|length == 1 %}
+Only the {{ m.n(valued[0]) }} has a value: {{ m.value(valued[0]) }}.
+{% elif valued|length > m.SHORT %}
+{{ num(valued|length)|cap }} of them have a value.
+{% elif valued %}
+The values given are {% for a in valued %}the {{ m.n(a) }}, {{ m.value(a) }}{{ "; " if not loop.last else "" }}{% endfor %}.
+{% else %}
+None of them has a value.
+{% endif %}
+{% if valued and valued|length < counts.design_attributes %}The other {{ num(counts.design_attributes - valued|length) }} {{ words(counts.design_attributes - valued|length, "is", "are") }} named but empty. {% endif %}
 {% endif %}
 
-For mechanical design, the model gives {{ count(counts.top_parts, "main part") }}, {{ count(counts.connections + counts.flows, "link") }}
-between them and {{ count(counts.equations, "equation") }}.
-{% if counts.design_attributes %}It fills in {{ of(counts.design_values, counts.design_attributes) }} design values{% else %}It names no design values{% endif %}{% if counts.attributes and not counts.attributes_with_units %},
-and no attribute carries a unit{% endif %}{% if counts.limit_checks and not counts.limit_checks_computable %}, so no requirement limit can be checked
-against the design{% endif %}.
+
+{% if equations %}
+The model contains {{ count(equations|length, "equation") }}.
+{% if equations|length <= 4 %}
+{% for e in equations %}{{ m.eq_line(e) }} {% endfor %}
+{% else %}
+{{ of(counts.equations_bound, counts.equations)|cap }} equations {{ words(counts.equations_bound, "is", "are") }} tied to a design value.
+{% endif %}
+{% else %}
+The model contains no equations.
+{% endif %}
+
+
+{% set with_limits = requirements|selectattr("limits")|list %}
+{% set free_reqs = requirements|rejectattr("has_design")|list %}
+{{ sec("structure")|cap }} describes the parts, their inner parts, the connections and flows between them and the design values.
+{% if requirements %}
+{{ sec("requirements")|cap }} groups the {{ num(counts.requirements) }} {{ words(counts.requirements, "requirement", "requirements") }} by the part {{ words(counts.requirements, "it applies", "they apply") }} to{% if with_limits %} and gives their limits{% endif %}{% if free_reqs %}, and it names the {{ num(free_reqs|length) }} that {{ words(free_reqs|length, "is", "are") }} assigned to no part{% endif %}.
+{% else %}
+The model holds no requirements, so {{ sec("requirements") }} has no limits to give.
+{% endif %}
+{% if equations %}
+{{ sec("analysis")|cap }} covers the {{ num(equations|length) }} {{ words(equations|length, "equation", "equations") }} and whether any requirement limit can be checked against a design value.
+{% else %}
+{{ sec("analysis")|cap }} finds no equations.
+{% endif %}
+{% if state_machines %}
+{{ sec("behavior")|cap }} gives the {{ num(counts.modes) }} operating {{ words(counts.modes, "mode", "modes") }} and what switches between {{ words(counts.modes, "it", "them") }}.
+{% else %}
+{{ sec("behavior")|cap }} finds no operating modes.
+{% endif %}
+{% if actors or use_cases %}
+{{ sec("context")|cap }} says who uses the system and for what: {{ count(actors|length, "actor") }} and {{ count(use_cases|length, "use case") }}.
+{% else %}
+{{ sec("context")|cap }} finds that the model names no actors or use cases.
+{% endif %}
+{{ sec("open_points")|cap }} lists the open points and the physical data the model lacks.
 {% if packages %}
-The model is organized into {{ num(packages|length) }} {{ m.term("package", words(packages|length, "package", "packages")) }}:
-{{ m.nn(packages) }}{% if figures.package.available %} ({{ m.fig_ref("package") }}){% endif %}.
-
-{{ m.figure("package") }}
+{{ sec("organization")|cap }} shows how the model is organized into {{ num(packages|length) }} {{ words(packages|length, "package", "packages") }}.
+{% else %}
+{{ sec("organization")|cap }} notes that the model defines no packages.
 {% endif %}
+The reference appendix holds the tables behind these sections.
+
+
+{{ m.open_points(gaps) }}
+
 
 {{ m.note("summary") }}
 
@@ -43,9 +127,9 @@ The model is organized into {{ num(packages|length) }} {{ m.term("package", word
 
 {% if soi and top_parts %}
 The {{ m.n(soi) }} is made of {{ num(top_parts|length) }} main {{ m.term("part", words(top_parts|length, "part", "parts")) }}:
-{{ m.nn(top_parts, "", "the") }}.
+{{ m.pp(top_parts, "the") }}.
 {% for p in top_parts if p.contains %}
-The {{ m.n(p) }} contains {{ m.nn(p.contains, "", "the") }}.
+The {{ m.n(p) }} contains {{ m.pp(p.contains, "the") }}.
 {% endfor %}
 In all, the part tree holds {{ count(parts|length, "part") }}, counting the {{ m.SYS }} itself.
 {% if figures.parts.available %}{{ m.fig_ref("parts") }} shows the parts and the definition each one uses. {% endif %}
@@ -309,6 +393,19 @@ The parser found no model gaps of the kinds this report tracks.
 {% if not_in_model %}{{ m.table_ref("not_in_model") }} lists these items. {% endif %}
 
 {{ m.questions("Questions to put to the systems engineer:") }}
+
+
+{{ m.section("organization", "Model organization") }}
+
+{% if packages %}
+The model is organized into {{ num(packages|length) }} {{ m.term("package", words(packages|length, "package", "packages")) }}:
+{{ m.nn(packages) }}{% if figures.package.available %} ({{ m.fig_ref("package") }}){% endif %}.
+
+{{ m.figure("package") }}
+{% else %}
+{{ m.fixed() }}
+The model defines no packages, so there is no package structure to show.
+{% endif %}
 
 
 {{ m.section("appendix", "Reference appendix") }}

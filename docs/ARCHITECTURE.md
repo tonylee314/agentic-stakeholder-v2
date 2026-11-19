@@ -110,8 +110,8 @@ The parser builds 58 questions for the milk frother and 46 for the delivery dron
 
 ## Final Report
 
-One document per role per analyzed model (version 2: six sections and a short "Open points" section of plain paragraphs, a figure
-each, and a reference appendix). The contract is [REPORT_SPEC.md](REPORT_SPEC.md). The sentences live in one editable Jinja2 template per
+One document per role per analyzed model (version 3: an executive summary, five role sections of plain paragraphs with at least one
+figure each, "Open points and next steps", "Model organization" (the package figure, always last), and a reference appendix of tables). The contract is [REPORT_SPEC.md](REPORT_SPEC.md). The sentences live in one editable Jinja2 template per
 role (`sysml_agents/report_templates/`); `report_facts.py` fills them with parser facts, `report_names.py` gives every element a plain
 name (the researcher's `names/<model>.json`, then one cached model call for elements the file misses, then a rule), and
 `report_render.py` renders each template (once, or twice when notes are on) and parses the marked Markdown into the title block, sections and blocks, each with a provenance.

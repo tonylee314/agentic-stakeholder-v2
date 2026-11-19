@@ -702,11 +702,12 @@ def test_role_lists_in_make_quiz_sets_name_the_new_kinds():
 # ---- Final Report version 2 (docs/REPORT_SPEC.md) ------------------------------------------------------
 
 ROLES3 = ("mechanical", "pm", "se")
-SECTION_ORDER = {"pm": ["summary", "requirements", "context", "structure", "behavior", "analysis", "open_points", "appendix"],
+SECTION_ORDER = {"pm": ["summary", "requirements", "context", "structure", "behavior", "analysis", "open_points",
+                        "organization", "appendix"],
                  "mechanical": ["summary", "structure", "requirements", "analysis", "behavior", "context", "open_points",
-                                "appendix"],
+                                "organization", "appendix"],
                  "se": ["summary", "context", "requirements", "structure", "behavior", "analysis", "open_points",
-                        "appendix"]}
+                        "organization", "appendix"]}
 REPORT_REQUIRED = ("spec_version", "role", "header", "sections", "figures", "labels", "provenance", "trust", "checks",
                    "usage", "markdown")
 EMPTY = "package Empty {\n    doc /* nothing here */\n}\n"
@@ -927,7 +928,7 @@ def test_section_order_numbers_and_letters_match_the_spec():
             rep = env.report(role)
             assert all(k in rep for k in REPORT_REQUIRED) and rep["spec_version"] == "2" and rep["role"] == role
             assert [s["id"] for s in rep["sections"]] == SECTION_ORDER[role]
-            assert [s["number"] for s in rep["sections"]] == [1, 2, 3, 4, 5, 6, 7, None]
+            assert [s["number"] for s in rep["sections"]] == [1, 2, 3, 4, 5, 6, 7, 8, None]
             assert rep["sections"][-1]["appendix"] and rep["header"]["file"] == "milk_frother.sysml"
             assert rep["header"]["source_sha256"] == "a4758a452d98" and rep["header"]["model_name"] == "milk frother model"
             figs = [b for s in rep["sections"] for b in s["blocks"] if b["type"] == "figure"]
@@ -979,16 +980,167 @@ def test_the_three_trims_hold():
             appendix = _section_text(rep["sections"][-1])
             assert "a verification case is a planned check that a requirement is met" in appendix       # in the Terms table
             assert ("The model describes itself as" in body) == (role == "se")
-        assert _words(reps["pm"]) <= 900, _words(reps["pm"])
+        assert _words(reps["pm"]) <= 1400, _words(reps["pm"])           # the executive summary grew from three sentences to six paragraphs
         summary = reps["pm"]["sections"][0]["blocks"]
-        assert [b["type"] for b in summary[:4]] == ["text", "text", "text", "figure"]      # lead, counts, intro, figure
-        assert [b["prov"] for b in summary] == ["model", "template", "template", "parser", "model"]
-        assert summary[0]["field"] == "lead" and summary[3]["kind"] == "package"
-        assert "Figure 1 shows" in summary[2]["text"]
+        assert [b["type"] for b in summary] == ["text"] * 8          # lead, six paragraphs, note: no figure in section 1
+        assert [b["prov"] for b in summary] == ["model"] + ["template"] * 6 + ["model"]
+        assert summary[0]["field"] == "lead" and summary[7]["field"] == "section.summary"
         assert "so this report cannot say whether any requirement is met" in _body_text(reps["pm"])
         assert "the model does not show what it connects to outside" in _body_text(reps["pm"])
 
 
+
+
+# ---- the executive summary (section 1) --------------------------------------------------------------------------
+
+SUMMARY_META = re.compile(r"\bthis report\b|\bthe report\b|\.sysml\b|\bthe file\b|\bsummariz", re.I)
+EMPTY_SENTENCE = re.compile(r"\b(?:defines|holds|contains|names|joins|lists|gives|covers|describes|made of|linked to|"
+                            r"assigned to|tied to|and|the|an?|which|that)\s*[.;,:]"
+                            r"|[.;]\s*[.;]|\(\s*[,;]|,\s*\)")
+
+
+def _summary(src, role, **kw):
+    index, facts, sections = _render_sections(src, role, **kw)
+    return facts, sections, sections[0]
+
+
+def _template_source(role):
+    from sysml_agents import report_render
+    return open(os.path.join(report_render.TEMPLATE_DIR, report_render.TEMPLATE_FILES[role]), encoding="utf-8").read()
+
+
+def test_section_one_is_an_executive_summary_with_no_sentence_about_the_report_itself():
+    for src, stem in ((FROTHER, "milk_frother"), (DRONE, "x"), (EMPTY, "x"), (LONELY, "x"), (FISCHER, "x"), (LAWN, "x")):
+        for role in ROLES3:
+            facts, sections, s = _summary(src, role, stem=stem)
+            assert s["id"] == "summary" and s["title"] == "Executive summary" and s["number"] == 1, (role, s["title"])
+            text = _prose(s)
+            assert text.strip() and not SUMMARY_META.search(text), (role, SUMMARY_META.search(text))
+            assert facts["model"]["file"] not in text
+            assert all(b["type"] == "text" for b in s["blocks"]), (role, [b["type"] for b in s["blocks"]])   # prose only
+
+
+def test_the_summary_says_what_each_role_needs_for_the_milk_frother():
+    parts = "four main parts: the power base (base, defined as PowerBase), the jug, the whisk (defined as MagneticWhisk) and the lid."
+    mvalues = "1 of 11 design values and no attribute carries a unit, so no requirement limit can be checked against the design."
+    for role in ROLES3:
+        facts, sections, s = _summary(FROTHER, role, stem="milk_frother")
+        t = _prose(s)
+        assert "milk frother (MilkFrother)" in t and parts in t and mvalues in t, role
+        assert "(defined as Jug)" not in t and "(defined as Lid)" not in t
+        assert "meets" not in t and "does not meet" not in t and "::" not in t
+        assert "These are gaps in the model, not a risk assessment." in t
+        assert "The largest gaps are: no design element is linked to the ease of cleaning requirement" in t
+        assert "no verification case checks the cycle time requirement" in t and "the surface temperature requirement" in t
+        assert "the mains power inlet" in t and "is not connected to anything inside the model" in t
+    t = _prose(_summary(FROTHER, "pm", stem="milk_frother")[2])
+    for name, limit in (("frothQuality", "2.0"), ("cycleTime", "120.0"), ("surfaceTemp", "45.0")):
+        assert f"({name})" in t and limit in t
+    assert "(cleanability)" in t and "3 of 4 are linked to a design element by a satisfy link" in t
+    assert "1 of 4 has a verification case" in t
+    assert "It sets the minimum volume ratio (minVolumeRatio) at 2.0." in t
+    assert "linked by a satisfy link to the milk frother as a whole and has the verification case froth test (FrothTest)" in t
+    assert "linked by a satisfy link to the lid but has no verification case" in t
+    assert "It is linked to no design element and has no verification case." in t
+    assert "it states no schedule, costs, risk ratings" in t and "Section 2 sets out each requirement" in t
+    assert not re.search(r"\d\s*%|\bpercent\b|\$|\b20\d\d\b", t)
+    me = _prose(_summary(FROTHER, "mechanical", stem="milk_frother")[2])
+    assert "The power base contains the controller. The jug, the whisk and the lid contain no inner parts." in me
+    assert ("The heating interface (heating) joins the heat outlet (coilOut) of the power base to the heat inlet (heatIn) "
+            "of the jug and carries heat flow (heatFlow).") in me
+    assert ("An unnamed connection joins the drive outlet (driveOut) of the power base to the drive inlet (driveIn) "
+            "of the whisk and carries drive torque (torque).") in me
+    assert "Milk flows directly from the jug to the whisk" in me and "milk volume (volume) and milk temperature (temperature)" in me
+    assert ("The mains power inlet (mainsIn) on the power base, which takes in supply voltage (voltage), "
+            "is not connected to anything in the model.") in me
+    assert "In all, 4 of 5 ports are connected." in me
+    assert "Only the jug capacity (capacity) has a value: 0.3, with no unit stated. The other ten are named but empty." in me
+    assert "The foam ratio formula (FoamRatio) takes rotational speed (rpm) and frothing time (time) as inputs" in me
+    assert "Its calculated foam ratio is tied to the foam ratio (foamRatio), which has no value in the model." in me
+    assert me.count("None of its inputs is tied to a design value.") == 2
+    se = _prose(_summary(FROTHER, "se", stem="milk_frother")[2])
+    assert ("The model names one actor, the user, who takes part in two use cases: make frothed milk (MakeFrothedMilk) "
+            "and clean the frother (CleanFrother).") in se
+    assert "Neither use case is linked to an action or an operating mode." in se
+    assert "four operating modes: 'off', 'heating', 'frothing' and 'cooldown'. It starts in 'off'." in se
+    for trig in ("start pressed (StartPressed)", "temperature reached (TempReached)", "cycle done (CycleDone)", "overheating (OverTemp)"):
+        assert trig in se
+    order = [se.index(x) for x in ("fill the jug (fillJug)", "select a mode (selectMode)", "heat and spin (heatAndSpin)", "serve.")]
+    assert order == sorted(order) and "four actions in order" in se
+    assert "using the heat port (HeatPort), which carries heat flow (heatFlow)" in se
+    assert "The heat inlet and the drive inlet are conjugated." in se and "5 of 5 ports are typed by a port definition." in se
+    assert "The parser read the model with no warnings." in se and "The model describes itself as" in se
+
+
+def test_the_summary_points_at_the_right_section_numbers():
+    for role in ROLES3:
+        declared = re.search(r"\{% set order = \[(.*?)\] %\}", _template_source(role)).group(1)
+        declared = [x.strip().strip('"') for x in declared.split(",")]
+        for src, stem in ((FROTHER, "milk_frother"), (LAWN, "x"), (EMPTY, "x")):
+            facts, sections, s = _summary(src, role, stem=stem)
+            assert declared == [x["id"] for x in sections if not x["appendix"]], role      # the template's list is the real order
+            nums = [int(n) for n in re.findall(r"\b[Ss]ection (\d+)\b", _prose(s))]
+            assert nums and all(1 < n <= len(declared) for n in nums), (role, nums)
+        facts, sections, s = _summary(FROTHER, role, stem="milk_frother")
+        number = {x["id"]: x["number"] for x in sections}
+        t = _prose(s)
+        for sid, key in (("requirements", "requirement"), ("context", "who uses the system"), ("analysis", "equation"),
+                         ("organization", "packages?")):
+            m = re.search(rf"\b[Ss]ection (\d+) [^.]*{key}", t)
+            assert m and int(m.group(1)) == number[sid], (role, sid, m and m.group(0)[:60])
+
+
+def test_the_summary_renders_cleanly_for_every_kind_of_model():
+    from sysml_agents.report_render import render
+    for src, stem in ((EMPTY, "x"), (LONELY, "x"), (DRONE, "x"), (FISCHER, "x"), (LAWN, "x"), (FROTHER, "milk_frother")):
+        for role in ROLES3:
+            index, facts = _facts_for(src, role, stem=stem)
+            text, tracker = render(facts, role)
+            raw = text.split("<!--@section id=\"")[1]               # the lines of section 1 as rendered
+            _, _, sections = _render_sections(src, role, stem=stem)
+            prose = _prose(sections[0])
+            hit = EMPTY_SENTENCE.search(prose)
+            assert not hit, (role, stem, prose[max(0, hit.start() - 50):hit.end() + 20])
+            assert "  " not in prose and "::" not in prose and not re.search(r"\s[,.;:]", prose), (role, stem)
+            for bad in SYNTAX:
+                assert bad not in prose, (role, stem, bad)
+            assert not re.search(r"\bNone\b(?! of)|\bnan\b|\bTrue\b|\bFalse\b", prose), (role, stem)
+            lines = [l for l in raw.split("\n") if l.strip() and not l.startswith("<!--@")]
+            assert not [l for l in lines if re.search(r"\S {2,}\S", l)], (role, stem, [l for l in lines if re.search(r"\S {2,}\S", l)][:2])
+            assert prose.strip().endswith("."), (role, stem)
+            assert render(facts, role)[0] == text                                     # deterministic
+            org = sections[-2]
+            assert org["id"] == "organization" and org["title"] == "Model organization" and org["blocks"], (role, stem)
+
+
+def test_the_package_figure_sits_in_the_model_organization_section_not_in_the_summary():
+    with _ReportEnv(FROTHER, "milk_frother.sysml") as env:
+        for role in ROLES3:
+            rep = env.plain(role)
+            secs = {s["id"]: s for s in rep["sections"]}
+            assert not [b for b in secs["summary"]["blocks"] if b["type"] == "figure"], role
+            org = secs["organization"]
+            assert [b["kind"] for b in org["blocks"] if b["type"] == "figure"] == ["package"], role
+            assert [s["id"] for s in rep["sections"]][-2:] == ["organization", "appendix"]
+            figs = [b for s in rep["sections"] for b in s["blocks"] if b["type"] == "figure"]
+            assert figs[-1]["kind"] == "package" and figs[-1]["n"] == len(figs) == {"pm": 6, "mechanical": 7, "se": 8}[role]
+            assert "Figure 1 " not in _prose(secs["summary"]) and f"Figure {figs[-1]['n']}" in _prose(org)
+            assert rep["markdown"].count("*Figure ") == len(figs) and "(package diagram)" in rep["markdown"]
+            assert [s["number"] for s in rep["sections"]][-2] == 8
+        assert "Its root package, the milk frother model (MilkFrotherModel), holds five packages." in _prose(
+            next(s for s in env.plain("se")["sections"] if s["id"] == "organization"))
+
+
+def test_parts_carry_their_definition_name_when_it_differs_from_the_usage_name():
+    for role in ROLES3:
+        facts, sections, _ = _summary(FROTHER, role, stem="milk_frother")
+        st = _prose(next(s for s in sections if s["id"] == "structure"))
+        assert "the power base (base, defined as PowerBase), the jug, the whisk (defined as MagneticWhisk) and the lid" in st, role
+        assert st.count("defined as PowerBase") == 1 and "(defined as Jug)" not in st and "(defined as Controller)" not in st
+    se = _prose(next(s for s in _summary(LAWN, "se", stem="x")[1] if s["id"] == "structure"))
+    assert "front left wheel (frontLeftWheel, defined as Wheel)" in se
+    appendix = _section_text(_summary(FROTHER, "pm", stem="milk_frother")[1][-1])
+    assert "PowerBase" in appendix and "part definition" in appendix                    # the definition is in the plain-names table
 
 
 def test_a_template_typo_gives_a_clear_error_and_no_crash():
@@ -1002,7 +1154,7 @@ def test_a_template_typo_gives_a_clear_error_and_no_crash():
         for what, edit in [("a typo in a fact", lambda s: s.replace("counts.requirements_verified", "counts.requirements_verifed", 1)),
                            ("an unclosed block", lambda s: s.replace("{% endif %}", "", 1)),
                            ("an unknown macro", lambda s: s.replace("m.lead()", "m.leadd()", 1)),
-                           ("a private attribute", lambda s: s.replace("model.file", "model.__class__", 1))]:
+                           ("a private attribute", lambda s: s.replace("soi.plain", "soi.__class__", 1))]:
             open(path, "w", encoding="utf-8", newline="").write(edit(good))
             try:
                 render(facts, "pm", d)
@@ -1217,7 +1369,7 @@ def test_flows_figure_is_one_box_per_top_part_with_plain_arrows_and_a_stub_for_t
         assert "flows" in placed["pm"] and "connections" not in placed["pm"]
         assert all("connections" in placed[r] and "flows" not in placed[r] for r in ("mechanical", "se"))
         assert figs["flows"]["caption"] == "What passes between the parts of the milk frother" and figs["connections"]["caption"] == ""
-        assert "Figure 4 shows the parts and what passes between them." in _body_text(env.report("pm"))
+        assert "Figure 3 shows the parts and what passes between them." in _body_text(env.report("pm"))
         assert any(n["shape"] == "port" for n in env.report("se")["figures"]["connections"]["spec"]["nodes"])
     with _ReportEnv(DRONE) as env:
         drone = env.report("pm")["figures"]["flows"]
