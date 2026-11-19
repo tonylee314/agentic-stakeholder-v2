@@ -876,7 +876,7 @@ State these in every report of the pilot.
     traditional SysML notation, by design, not a model made in an external MBSE tool such as Cameo or CATIA Magic. The pilot
     cannot say how the report compares with a professional modeling tool, and a gain cannot be credited to the report
     over a tool the participant may know. A hand-built reference model for the advisor, and a possible external baseline
-    for a follow-up study, are described in [CATIA_BUILD_GUIDE.md](CATIA_BUILD_GUIDE.md); that model is not part of this
+    for a follow-up study, are described in a private build guide kept outside the repo; that model is not part of this
     pilot.
 16. **The report shares the baseline's drawing code.** The report figures are diagram specs drawn by the same renderer as
     the Diagrams tab ([REPORT_SPEC.md](REPORT_SPEC.md) section 6). What the report adds is the paragraphs, plain names, the
@@ -884,7 +884,7 @@ State these in every report of the pilot.
     baseline.
 
 **What the follow-up study should change:** add an external MBSE tool as the baseline (the model in
-[CATIA_BUILD_GUIDE.md](CATIA_BUILD_GUIDE.md), or an advisor-approved equivalent) so the comparison is not tool against itself; use two models, counterbalanced, so that each participant sees one model in
+a CATIA Magic model of the same file, or an advisor-approved equivalent) so the comparison is not tool against itself; use two models, counterbalanced, so that each participant sees one model in
 each condition and the model order is balanced across participants; use a larger N with enough people per role to look at
 within-role patterns; add a comparison condition (for example the same tool with a generic, non-role report) so that the
 role-specific part can be isolated; use two calibrated, counterbalanced quiz sets (`make_quiz_sets.py` draws matched pairs); add questions that need

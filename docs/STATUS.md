@@ -80,7 +80,7 @@ As of 2026-11-18. Read this first when resuming. How the system works: [ARCHITEC
     file, the quiz and the Wizard of Oz reports stay as they are). The baseline condition is the Diagrams tab only, not a Cameo model
     ([STUDY_PROTOCOL.md](STUDY_PROTOCOL.md) section 1). Still to do for the pilot: fill in Appendix A of the protocol by looking at the
     screen (the "Checked" column), and the facilitator logs the Diagrams list entries opened by hand, because the tool keeps no log.
-14. **CATIA reference model (optional, by hand):** [CATIA_BUILD_GUIDE.md](CATIA_BUILD_GUIDE.md) describes how to rebuild the frother in
+14. **CATIA reference model (optional, by hand):** A private build guide (kept outside the repo) describes how to rebuild the frother in
     CATIA Magic (Cameo) 2024x as a reference for the advisor and a possible external baseline for a follow-up study. It was written without
     running CATIA, and the model has not been built. It is not needed for the pilot.
 
@@ -124,7 +124,7 @@ were caught but the wrong Jug description was missed. Keep `claude-on-arc` as va
   diagram types in Cameo notation, the frother has eight), with the Overview tab and the side panel closed, in place of a Cameo model.
   The "after" condition is the same tab plus the role Final Report. [STUDY_PROTOCOL.md](STUDY_PROTOCOL.md) is updated (RQ2 wording, design,
   session script, rules, logging, SF3 and O7 wording, limitations, checklist, and Appendix A, now the check of the diagrams against the
-  file). New [CATIA_BUILD_GUIDE.md](CATIA_BUILD_GUIDE.md). Study model, quiz and reports unchanged. No code change in this entry.
+  file). A CATIA build guide was written as a private reference, kept outside the repo. Study model, quiz and reports unchanged. No code change in this entry.
 
 - **2026-11-17 (nine SysML diagrams):** the Structure, Requirements, Behavior and Packages tabs are replaced by one **Diagrams** tab with
   REQ, UC, ACT, SD, STM, BDD, IBD, PAR and PKG in Cameo notation (`sysml_agents/diagrams.py`, the two `/api/diagrams` endpoints,

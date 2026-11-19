@@ -81,7 +81,6 @@ python test_sysml_agents.py                                    # offline tests
 | [docs/STATUS.md](docs/STATUS.md) | current state, open to-dos, planned next, evaluation numbers, changelog |
 | [docs/TASK_WALKTHROUGHS.md](docs/TASK_WALKTHROUGHS.md) | three role-based task scripts, observation sheet, interface audit |
 | [docs/STUDY_PROTOCOL.md](docs/STUDY_PROTOCOL.md) | the pilot study for RQ2 |
-| [docs/CATIA_BUILD_GUIDE.md](docs/CATIA_BUILD_GUIDE.md) | how to rebuild the milk frother by hand in CATIA Magic (Cameo) 2024x as a reference model and possible external baseline (not part of the pilot) |
 | [docs/REPORT_SPEC.md](docs/REPORT_SPEC.md) | the per-role Final Report format (version 3: no model-written text by default, title block, Word export; backend built, UI in progress), with the facts, the template language and a rendered milk frother sample |
 | [docs/ARTIFACT_EVIDENCE.md](docs/ARTIFACT_EVIDENCE.md) | the documents each role relies on, with sources: the evidence behind the report sections |
 | [docs/PRESENTATION_MATERIALS.md](docs/PRESENTATION_MATERIALS.md) | slide notes (a dated snapshot) |
