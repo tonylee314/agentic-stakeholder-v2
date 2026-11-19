@@ -80,7 +80,7 @@ function Blocks({ section, report }: { section: ReportSection; report: Report })
         if (b.type === "list") return <ListView key={i} b={b} before={section.blocks[i - 1]} />
         if (b.type === "figure") {
           const f = report.figures[b.kind]
-          return f?.available && f.elements.length ? <ReportFigureView key={i} block={b} figure={f} /> : null
+          return f?.available && f.spec ? <ReportFigureView key={i} block={b} figure={f} /> : null
         }
         return null
       })}
@@ -125,7 +125,7 @@ function dispositionName(h: string | null): string | null {
 async function downloadWord(report: Report) {
   const figures: Record<string, string> = {}
   for (const [kind, f] of Object.entries(report.figures)) {
-    if (!f.available || !f.elements.length || f.n == null) continue
+    if (!f.available || !f.spec || f.n == null) continue
     figures[kind] = (await drawFigure(f, SHEET_TARGET)).light
   }
   const r = await fetch("/api/report/docx", {

@@ -71,19 +71,6 @@ export function UnvalidatedBanner({ pillar }: { pillar: string }) {
   )
 }
 
-export function Legend({ items }: { items: { label: string; cls: string; dash?: boolean }[] }) {
-  return (
-    <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 font-mono text-[11px] text-muted-foreground">
-      {items.map((i) => (
-        <span key={i.label} className="inline-flex items-center gap-2">
-          <span className={cn("inline-block w-5 border-t-2 border-current", i.cls, i.dash && "border-dashed")} />
-          {i.label}
-        </span>
-      ))}
-    </div>
-  )
-}
-
 export function Empty({ children }: { children: ReactNode }) {
   return <div className="px-3 py-8 text-center text-sm text-muted-foreground">{children}</div>
 }

@@ -4,7 +4,7 @@
 Cost: 3 answers + 3 claim checks = 6 model calls (plus the analysis itself if the file is new).
 
     python compare_audiences.py                                   # milk frother, default question
-    python compare_audiences.py --file delivery_drone.sysml
+    python compare_audiences.py --file lawnmowerPackage.sysml
     python compare_audiences.py --question "What should I check before a design review?"
     python compare_audiences.py --server http://localhost:8090
 

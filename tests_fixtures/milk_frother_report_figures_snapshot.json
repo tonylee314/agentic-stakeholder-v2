@@ -1,0 +1,4478 @@
+{
+ "mechanical": {
+  "connections": {
+   "edges": [
+    {
+     "dst": "MilkFrotherModel::Structure::MilkFrother::jug/heatIn",
+     "effect": null,
+     "guard": null,
+     "id": "connect:96:MilkFrotherModel::Structure::PowerBase::coilOut->MilkFrotherModel::Structure::Jug::heatIn",
+     "kind": "connector",
+     "label": "heating interface",
+     "role": null,
+     "src": "MilkFrotherModel::Structure::MilkFrother::base/coilOut",
+     "trigger": null
+    },
+    {
+     "dst": "MilkFrotherModel::Structure::MilkFrother::whisk/driveIn",
+     "effect": null,
+     "guard": null,
+     "id": "connect:97:MilkFrotherModel::Structure::PowerBase::driveOut->MilkFrotherModel::Structure::MagneticWhisk::driveIn",
+     "kind": "connector",
+     "label": "",
+     "role": null,
+     "src": "MilkFrotherModel::Structure::MilkFrother::base/driveOut",
+     "trigger": null
+    },
+    {
+     "dst": "MilkFrotherModel::Structure::MilkFrother::whisk",
+     "effect": null,
+     "guard": null,
+     "id": "flow:98:MilkFrotherModel::Structure::MilkFrother::jug->MilkFrotherModel::Structure::MilkFrother::whisk",
+     "kind": "item flow",
+     "label": "milk",
+     "role": null,
+     "src": "MilkFrotherModel::Structure::MilkFrother::jug",
+     "trigger": null
+    }
+   ],
+   "frame": {
+    "element_kind": "Block",
+    "name": "milk frother",
+    "title": "milk frother",
+    "type": "ibd"
+   },
+   "legend": [
+    {
+     "kind": "connector",
+     "label": "Connection between ports or parts"
+    },
+    {
+     "kind": "item flow",
+     "label": "What passes"
+    },
+    {
+     "label": "Port (hollow square: conjugated)",
+     "shape": "port"
+    }
+   ],
+   "nodes": [
+    {
+     "compartments": [],
+     "conjugated": false,
+     "direction": null,
+     "expression": null,
+     "id": "MilkFrotherModel::Structure::MilkFrother::base",
+     "multiplicity": null,
+     "name": "power base",
+     "params": null,
+     "parent": null,
+     "req_id": null,
+     "shape": "part",
+     "stereotype": null,
+     "text": null,
+     "type": "power base"
+    },
+    {
+     "compartments": [],
+     "conjugated": false,
+     "direction": null,
+     "expression": null,
+     "id": "MilkFrotherModel::Structure::MilkFrother::base/mainsIn",
+     "multiplicity": null,
+     "name": "mains power inlet",
+     "params": null,
+     "parent": "MilkFrotherModel::Structure::MilkFrother::base",
+     "req_id": null,
+     "shape": "port",
+     "stereotype": null,
+     "text": null,
+     "type": "power port"
+    },
+    {
+     "compartments": [],
+     "conjugated": false,
+     "direction": null,
+     "expression": null,
+     "id": "MilkFrotherModel::Structure::MilkFrother::base/coilOut",
+     "multiplicity": null,
+     "name": "heat outlet",
+     "params": null,
+     "parent": "MilkFrotherModel::Structure::MilkFrother::base",
+     "req_id": null,
+     "shape": "port",
+     "stereotype": null,
+     "text": null,
+     "type": "heat port"
+    },
+    {
+     "compartments": [],
+     "conjugated": false,
+     "direction": null,
+     "expression": null,
+     "id": "MilkFrotherModel::Structure::MilkFrother::base/driveOut",
+     "multiplicity": null,
+     "name": "drive outlet",
+     "params": null,
+     "parent": "MilkFrotherModel::Structure::MilkFrother::base",
+     "req_id": null,
+     "shape": "port",
+     "stereotype": null,
+     "text": null,
+     "type": "torque port"
+    },
+    {
+     "compartments": [],
+     "conjugated": false,
+     "direction": null,
+     "expression": null,
+     "id": "MilkFrotherModel::Structure::MilkFrother::jug",
+     "multiplicity": null,
+     "name": "jug",
+     "params": null,
+     "parent": null,
+     "req_id": null,
+     "shape": "part",
+     "stereotype": null,
+     "text": null,
+     "type": "jug"
+    },
+    {
+     "compartments": [],
+     "conjugated": true,
+     "direction": null,
+     "expression": null,
+     "id": "MilkFrotherModel::Structure::MilkFrother::jug/heatIn",
+     "multiplicity": null,
+     "name": "heat inlet",
+     "params": null,
+     "parent": "MilkFrotherModel::Structure::MilkFrother::jug",
+     "req_id": null,
+     "shape": "port",
+     "stereotype": null,
+     "text": null,
+     "type": "heat port"
+    },
+    {
+     "compartments": [],
+     "conjugated": false,
+     "direction": null,
+     "expression": null,
+     "id": "MilkFrotherModel::Structure::MilkFrother::whisk",
+     "multiplicity": null,
+     "name": "whisk",
+     "params": null,
+     "parent": null,
+     "req_id": null,
+     "shape": "part",
+     "stereotype": null,
+     "text": null,
+     "type": "magnetic whisk"
+    },
+    {
+     "compartments": [],
+     "conjugated": true,
+     "direction": null,
+     "expression": null,
+     "id": "MilkFrotherModel::Structure::MilkFrother::whisk/driveIn",
+     "multiplicity": null,
+     "name": "drive inlet",
+     "params": null,
+     "parent": "MilkFrotherModel::Structure::MilkFrother::whisk",
+     "req_id": null,
+     "shape": "port",
+     "stereotype": null,
+     "text": null,
+     "type": "torque port"
+    },
+    {
+     "compartments": [],
+     "conjugated": false,
+     "direction": null,
+     "expression": null,
+     "id": "MilkFrotherModel::Structure::MilkFrother::lid",
+     "multiplicity": null,
+     "name": "lid",
+     "params": null,
+     "parent": null,
+     "req_id": null,
+     "shape": "part",
+     "stereotype": null,
+     "text": null,
+     "type": "lid"
+    },
+    {
+     "compartments": [],
+     "conjugated": false,
+     "direction": null,
+     "expression": null,
+     "id": "MilkFrotherModel::Structure::MilkFrother::base>MilkFrotherModel::Structure::PowerBase::controller",
+     "multiplicity": null,
+     "name": "controller",
+     "params": null,
+     "parent": "MilkFrotherModel::Structure::MilkFrother::base",
+     "req_id": null,
+     "shape": "part",
+     "stereotype": null,
+     "text": null,
+     "type": "controller"
+    }
+   ]
+  },
+  "context": {
+   "edges": [
+    {
+     "dst": "MilkFrotherModel::Behavior::MakeFrothedMilk",
+     "effect": null,
+     "guard": null,
+     "id": "association:MilkFrotherModel::Behavior::MakeFrothedMilk::user",
+     "kind": "association",
+     "label": "",
+     "role": null,
+     "src": "actor:MilkFrotherModel::Behavior::User",
+     "trigger": null
+    },
+    {
+     "dst": "MilkFrotherModel::Behavior::CleanFrother",
+     "effect": null,
+     "guard": null,
+     "id": "association:MilkFrotherModel::Behavior::CleanFrother::user",
+     "kind": "association",
+     "label": "",
+     "role": null,
+     "src": "actor:MilkFrotherModel::Behavior::User",
+     "trigger": null
+    }
+   ],
+   "frame": {
+    "element_kind": "Package",
+    "name": "behavior",
+    "title": "behavior",
+    "type": "uc"
+   },
+   "legend": [
+    {
+     "kind": "association",
+     "label": "Takes part in"
+    },
+    {
+     "label": "Port nothing is connected to",
+     "shape": "port"
+    },
+    {
+     "label": "Actor",
+     "shape": "actor"
+    },
+    {
+     "label": "Use case",
+     "shape": "usecase"
+    },
+    {
+     "label": "System boundary (subject)",
+     "shape": "subject"
+    }
+   ],
+   "nodes": [
+    {
+     "compartments": [],
+     "conjugated": false,
+     "direction": null,
+     "expression": null,
+     "id": "subject:MilkFrotherModel::Structure::MilkFrother",
+     "multiplicity": null,
+     "name": "milk frother",
+     "params": null,
+     "parent": null,
+     "req_id": null,
+     "shape": "subject",
+     "stereotype": "subject",
+     "text": null,
+     "type": null
+    },
+    {
+     "compartments": [],
+     "conjugated": false,
+     "direction": null,
+     "expression": null,
+     "id": "MilkFrotherModel::Behavior::MakeFrothedMilk",
+     "multiplicity": null,
+     "name": "make frothed milk",
+     "params": null,
+     "parent": "subject:MilkFrotherModel::Structure::MilkFrother",
+     "req_id": null,
+     "shape": "usecase",
+     "stereotype": null,
+     "text": null,
+     "type": null
+    },
+    {
+     "compartments": [],
+     "conjugated": false,
+     "direction": null,
+     "expression": null,
+     "id": "actor:MilkFrotherModel::Behavior::User",
+     "multiplicity": null,
+     "name": "user",
+     "params": null,
+     "parent": null,
+     "req_id": null,
+     "shape": "actor",
+     "stereotype": null,
+     "text": null,
+     "type": null
+    },
+    {
+     "compartments": [],
+     "conjugated": false,
+     "direction": null,
+     "expression": null,
+     "id": "MilkFrotherModel::Behavior::CleanFrother",
+     "multiplicity": null,
+     "name": "clean the frother",
+     "params": null,
+     "parent": "subject:MilkFrotherModel::Structure::MilkFrother",
+     "req_id": null,
+     "shape": "usecase",
+     "stereotype": null,
+     "text": null,
+     "type": null
+    },
+    {
+     "compartments": [],
+     "conjugated": false,
+     "direction": null,
+     "expression": null,
+     "id": "subject:MilkFrotherModel::Structure::MilkFrother/MilkFrotherModel::Structure::PowerBase::mainsIn",
+     "multiplicity": null,
+     "name": "mains power inlet",
+     "params": null,
+     "parent": "subject:MilkFrotherModel::Structure::MilkFrother",
+     "req_id": null,
+     "shape": "port",
+     "stereotype": null,
+     "text": null,
+     "type": null
+    }
+   ]
+  },
+  "equations": {
+   "edges": [
+    {
+     "dst": "value:MilkFrotherModel::Structure::MilkFrother::foamRatio",
+     "effect": null,
+     "guard": null,
+     "id": "bind:123:MilkFrotherModel::Parametrics::FoamRatio::ratio->MilkFrotherModel::Structure::MilkFrother::foamRatio",
+     "kind": "binding",
+     "label": "",
+     "role": null,
+     "src": "MilkFrotherModel::Parametrics::frotherAnalysis::foam/ratio",
+     "trigger": null
+    }
+   ],
+   "frame": {
+    "element_kind": "Part",
+    "name": "frother analysis",
+    "title": "frother analysis",
+    "type": "par"
+   },
+   "legend": [
+    {
+     "kind": "binding",
+     "label": "Tied to a design value"
+    },
+    {
+     "label": "Constraint block",
+     "shape": "constraint"
+    },
+    {
+     "label": "Input (hollow: not tied to a design value)",
+     "shape": "parameter"
+    },
+    {
+     "label": "Value property",
+     "shape": "value"
+    }
+   ],
+   "nodes": [
+    {
+     "compartments": [],
+     "conjugated": false,
+     "direction": null,
+     "expression": "heating power * heating time == mass of milk heated * 3900 * temperature rise",
+     "id": "MilkFrotherModel::Parametrics::frotherAnalysis::heatBalance",
+     "multiplicity": null,
+     "name": "heat balance",
+     "params": [
+      {
+       "direction": "in",
+       "name": "power",
+       "type": "Real"
+      },
+      {
+       "direction": "in",
+       "name": "time",
+       "type": "Real"
+      },
+      {
+       "direction": "in",
+       "name": "mass",
+       "type": "Real"
+      },
+      {
+       "direction": "in",
+       "name": "deltaT",
+       "type": "Real"
+      }
+     ],
+     "parent": null,
+     "req_id": null,
+     "shape": "constraint",
+     "stereotype": "constraint",
+     "text": null,
+     "type": "heating energy balance"
+    },
+    {
+     "compartments": [],
+     "conjugated": false,
+     "direction": "in",
+     "expression": null,
+     "id": "MilkFrotherModel::Parametrics::frotherAnalysis::heatBalance/power",
+     "multiplicity": null,
+     "name": "heating power",
+     "params": null,
+     "parent": "MilkFrotherModel::Parametrics::frotherAnalysis::heatBalance",
+     "req_id": null,
+     "shape": "parameter",
+     "stereotype": null,
+     "text": null,
+     "type": null
+    },
+    {
+     "compartments": [],
+     "conjugated": false,
+     "direction": "in",
+     "expression": null,
+     "id": "MilkFrotherModel::Parametrics::frotherAnalysis::heatBalance/time",
+     "multiplicity": null,
+     "name": "heating time",
+     "params": null,
+     "parent": "MilkFrotherModel::Parametrics::frotherAnalysis::heatBalance",
+     "req_id": null,
+     "shape": "parameter",
+     "stereotype": null,
+     "text": null,
+     "type": null
+    },
+    {
+     "compartments": [],
+     "conjugated": false,
+     "direction": "in",
+     "expression": null,
+     "id": "MilkFrotherModel::Parametrics::frotherAnalysis::heatBalance/mass",
+     "multiplicity": null,
+     "name": "mass of milk heated",
+     "params": null,
+     "parent": "MilkFrotherModel::Parametrics::frotherAnalysis::heatBalance",
+     "req_id": null,
+     "shape": "parameter",
+     "stereotype": null,
+     "text": null,
+     "type": null
+    },
+    {
+     "compartments": [],
+     "conjugated": false,
+     "direction": "in",
+     "expression": null,
+     "id": "MilkFrotherModel::Parametrics::frotherAnalysis::heatBalance/deltaT",
+     "multiplicity": null,
+     "name": "temperature rise",
+     "params": null,
+     "parent": "MilkFrotherModel::Parametrics::frotherAnalysis::heatBalance",
+     "req_id": null,
+     "shape": "parameter",
+     "stereotype": null,
+     "text": null,
+     "type": null
+    },
+    {
+     "compartments": [],
+     "conjugated": false,
+     "direction": null,
+     "expression": "calculated foam ratio = 1 + 0.0004 * rotational speed * frothing time / 60",
+     "id": "MilkFrotherModel::Parametrics::frotherAnalysis::foam",
+     "multiplicity": null,
+     "name": "foam calculation",
+     "params": [
+      {
+       "direction": "in",
+       "name": "rpm",
+       "type": "Real"
+      },
+      {
+       "direction": "in",
+       "name": "time",
+       "type": "Real"
+      },
+      {
+       "direction": "out",
+       "name": "ratio",
+       "type": "Real"
+      }
+     ],
+     "parent": null,
+     "req_id": null,
+     "shape": "constraint",
+     "stereotype": "calc",
+     "text": null,
+     "type": "foam ratio formula"
+    },
+    {
+     "compartments": [],
+     "conjugated": false,
+     "direction": "in",
+     "expression": null,
+     "id": "MilkFrotherModel::Parametrics::frotherAnalysis::foam/rpm",
+     "multiplicity": null,
+     "name": "rotational speed",
+     "params": null,
+     "parent": "MilkFrotherModel::Parametrics::frotherAnalysis::foam",
+     "req_id": null,
+     "shape": "parameter",
+     "stereotype": null,
+     "text": null,
+     "type": null
+    },
+    {
+     "compartments": [],
+     "conjugated": false,
+     "direction": "in",
+     "expression": null,
+     "id": "MilkFrotherModel::Parametrics::frotherAnalysis::foam/time",
+     "multiplicity": null,
+     "name": "frothing time",
+     "params": null,
+     "parent": "MilkFrotherModel::Parametrics::frotherAnalysis::foam",
+     "req_id": null,
+     "shape": "parameter",
+     "stereotype": null,
+     "text": null,
+     "type": null
+    },
+    {
+     "compartments": [],
+     "conjugated": false,
+     "direction": "out",
+     "expression": null,
+     "id": "MilkFrotherModel::Parametrics::frotherAnalysis::foam/ratio",
+     "multiplicity": null,
+     "name": "calculated foam ratio",
+     "params": null,
+     "parent": "MilkFrotherModel::Parametrics::frotherAnalysis::foam",
+     "req_id": null,
+     "shape": "parameter",
+     "stereotype": null,
+     "text": null,
+     "type": null
+    },
+    {
+     "compartments": [],
+     "conjugated": false,
+     "direction": null,
+     "expression": null,
+     "id": "value:MilkFrotherModel::Structure::MilkFrother::foamRatio",
+     "multiplicity": null,
+     "name": "foam ratio",
+     "params": null,
+     "parent": null,
+     "req_id": null,
+     "shape": "value",
+     "stereotype": null,
+     "text": null,
+     "type": null
+    }
+   ]
+  },
+  "flows": {
+   "edges": [
+    {
+     "dst": "MilkFrotherModel::Structure::MilkFrother::jug",
+     "effect": null,
+     "guard": null,
+     "id": "flow:MilkFrotherModel::Structure::MilkFrother::base->MilkFrotherModel::Structure::MilkFrother::jug:heat flow",
+     "kind": "item flow",
+     "label": "heat flow",
+     "role": null,
+     "src": "MilkFrotherModel::Structure::MilkFrother::base",
+     "trigger": null
+    },
+    {
+     "dst": "MilkFrotherModel::Structure::MilkFrother::whisk",
+     "effect": null,
+     "guard": null,
+     "id": "flow:MilkFrotherModel::Structure::MilkFrother::base->MilkFrotherModel::Structure::MilkFrother::whisk:drive torque",
+     "kind": "item flow",
+     "label": "drive torque",
+     "role": null,
+     "src": "MilkFrotherModel::Structure::MilkFrother::base",
+     "trigger": null
+    },
+    {
+     "dst": "MilkFrotherModel::Structure::MilkFrother::whisk",
+     "effect": null,
+     "guard": null,
+     "id": "flow:MilkFrotherModel::Structure::MilkFrother::jug->MilkFrotherModel::Structure::MilkFrother::whisk:milk",
+     "kind": "item flow",
+     "label": "milk",
+     "role": null,
+     "src": "MilkFrotherModel::Structure::MilkFrother::jug",
+     "trigger": null
+    },
+    {
+     "dst": "MilkFrotherModel::Structure::MilkFrother::base",
+     "effect": null,
+     "guard": null,
+     "id": "open:MilkFrotherModel::Structure::PowerBase::mainsIn",
+     "kind": "open",
+     "label": "not connected",
+     "role": null,
+     "src": "stub:MilkFrotherModel::Structure::PowerBase::mainsIn",
+     "trigger": null
+    }
+   ],
+   "frame": {
+    "element_kind": "Block",
+    "name": "milk frother",
+    "title": "what passes between the parts",
+    "type": "ibd"
+   },
+   "legend": [
+    {
+     "kind": "item flow",
+     "label": "What passes"
+    }
+   ],
+   "nodes": [
+    {
+     "compartments": [],
+     "conjugated": false,
+     "direction": null,
+     "expression": null,
+     "id": "MilkFrotherModel::Structure::MilkFrother::base",
+     "multiplicity": null,
+     "name": "power base",
+     "params": null,
+     "parent": null,
+     "req_id": null,
+     "shape": "part",
+     "stereotype": null,
+     "text": null,
+     "type": null
+    },
+    {
+     "compartments": [],
+     "conjugated": false,
+     "direction": null,
+     "expression": null,
+     "id": "MilkFrotherModel::Structure::MilkFrother::jug",
+     "multiplicity": null,
+     "name": "jug",
+     "params": null,
+     "parent": null,
+     "req_id": null,
+     "shape": "part",
+     "stereotype": null,
+     "text": null,
+     "type": null
+    },
+    {
+     "compartments": [],
+     "conjugated": false,
+     "direction": null,
+     "expression": null,
+     "id": "MilkFrotherModel::Structure::MilkFrother::whisk",
+     "multiplicity": null,
+     "name": "whisk",
+     "params": null,
+     "parent": null,
+     "req_id": null,
+     "shape": "part",
+     "stereotype": null,
+     "text": null,
+     "type": null
+    },
+    {
+     "compartments": [],
+     "conjugated": false,
+     "direction": null,
+     "expression": null,
+     "id": "MilkFrotherModel::Structure::MilkFrother::lid",
+     "multiplicity": null,
+     "name": "lid",
+     "params": null,
+     "parent": null,
+     "req_id": null,
+     "shape": "part",
+     "stereotype": null,
+     "text": null,
+     "type": null
+    },
+    {
+     "compartments": [],
+     "conjugated": false,
+     "direction": null,
+     "expression": null,
+     "id": "stub:MilkFrotherModel::Structure::PowerBase::mainsIn",
+     "multiplicity": null,
+     "name": "mains power inlet",
+     "params": null,
+     "parent": null,
+     "req_id": null,
+     "shape": "note",
+     "stereotype": null,
+     "text": null,
+     "type": null
+    }
+   ]
+  },
+  "modes": {
+   "edges": [
+    {
+     "dst": "MilkFrotherModel::Behavior::FrotherStates::off",
+     "effect": null,
+     "guard": "",
+     "id": "transition:154:MilkFrotherModel::Behavior::FrotherStates::<start>->MilkFrotherModel::Behavior::FrotherStates::off",
+     "kind": "transition",
+     "label": "",
+     "role": null,
+     "src": "MilkFrotherModel::Behavior::FrotherStates::<start>",
+     "trigger": ""
+    },
+    {
+     "dst": "MilkFrotherModel::Behavior::FrotherStates::heating",
+     "effect": null,
+     "guard": "",
+     "id": "transition:159:MilkFrotherModel::Behavior::FrotherStates::off->MilkFrotherModel::Behavior::FrotherStates::heating",
+     "kind": "transition",
+     "label": "start pressed",
+     "role": null,
+     "src": "MilkFrotherModel::Behavior::FrotherStates::off",
+     "trigger": "start pressed"
+    },
+    {
+     "dst": "MilkFrotherModel::Behavior::FrotherStates::frothing",
+     "effect": null,
+     "guard": "",
+     "id": "transition:160:MilkFrotherModel::Behavior::FrotherStates::heating->MilkFrotherModel::Behavior::FrotherStates::frothing",
+     "kind": "transition",
+     "label": "temperature reached",
+     "role": null,
+     "src": "MilkFrotherModel::Behavior::FrotherStates::heating",
+     "trigger": "temperature reached"
+    },
+    {
+     "dst": "MilkFrotherModel::Behavior::FrotherStates::cooldown",
+     "effect": null,
+     "guard": "",
+     "id": "transition:161:MilkFrotherModel::Behavior::FrotherStates::frothing->MilkFrotherModel::Behavior::FrotherStates::cooldown",
+     "kind": "transition",
+     "label": "cycle done",
+     "role": null,
+     "src": "MilkFrotherModel::Behavior::FrotherStates::frothing",
+     "trigger": "cycle done"
+    },
+    {
+     "dst": "MilkFrotherModel::Behavior::FrotherStates::off",
+     "effect": null,
+     "guard": "",
+     "id": "transition:162:MilkFrotherModel::Behavior::FrotherStates::cooldown->MilkFrotherModel::Behavior::FrotherStates::off",
+     "kind": "transition",
+     "label": "",
+     "role": null,
+     "src": "MilkFrotherModel::Behavior::FrotherStates::cooldown",
+     "trigger": ""
+    },
+    {
+     "dst": "MilkFrotherModel::Behavior::FrotherStates::off",
+     "effect": null,
+     "guard": "",
+     "id": "transition:163:MilkFrotherModel::Behavior::FrotherStates::heating->MilkFrotherModel::Behavior::FrotherStates::off",
+     "kind": "transition",
+     "label": "overheating",
+     "role": null,
+     "src": "MilkFrotherModel::Behavior::FrotherStates::heating",
+     "trigger": "overheating"
+    }
+   ],
+   "frame": {
+    "element_kind": "State Machine",
+    "name": "frother mode",
+    "title": "frother mode",
+    "type": "stm"
+   },
+   "legend": [
+    {
+     "kind": "transition",
+     "label": "Transition"
+    },
+    {
+     "label": "Start",
+     "shape": "initial"
+    },
+    {
+     "label": "State",
+     "shape": "state"
+    }
+   ],
+   "nodes": [
+    {
+     "compartments": [],
+     "conjugated": false,
+     "direction": null,
+     "expression": null,
+     "id": "MilkFrotherModel::Behavior::FrotherStates::off",
+     "multiplicity": null,
+     "name": "off",
+     "params": null,
+     "parent": null,
+     "req_id": null,
+     "shape": "state",
+     "stereotype": null,
+     "text": null,
+     "type": null
+    },
+    {
+     "compartments": [],
+     "conjugated": false,
+     "direction": null,
+     "expression": null,
+     "id": "MilkFrotherModel::Behavior::FrotherStates::heating",
+     "multiplicity": null,
+     "name": "heating",
+     "params": null,
+     "parent": null,
+     "req_id": null,
+     "shape": "state",
+     "stereotype": null,
+     "text": null,
+     "type": null
+    },
+    {
+     "compartments": [],
+     "conjugated": false,
+     "direction": null,
+     "expression": null,
+     "id": "MilkFrotherModel::Behavior::FrotherStates::frothing",
+     "multiplicity": null,
+     "name": "frothing",
+     "params": null,
+     "parent": null,
+     "req_id": null,
+     "shape": "state",
+     "stereotype": null,
+     "text": null,
+     "type": null
+    },
+    {
+     "compartments": [],
+     "conjugated": false,
+     "direction": null,
+     "expression": null,
+     "id": "MilkFrotherModel::Behavior::FrotherStates::cooldown",
+     "multiplicity": null,
+     "name": "cooldown",
+     "params": null,
+     "parent": null,
+     "req_id": null,
+     "shape": "state",
+     "stereotype": null,
+     "text": null,
+     "type": null
+    },
+    {
+     "compartments": [],
+     "conjugated": false,
+     "direction": null,
+     "expression": null,
+     "id": "MilkFrotherModel::Behavior::FrotherStates::<start>",
+     "multiplicity": null,
+     "name": "start",
+     "params": null,
+     "parent": null,
+     "req_id": null,
+     "shape": "initial",
+     "stereotype": null,
+     "text": null,
+     "type": null
+    }
+   ]
+  },
+  "package": {
+   "edges": [],
+   "frame": {
+    "element_kind": "Package",
+    "name": "milk frother model",
+    "title": "milk frother model",
+    "type": "pkg"
+   },
+   "legend": [
+    {
+     "label": "Package",
+     "shape": "package"
+    }
+   ],
+   "nodes": [
+    {
+     "compartments": [],
+     "conjugated": false,
+     "direction": null,
+     "expression": null,
+     "id": "MilkFrotherModel",
+     "multiplicity": null,
+     "name": "milk frother model",
+     "params": null,
+     "parent": null,
+     "req_id": null,
+     "shape": "package",
+     "stereotype": "package",
+     "text": null,
+     "type": null
+    },
+    {
+     "compartments": [],
+     "conjugated": false,
+     "direction": null,
+     "expression": null,
+     "id": "MilkFrotherModel::Requirements",
+     "multiplicity": null,
+     "name": "requirements (8)",
+     "params": null,
+     "parent": "MilkFrotherModel",
+     "req_id": null,
+     "shape": "package",
+     "stereotype": "package",
+     "text": null,
+     "type": null
+    },
+    {
+     "compartments": [],
+     "conjugated": false,
+     "direction": null,
+     "expression": null,
+     "id": "MilkFrotherModel::Structure",
+     "multiplicity": null,
+     "name": "structure (10)",
+     "params": null,
+     "parent": "MilkFrotherModel",
+     "req_id": null,
+     "shape": "package",
+     "stereotype": "package",
+     "text": null,
+     "type": null
+    },
+    {
+     "compartments": [],
+     "conjugated": false,
+     "direction": null,
+     "expression": null,
+     "id": "MilkFrotherModel::Parametrics",
+     "multiplicity": null,
+     "name": "engineering analysis (3)",
+     "params": null,
+     "parent": "MilkFrotherModel",
+     "req_id": null,
+     "shape": "package",
+     "stereotype": "package",
+     "text": null,
+     "type": null
+    },
+    {
+     "compartments": [],
+     "conjugated": false,
+     "direction": null,
+     "expression": null,
+     "id": "MilkFrotherModel::Behavior",
+     "multiplicity": null,
+     "name": "behavior (9)",
+     "params": null,
+     "parent": "MilkFrotherModel",
+     "req_id": null,
+     "shape": "package",
+     "stereotype": "package",
+     "text": null,
+     "type": null
+    },
+    {
+     "compartments": [],
+     "conjugated": false,
+     "direction": null,
+     "expression": null,
+     "id": "MilkFrotherModel::Traceability",
+     "multiplicity": null,
+     "name": "traceability (1)",
+     "params": null,
+     "parent": "MilkFrotherModel",
+     "req_id": null,
+     "shape": "package",
+     "stereotype": "package",
+     "text": null,
+     "type": null
+    }
+   ]
+  },
+  "parts": {
+   "edges": [
+    {
+     "dst": "MilkFrotherModel::Structure::Controller",
+     "effect": null,
+     "guard": null,
+     "id": "composition:MilkFrotherModel::Structure::PowerBase->MilkFrotherModel::Structure::Controller:controller",
+     "kind": "composition",
+     "label": "controller",
+     "role": "controller",
+     "src": "MilkFrotherModel::Structure::PowerBase",
+     "trigger": null
+    },
+    {
+     "dst": "MilkFrotherModel::Structure::PowerBase",
+     "effect": null,
+     "guard": null,
+     "id": "composition:MilkFrotherModel::Structure::MilkFrother->MilkFrotherModel::Structure::PowerBase:base",
+     "kind": "composition",
+     "label": "power base",
+     "role": "power base",
+     "src": "MilkFrotherModel::Structure::MilkFrother",
+     "trigger": null
+    },
+    {
+     "dst": "MilkFrotherModel::Structure::Jug",
+     "effect": null,
+     "guard": null,
+     "id": "composition:MilkFrotherModel::Structure::MilkFrother->MilkFrotherModel::Structure::Jug:jug",
+     "kind": "composition",
+     "label": "jug",
+     "role": "jug",
+     "src": "MilkFrotherModel::Structure::MilkFrother",
+     "trigger": null
+    },
+    {
+     "dst": "MilkFrotherModel::Structure::MagneticWhisk",
+     "effect": null,
+     "guard": null,
+     "id": "composition:MilkFrotherModel::Structure::MilkFrother->MilkFrotherModel::Structure::MagneticWhisk:whisk",
+     "kind": "composition",
+     "label": "whisk",
+     "role": "whisk",
+     "src": "MilkFrotherModel::Structure::MilkFrother",
+     "trigger": null
+    },
+    {
+     "dst": "MilkFrotherModel::Structure::Lid",
+     "effect": null,
+     "guard": null,
+     "id": "composition:MilkFrotherModel::Structure::MilkFrother->MilkFrotherModel::Structure::Lid:lid",
+     "kind": "composition",
+     "label": "lid",
+     "role": "lid",
+     "src": "MilkFrotherModel::Structure::MilkFrother",
+     "trigger": null
+    }
+   ],
+   "frame": {
+    "element_kind": "Package",
+    "name": "structure",
+    "title": "structure",
+    "type": "bdd"
+   },
+   "legend": [
+    {
+     "kind": "composition",
+     "label": "Is made of"
+    }
+   ],
+   "nodes": [
+    {
+     "compartments": [],
+     "conjugated": false,
+     "direction": null,
+     "expression": null,
+     "id": "MilkFrotherModel::Structure::PowerBase",
+     "multiplicity": null,
+     "name": "power base",
+     "params": null,
+     "parent": null,
+     "req_id": null,
+     "shape": "block",
+     "stereotype": "part definition",
+     "text": null,
+     "type": null
+    },
+    {
+     "compartments": [],
+     "conjugated": false,
+     "direction": null,
+     "expression": null,
+     "id": "MilkFrotherModel::Structure::Controller",
+     "multiplicity": null,
+     "name": "controller",
+     "params": null,
+     "parent": null,
+     "req_id": null,
+     "shape": "block",
+     "stereotype": "part definition",
+     "text": null,
+     "type": null
+    },
+    {
+     "compartments": [],
+     "conjugated": false,
+     "direction": null,
+     "expression": null,
+     "id": "MilkFrotherModel::Structure::Jug",
+     "multiplicity": null,
+     "name": "jug",
+     "params": null,
+     "parent": null,
+     "req_id": null,
+     "shape": "block",
+     "stereotype": "part definition",
+     "text": null,
+     "type": null
+    },
+    {
+     "compartments": [],
+     "conjugated": false,
+     "direction": null,
+     "expression": null,
+     "id": "MilkFrotherModel::Structure::MagneticWhisk",
+     "multiplicity": null,
+     "name": "magnetic whisk",
+     "params": null,
+     "parent": null,
+     "req_id": null,
+     "shape": "block",
+     "stereotype": "part definition",
+     "text": null,
+     "type": null
+    },
+    {
+     "compartments": [],
+     "conjugated": false,
+     "direction": null,
+     "expression": null,
+     "id": "MilkFrotherModel::Structure::Lid",
+     "multiplicity": null,
+     "name": "lid",
+     "params": null,
+     "parent": null,
+     "req_id": null,
+     "shape": "block",
+     "stereotype": "part definition",
+     "text": null,
+     "type": null
+    },
+    {
+     "compartments": [],
+     "conjugated": false,
+     "direction": null,
+     "expression": null,
+     "id": "MilkFrotherModel::Structure::MilkFrother",
+     "multiplicity": null,
+     "name": "milk frother",
+     "params": null,
+     "parent": null,
+     "req_id": null,
+     "shape": "block",
+     "stereotype": "system",
+     "text": null,
+     "type": null
+    }
+   ]
+  },
+  "steps": {
+   "edges": [
+    {
+     "dst": "MilkFrotherModel::Behavior::Froth::selectMode",
+     "effect": null,
+     "guard": null,
+     "id": "succession:148:MilkFrotherModel::Behavior::Froth::fillJug->MilkFrotherModel::Behavior::Froth::selectMode:",
+     "kind": "succession",
+     "label": "",
+     "role": null,
+     "src": "MilkFrotherModel::Behavior::Froth::fillJug",
+     "trigger": null
+    },
+    {
+     "dst": "MilkFrotherModel::Behavior::Froth::heatAndSpin",
+     "effect": null,
+     "guard": null,
+     "id": "succession:149:MilkFrotherModel::Behavior::Froth::selectMode->MilkFrotherModel::Behavior::Froth::heatAndSpin:",
+     "kind": "succession",
+     "label": "",
+     "role": null,
+     "src": "MilkFrotherModel::Behavior::Froth::selectMode",
+     "trigger": null
+    },
+    {
+     "dst": "MilkFrotherModel::Behavior::Froth::serve",
+     "effect": null,
+     "guard": null,
+     "id": "succession:150:MilkFrotherModel::Behavior::Froth::heatAndSpin->MilkFrotherModel::Behavior::Froth::serve:",
+     "kind": "succession",
+     "label": "",
+     "role": null,
+     "src": "MilkFrotherModel::Behavior::Froth::heatAndSpin",
+     "trigger": null
+    }
+   ],
+   "frame": {
+    "element_kind": "Activity",
+    "name": "frothing procedure",
+    "title": "frothing procedure",
+    "type": "act"
+   },
+   "legend": [
+    {
+     "kind": "succession",
+     "label": "Succession (what runs next)"
+    },
+    {
+     "label": "Action",
+     "shape": "action"
+    }
+   ],
+   "nodes": [
+    {
+     "compartments": [],
+     "conjugated": false,
+     "direction": null,
+     "expression": null,
+     "id": "MilkFrotherModel::Behavior::Froth::fillJug",
+     "multiplicity": null,
+     "name": "fill the jug",
+     "params": null,
+     "parent": null,
+     "req_id": null,
+     "shape": "action",
+     "stereotype": "action",
+     "text": null,
+     "type": null
+    },
+    {
+     "compartments": [],
+     "conjugated": false,
+     "direction": null,
+     "expression": null,
+     "id": "MilkFrotherModel::Behavior::Froth::selectMode",
+     "multiplicity": null,
+     "name": "select a mode",
+     "params": null,
+     "parent": null,
+     "req_id": null,
+     "shape": "action",
+     "stereotype": "action",
+     "text": null,
+     "type": null
+    },
+    {
+     "compartments": [],
+     "conjugated": false,
+     "direction": null,
+     "expression": null,
+     "id": "MilkFrotherModel::Behavior::Froth::heatAndSpin",
+     "multiplicity": null,
+     "name": "heat and spin",
+     "params": null,
+     "parent": null,
+     "req_id": null,
+     "shape": "action",
+     "stereotype": "action",
+     "text": null,
+     "type": null
+    },
+    {
+     "compartments": [],
+     "conjugated": false,
+     "direction": null,
+     "expression": null,
+     "id": "MilkFrotherModel::Behavior::Froth::serve",
+     "multiplicity": null,
+     "name": "serve",
+     "params": null,
+     "parent": null,
+     "req_id": null,
+     "shape": "action",
+     "stereotype": "action",
+     "text": null,
+     "type": null
+    }
+   ]
+  },
+  "trace": {
+   "edges": [
+    {
+     "dst": "MilkFrotherModel::Requirements::frothQuality",
+     "effect": null,
+     "guard": null,
+     "id": "satisfy:173:MilkFrotherModel::Structure::MilkFrother->MilkFrotherModel::Requirements::frothQuality",
+     "kind": "satisfy",
+     "label": "meets",
+     "role": null,
+     "src": "MilkFrotherModel::Structure::MilkFrother",
+     "trigger": null
+    },
+    {
+     "dst": "MilkFrotherModel::Requirements::cycleTime",
+     "effect": null,
+     "guard": null,
+     "id": "satisfy:174:MilkFrotherModel::Structure::MilkFrother->MilkFrotherModel::Requirements::cycleTime",
+     "kind": "satisfy",
+     "label": "meets",
+     "role": null,
+     "src": "MilkFrotherModel::Structure::MilkFrother",
+     "trigger": null
+    },
+    {
+     "dst": "MilkFrotherModel::Requirements::surfaceTemp",
+     "effect": null,
+     "guard": null,
+     "id": "satisfy:175:MilkFrotherModel::Structure::Lid->MilkFrotherModel::Requirements::surfaceTemp",
+     "kind": "satisfy",
+     "label": "meets",
+     "role": null,
+     "src": "MilkFrotherModel::Structure::Lid",
+     "trigger": null
+    },
+    {
+     "dst": "MilkFrotherModel::Requirements::frothQuality",
+     "effect": null,
+     "guard": null,
+     "id": "verify:179:MilkFrotherModel::Traceability::FrothTest->MilkFrotherModel::Requirements::frothQuality",
+     "kind": "verify",
+     "label": "checks",
+     "role": null,
+     "src": "MilkFrotherModel::Traceability::FrothTest",
+     "trigger": null
+    }
+   ],
+   "frame": {
+    "element_kind": "Package",
+    "name": "requirements",
+    "title": "requirements",
+    "type": "req"
+   },
+   "legend": [
+    {
+     "kind": "satisfy",
+     "label": "Meets: the design element satisfies the requirement"
+    },
+    {
+     "kind": "verify",
+     "label": "Checks: the verification case checks the requirement"
+    },
+    {
+     "label": "Requirement",
+     "shape": "requirement"
+    }
+   ],
+   "nodes": [
+    {
+     "compartments": [],
+     "conjugated": false,
+     "direction": null,
+     "expression": null,
+     "id": "MilkFrotherModel::Requirements::frothQuality",
+     "multiplicity": null,
+     "name": "froth quality",
+     "params": null,
+     "parent": null,
+     "req_id": null,
+     "shape": "requirement",
+     "stereotype": "requirement",
+     "text": "",
+     "type": null
+    },
+    {
+     "compartments": [],
+     "conjugated": false,
+     "direction": null,
+     "expression": null,
+     "id": "MilkFrotherModel::Requirements::cycleTime",
+     "multiplicity": null,
+     "name": "cycle time",
+     "params": null,
+     "parent": null,
+     "req_id": null,
+     "shape": "requirement",
+     "stereotype": "requirement",
+     "text": "",
+     "type": null
+    },
+    {
+     "compartments": [],
+     "conjugated": false,
+     "direction": null,
+     "expression": null,
+     "id": "MilkFrotherModel::Requirements::surfaceTemp",
+     "multiplicity": null,
+     "name": "surface temperature",
+     "params": null,
+     "parent": null,
+     "req_id": null,
+     "shape": "requirement",
+     "stereotype": "requirement",
+     "text": "",
+     "type": null
+    },
+    {
+     "compartments": [],
+     "conjugated": false,
+     "direction": null,
+     "expression": null,
+     "id": "MilkFrotherModel::Requirements::cleanability",
+     "multiplicity": null,
+     "name": "ease of cleaning",
+     "params": null,
+     "parent": null,
+     "req_id": null,
+     "shape": "requirement",
+     "stereotype": "requirement",
+     "text": "no design element",
+     "type": null
+    },
+    {
+     "compartments": [],
+     "conjugated": false,
+     "direction": null,
+     "expression": null,
+     "id": "MilkFrotherModel::Structure::MilkFrother",
+     "multiplicity": null,
+     "name": "milk frother",
+     "params": null,
+     "parent": null,
+     "req_id": null,
+     "shape": "block",
+     "stereotype": "system",
+     "text": null,
+     "type": null
+    },
+    {
+     "compartments": [],
+     "conjugated": false,
+     "direction": null,
+     "expression": null,
+     "id": "MilkFrotherModel::Structure::Lid",
+     "multiplicity": null,
+     "name": "lid",
+     "params": null,
+     "parent": null,
+     "req_id": null,
+     "shape": "block",
+     "stereotype": "part definition",
+     "text": null,
+     "type": null
+    },
+    {
+     "compartments": [],
+     "conjugated": false,
+     "direction": null,
+     "expression": null,
+     "id": "MilkFrotherModel::Traceability::FrothTest",
+     "multiplicity": null,
+     "name": "froth test",
+     "params": null,
+     "parent": null,
+     "req_id": null,
+     "shape": "block",
+     "stereotype": "verification case",
+     "text": null,
+     "type": null
+    }
+   ]
+  }
+ },
+ "pm": {
+  "connections": {
+   "edges": [
+    {
+     "dst": "MilkFrotherModel::Structure::MilkFrother::jug/heatIn",
+     "effect": null,
+     "guard": null,
+     "id": "connect:96:MilkFrotherModel::Structure::PowerBase::coilOut->MilkFrotherModel::Structure::Jug::heatIn",
+     "kind": "connector",
+     "label": "heating interface",
+     "role": null,
+     "src": "MilkFrotherModel::Structure::MilkFrother::base/coilOut",
+     "trigger": null
+    },
+    {
+     "dst": "MilkFrotherModel::Structure::MilkFrother::whisk/driveIn",
+     "effect": null,
+     "guard": null,
+     "id": "connect:97:MilkFrotherModel::Structure::PowerBase::driveOut->MilkFrotherModel::Structure::MagneticWhisk::driveIn",
+     "kind": "connector",
+     "label": "",
+     "role": null,
+     "src": "MilkFrotherModel::Structure::MilkFrother::base/driveOut",
+     "trigger": null
+    },
+    {
+     "dst": "MilkFrotherModel::Structure::MilkFrother::whisk",
+     "effect": null,
+     "guard": null,
+     "id": "flow:98:MilkFrotherModel::Structure::MilkFrother::jug->MilkFrotherModel::Structure::MilkFrother::whisk",
+     "kind": "item flow",
+     "label": "milk",
+     "role": null,
+     "src": "MilkFrotherModel::Structure::MilkFrother::jug",
+     "trigger": null
+    }
+   ],
+   "frame": {
+    "element_kind": "Block",
+    "name": "milk frother",
+    "title": "milk frother",
+    "type": "ibd"
+   },
+   "legend": [
+    {
+     "kind": "connector",
+     "label": "Connection between ports or parts"
+    },
+    {
+     "kind": "item flow",
+     "label": "What passes"
+    },
+    {
+     "label": "Port (hollow square: conjugated)",
+     "shape": "port"
+    }
+   ],
+   "nodes": [
+    {
+     "compartments": [],
+     "conjugated": false,
+     "direction": null,
+     "expression": null,
+     "id": "MilkFrotherModel::Structure::MilkFrother::base",
+     "multiplicity": null,
+     "name": "power base",
+     "params": null,
+     "parent": null,
+     "req_id": null,
+     "shape": "part",
+     "stereotype": null,
+     "text": null,
+     "type": "power base"
+    },
+    {
+     "compartments": [],
+     "conjugated": false,
+     "direction": null,
+     "expression": null,
+     "id": "MilkFrotherModel::Structure::MilkFrother::base/mainsIn",
+     "multiplicity": null,
+     "name": "mains power inlet",
+     "params": null,
+     "parent": "MilkFrotherModel::Structure::MilkFrother::base",
+     "req_id": null,
+     "shape": "port",
+     "stereotype": null,
+     "text": null,
+     "type": "power port"
+    },
+    {
+     "compartments": [],
+     "conjugated": false,
+     "direction": null,
+     "expression": null,
+     "id": "MilkFrotherModel::Structure::MilkFrother::base/coilOut",
+     "multiplicity": null,
+     "name": "heat outlet",
+     "params": null,
+     "parent": "MilkFrotherModel::Structure::MilkFrother::base",
+     "req_id": null,
+     "shape": "port",
+     "stereotype": null,
+     "text": null,
+     "type": "heat port"
+    },
+    {
+     "compartments": [],
+     "conjugated": false,
+     "direction": null,
+     "expression": null,
+     "id": "MilkFrotherModel::Structure::MilkFrother::base/driveOut",
+     "multiplicity": null,
+     "name": "drive outlet",
+     "params": null,
+     "parent": "MilkFrotherModel::Structure::MilkFrother::base",
+     "req_id": null,
+     "shape": "port",
+     "stereotype": null,
+     "text": null,
+     "type": "torque port"
+    },
+    {
+     "compartments": [],
+     "conjugated": false,
+     "direction": null,
+     "expression": null,
+     "id": "MilkFrotherModel::Structure::MilkFrother::jug",
+     "multiplicity": null,
+     "name": "jug",
+     "params": null,
+     "parent": null,
+     "req_id": null,
+     "shape": "part",
+     "stereotype": null,
+     "text": null,
+     "type": "jug"
+    },
+    {
+     "compartments": [],
+     "conjugated": true,
+     "direction": null,
+     "expression": null,
+     "id": "MilkFrotherModel::Structure::MilkFrother::jug/heatIn",
+     "multiplicity": null,
+     "name": "heat inlet",
+     "params": null,
+     "parent": "MilkFrotherModel::Structure::MilkFrother::jug",
+     "req_id": null,
+     "shape": "port",
+     "stereotype": null,
+     "text": null,
+     "type": "heat port"
+    },
+    {
+     "compartments": [],
+     "conjugated": false,
+     "direction": null,
+     "expression": null,
+     "id": "MilkFrotherModel::Structure::MilkFrother::whisk",
+     "multiplicity": null,
+     "name": "whisk",
+     "params": null,
+     "parent": null,
+     "req_id": null,
+     "shape": "part",
+     "stereotype": null,
+     "text": null,
+     "type": "magnetic whisk"
+    },
+    {
+     "compartments": [],
+     "conjugated": true,
+     "direction": null,
+     "expression": null,
+     "id": "MilkFrotherModel::Structure::MilkFrother::whisk/driveIn",
+     "multiplicity": null,
+     "name": "drive inlet",
+     "params": null,
+     "parent": "MilkFrotherModel::Structure::MilkFrother::whisk",
+     "req_id": null,
+     "shape": "port",
+     "stereotype": null,
+     "text": null,
+     "type": "torque port"
+    },
+    {
+     "compartments": [],
+     "conjugated": false,
+     "direction": null,
+     "expression": null,
+     "id": "MilkFrotherModel::Structure::MilkFrother::lid",
+     "multiplicity": null,
+     "name": "lid",
+     "params": null,
+     "parent": null,
+     "req_id": null,
+     "shape": "part",
+     "stereotype": null,
+     "text": null,
+     "type": "lid"
+    },
+    {
+     "compartments": [],
+     "conjugated": false,
+     "direction": null,
+     "expression": null,
+     "id": "MilkFrotherModel::Structure::MilkFrother::base>MilkFrotherModel::Structure::PowerBase::controller",
+     "multiplicity": null,
+     "name": "controller",
+     "params": null,
+     "parent": "MilkFrotherModel::Structure::MilkFrother::base",
+     "req_id": null,
+     "shape": "part",
+     "stereotype": null,
+     "text": null,
+     "type": "controller"
+    }
+   ]
+  },
+  "context": {
+   "edges": [
+    {
+     "dst": "MilkFrotherModel::Behavior::MakeFrothedMilk",
+     "effect": null,
+     "guard": null,
+     "id": "association:MilkFrotherModel::Behavior::MakeFrothedMilk::user",
+     "kind": "association",
+     "label": "",
+     "role": null,
+     "src": "actor:MilkFrotherModel::Behavior::User",
+     "trigger": null
+    },
+    {
+     "dst": "MilkFrotherModel::Behavior::CleanFrother",
+     "effect": null,
+     "guard": null,
+     "id": "association:MilkFrotherModel::Behavior::CleanFrother::user",
+     "kind": "association",
+     "label": "",
+     "role": null,
+     "src": "actor:MilkFrotherModel::Behavior::User",
+     "trigger": null
+    }
+   ],
+   "frame": {
+    "element_kind": "Package",
+    "name": "behavior",
+    "title": "behavior",
+    "type": "uc"
+   },
+   "legend": [
+    {
+     "kind": "association",
+     "label": "Takes part in"
+    },
+    {
+     "label": "Port nothing is connected to",
+     "shape": "port"
+    },
+    {
+     "label": "Actor",
+     "shape": "actor"
+    },
+    {
+     "label": "Use case",
+     "shape": "usecase"
+    },
+    {
+     "label": "System boundary (subject)",
+     "shape": "subject"
+    }
+   ],
+   "nodes": [
+    {
+     "compartments": [],
+     "conjugated": false,
+     "direction": null,
+     "expression": null,
+     "id": "subject:MilkFrotherModel::Structure::MilkFrother",
+     "multiplicity": null,
+     "name": "milk frother",
+     "params": null,
+     "parent": null,
+     "req_id": null,
+     "shape": "subject",
+     "stereotype": "subject",
+     "text": null,
+     "type": null
+    },
+    {
+     "compartments": [],
+     "conjugated": false,
+     "direction": null,
+     "expression": null,
+     "id": "MilkFrotherModel::Behavior::MakeFrothedMilk",
+     "multiplicity": null,
+     "name": "make frothed milk",
+     "params": null,
+     "parent": "subject:MilkFrotherModel::Structure::MilkFrother",
+     "req_id": null,
+     "shape": "usecase",
+     "stereotype": null,
+     "text": null,
+     "type": null
+    },
+    {
+     "compartments": [],
+     "conjugated": false,
+     "direction": null,
+     "expression": null,
+     "id": "actor:MilkFrotherModel::Behavior::User",
+     "multiplicity": null,
+     "name": "user",
+     "params": null,
+     "parent": null,
+     "req_id": null,
+     "shape": "actor",
+     "stereotype": null,
+     "text": null,
+     "type": null
+    },
+    {
+     "compartments": [],
+     "conjugated": false,
+     "direction": null,
+     "expression": null,
+     "id": "MilkFrotherModel::Behavior::CleanFrother",
+     "multiplicity": null,
+     "name": "clean the frother",
+     "params": null,
+     "parent": "subject:MilkFrotherModel::Structure::MilkFrother",
+     "req_id": null,
+     "shape": "usecase",
+     "stereotype": null,
+     "text": null,
+     "type": null
+    },
+    {
+     "compartments": [],
+     "conjugated": false,
+     "direction": null,
+     "expression": null,
+     "id": "subject:MilkFrotherModel::Structure::MilkFrother/MilkFrotherModel::Structure::PowerBase::mainsIn",
+     "multiplicity": null,
+     "name": "mains power inlet",
+     "params": null,
+     "parent": "subject:MilkFrotherModel::Structure::MilkFrother",
+     "req_id": null,
+     "shape": "port",
+     "stereotype": null,
+     "text": null,
+     "type": null
+    }
+   ]
+  },
+  "equations": {
+   "edges": [
+    {
+     "dst": "value:MilkFrotherModel::Structure::MilkFrother::foamRatio",
+     "effect": null,
+     "guard": null,
+     "id": "bind:123:MilkFrotherModel::Parametrics::FoamRatio::ratio->MilkFrotherModel::Structure::MilkFrother::foamRatio",
+     "kind": "binding",
+     "label": "",
+     "role": null,
+     "src": "MilkFrotherModel::Parametrics::frotherAnalysis::foam/ratio",
+     "trigger": null
+    }
+   ],
+   "frame": {
+    "element_kind": "Part",
+    "name": "frother analysis",
+    "title": "frother analysis",
+    "type": "par"
+   },
+   "legend": [
+    {
+     "kind": "binding",
+     "label": "Tied to a design value"
+    },
+    {
+     "label": "Constraint block",
+     "shape": "constraint"
+    },
+    {
+     "label": "Input (hollow: not tied to a design value)",
+     "shape": "parameter"
+    },
+    {
+     "label": "Value property",
+     "shape": "value"
+    }
+   ],
+   "nodes": [
+    {
+     "compartments": [],
+     "conjugated": false,
+     "direction": null,
+     "expression": "heating power * heating time == mass of milk heated * 3900 * temperature rise",
+     "id": "MilkFrotherModel::Parametrics::frotherAnalysis::heatBalance",
+     "multiplicity": null,
+     "name": "heat balance",
+     "params": [
+      {
+       "direction": "in",
+       "name": "power",
+       "type": "Real"
+      },
+      {
+       "direction": "in",
+       "name": "time",
+       "type": "Real"
+      },
+      {
+       "direction": "in",
+       "name": "mass",
+       "type": "Real"
+      },
+      {
+       "direction": "in",
+       "name": "deltaT",
+       "type": "Real"
+      }
+     ],
+     "parent": null,
+     "req_id": null,
+     "shape": "constraint",
+     "stereotype": "constraint",
+     "text": null,
+     "type": "heating energy balance"
+    },
+    {
+     "compartments": [],
+     "conjugated": false,
+     "direction": "in",
+     "expression": null,
+     "id": "MilkFrotherModel::Parametrics::frotherAnalysis::heatBalance/power",
+     "multiplicity": null,
+     "name": "heating power",
+     "params": null,
+     "parent": "MilkFrotherModel::Parametrics::frotherAnalysis::heatBalance",
+     "req_id": null,
+     "shape": "parameter",
+     "stereotype": null,
+     "text": null,
+     "type": null
+    },
+    {
+     "compartments": [],
+     "conjugated": false,
+     "direction": "in",
+     "expression": null,
+     "id": "MilkFrotherModel::Parametrics::frotherAnalysis::heatBalance/time",
+     "multiplicity": null,
+     "name": "heating time",
+     "params": null,
+     "parent": "MilkFrotherModel::Parametrics::frotherAnalysis::heatBalance",
+     "req_id": null,
+     "shape": "parameter",
+     "stereotype": null,
+     "text": null,
+     "type": null
+    },
+    {
+     "compartments": [],
+     "conjugated": false,
+     "direction": "in",
+     "expression": null,
+     "id": "MilkFrotherModel::Parametrics::frotherAnalysis::heatBalance/mass",
+     "multiplicity": null,
+     "name": "mass of milk heated",
+     "params": null,
+     "parent": "MilkFrotherModel::Parametrics::frotherAnalysis::heatBalance",
+     "req_id": null,
+     "shape": "parameter",
+     "stereotype": null,
+     "text": null,
+     "type": null
+    },
+    {
+     "compartments": [],
+     "conjugated": false,
+     "direction": "in",
+     "expression": null,
+     "id": "MilkFrotherModel::Parametrics::frotherAnalysis::heatBalance/deltaT",
+     "multiplicity": null,
+     "name": "temperature rise",
+     "params": null,
+     "parent": "MilkFrotherModel::Parametrics::frotherAnalysis::heatBalance",
+     "req_id": null,
+     "shape": "parameter",
+     "stereotype": null,
+     "text": null,
+     "type": null
+    },
+    {
+     "compartments": [],
+     "conjugated": false,
+     "direction": null,
+     "expression": "calculated foam ratio = 1 + 0.0004 * rotational speed * frothing time / 60",
+     "id": "MilkFrotherModel::Parametrics::frotherAnalysis::foam",
+     "multiplicity": null,
+     "name": "foam calculation",
+     "params": [
+      {
+       "direction": "in",
+       "name": "rpm",
+       "type": "Real"
+      },
+      {
+       "direction": "in",
+       "name": "time",
+       "type": "Real"
+      },
+      {
+       "direction": "out",
+       "name": "ratio",
+       "type": "Real"
+      }
+     ],
+     "parent": null,
+     "req_id": null,
+     "shape": "constraint",
+     "stereotype": "calc",
+     "text": null,
+     "type": "foam ratio formula"
+    },
+    {
+     "compartments": [],
+     "conjugated": false,
+     "direction": "in",
+     "expression": null,
+     "id": "MilkFrotherModel::Parametrics::frotherAnalysis::foam/rpm",
+     "multiplicity": null,
+     "name": "rotational speed",
+     "params": null,
+     "parent": "MilkFrotherModel::Parametrics::frotherAnalysis::foam",
+     "req_id": null,
+     "shape": "parameter",
+     "stereotype": null,
+     "text": null,
+     "type": null
+    },
+    {
+     "compartments": [],
+     "conjugated": false,
+     "direction": "in",
+     "expression": null,
+     "id": "MilkFrotherModel::Parametrics::frotherAnalysis::foam/time",
+     "multiplicity": null,
+     "name": "frothing time",
+     "params": null,
+     "parent": "MilkFrotherModel::Parametrics::frotherAnalysis::foam",
+     "req_id": null,
+     "shape": "parameter",
+     "stereotype": null,
+     "text": null,
+     "type": null
+    },
+    {
+     "compartments": [],
+     "conjugated": false,
+     "direction": "out",
+     "expression": null,
+     "id": "MilkFrotherModel::Parametrics::frotherAnalysis::foam/ratio",
+     "multiplicity": null,
+     "name": "calculated foam ratio",
+     "params": null,
+     "parent": "MilkFrotherModel::Parametrics::frotherAnalysis::foam",
+     "req_id": null,
+     "shape": "parameter",
+     "stereotype": null,
+     "text": null,
+     "type": null
+    },
+    {
+     "compartments": [],
+     "conjugated": false,
+     "direction": null,
+     "expression": null,
+     "id": "value:MilkFrotherModel::Structure::MilkFrother::foamRatio",
+     "multiplicity": null,
+     "name": "foam ratio",
+     "params": null,
+     "parent": null,
+     "req_id": null,
+     "shape": "value",
+     "stereotype": null,
+     "text": null,
+     "type": null
+    }
+   ]
+  },
+  "flows": {
+   "edges": [
+    {
+     "dst": "MilkFrotherModel::Structure::MilkFrother::jug",
+     "effect": null,
+     "guard": null,
+     "id": "flow:MilkFrotherModel::Structure::MilkFrother::base->MilkFrotherModel::Structure::MilkFrother::jug:heat flow",
+     "kind": "item flow",
+     "label": "heat flow",
+     "role": null,
+     "src": "MilkFrotherModel::Structure::MilkFrother::base",
+     "trigger": null
+    },
+    {
+     "dst": "MilkFrotherModel::Structure::MilkFrother::whisk",
+     "effect": null,
+     "guard": null,
+     "id": "flow:MilkFrotherModel::Structure::MilkFrother::base->MilkFrotherModel::Structure::MilkFrother::whisk:drive torque",
+     "kind": "item flow",
+     "label": "drive torque",
+     "role": null,
+     "src": "MilkFrotherModel::Structure::MilkFrother::base",
+     "trigger": null
+    },
+    {
+     "dst": "MilkFrotherModel::Structure::MilkFrother::whisk",
+     "effect": null,
+     "guard": null,
+     "id": "flow:MilkFrotherModel::Structure::MilkFrother::jug->MilkFrotherModel::Structure::MilkFrother::whisk:milk",
+     "kind": "item flow",
+     "label": "milk",
+     "role": null,
+     "src": "MilkFrotherModel::Structure::MilkFrother::jug",
+     "trigger": null
+    },
+    {
+     "dst": "MilkFrotherModel::Structure::MilkFrother::base",
+     "effect": null,
+     "guard": null,
+     "id": "open:MilkFrotherModel::Structure::PowerBase::mainsIn",
+     "kind": "open",
+     "label": "not connected",
+     "role": null,
+     "src": "stub:MilkFrotherModel::Structure::PowerBase::mainsIn",
+     "trigger": null
+    }
+   ],
+   "frame": {
+    "element_kind": "Block",
+    "name": "milk frother",
+    "title": "what passes between the parts",
+    "type": "ibd"
+   },
+   "legend": [
+    {
+     "kind": "item flow",
+     "label": "What passes"
+    }
+   ],
+   "nodes": [
+    {
+     "compartments": [],
+     "conjugated": false,
+     "direction": null,
+     "expression": null,
+     "id": "MilkFrotherModel::Structure::MilkFrother::base",
+     "multiplicity": null,
+     "name": "power base",
+     "params": null,
+     "parent": null,
+     "req_id": null,
+     "shape": "part",
+     "stereotype": null,
+     "text": null,
+     "type": null
+    },
+    {
+     "compartments": [],
+     "conjugated": false,
+     "direction": null,
+     "expression": null,
+     "id": "MilkFrotherModel::Structure::MilkFrother::jug",
+     "multiplicity": null,
+     "name": "jug",
+     "params": null,
+     "parent": null,
+     "req_id": null,
+     "shape": "part",
+     "stereotype": null,
+     "text": null,
+     "type": null
+    },
+    {
+     "compartments": [],
+     "conjugated": false,
+     "direction": null,
+     "expression": null,
+     "id": "MilkFrotherModel::Structure::MilkFrother::whisk",
+     "multiplicity": null,
+     "name": "whisk",
+     "params": null,
+     "parent": null,
+     "req_id": null,
+     "shape": "part",
+     "stereotype": null,
+     "text": null,
+     "type": null
+    },
+    {
+     "compartments": [],
+     "conjugated": false,
+     "direction": null,
+     "expression": null,
+     "id": "MilkFrotherModel::Structure::MilkFrother::lid",
+     "multiplicity": null,
+     "name": "lid",
+     "params": null,
+     "parent": null,
+     "req_id": null,
+     "shape": "part",
+     "stereotype": null,
+     "text": null,
+     "type": null
+    },
+    {
+     "compartments": [],
+     "conjugated": false,
+     "direction": null,
+     "expression": null,
+     "id": "stub:MilkFrotherModel::Structure::PowerBase::mainsIn",
+     "multiplicity": null,
+     "name": "mains power inlet",
+     "params": null,
+     "parent": null,
+     "req_id": null,
+     "shape": "note",
+     "stereotype": null,
+     "text": null,
+     "type": null
+    }
+   ]
+  },
+  "modes": {
+   "edges": [
+    {
+     "dst": "MilkFrotherModel::Behavior::FrotherStates::off",
+     "effect": null,
+     "guard": "",
+     "id": "transition:154:MilkFrotherModel::Behavior::FrotherStates::<start>->MilkFrotherModel::Behavior::FrotherStates::off",
+     "kind": "transition",
+     "label": "",
+     "role": null,
+     "src": "MilkFrotherModel::Behavior::FrotherStates::<start>",
+     "trigger": ""
+    },
+    {
+     "dst": "MilkFrotherModel::Behavior::FrotherStates::heating",
+     "effect": null,
+     "guard": "",
+     "id": "transition:159:MilkFrotherModel::Behavior::FrotherStates::off->MilkFrotherModel::Behavior::FrotherStates::heating",
+     "kind": "transition",
+     "label": "start pressed",
+     "role": null,
+     "src": "MilkFrotherModel::Behavior::FrotherStates::off",
+     "trigger": "start pressed"
+    },
+    {
+     "dst": "MilkFrotherModel::Behavior::FrotherStates::frothing",
+     "effect": null,
+     "guard": "",
+     "id": "transition:160:MilkFrotherModel::Behavior::FrotherStates::heating->MilkFrotherModel::Behavior::FrotherStates::frothing",
+     "kind": "transition",
+     "label": "temperature reached",
+     "role": null,
+     "src": "MilkFrotherModel::Behavior::FrotherStates::heating",
+     "trigger": "temperature reached"
+    },
+    {
+     "dst": "MilkFrotherModel::Behavior::FrotherStates::cooldown",
+     "effect": null,
+     "guard": "",
+     "id": "transition:161:MilkFrotherModel::Behavior::FrotherStates::frothing->MilkFrotherModel::Behavior::FrotherStates::cooldown",
+     "kind": "transition",
+     "label": "cycle done",
+     "role": null,
+     "src": "MilkFrotherModel::Behavior::FrotherStates::frothing",
+     "trigger": "cycle done"
+    },
+    {
+     "dst": "MilkFrotherModel::Behavior::FrotherStates::off",
+     "effect": null,
+     "guard": "",
+     "id": "transition:162:MilkFrotherModel::Behavior::FrotherStates::cooldown->MilkFrotherModel::Behavior::FrotherStates::off",
+     "kind": "transition",
+     "label": "",
+     "role": null,
+     "src": "MilkFrotherModel::Behavior::FrotherStates::cooldown",
+     "trigger": ""
+    },
+    {
+     "dst": "MilkFrotherModel::Behavior::FrotherStates::off",
+     "effect": null,
+     "guard": "",
+     "id": "transition:163:MilkFrotherModel::Behavior::FrotherStates::heating->MilkFrotherModel::Behavior::FrotherStates::off",
+     "kind": "transition",
+     "label": "overheating",
+     "role": null,
+     "src": "MilkFrotherModel::Behavior::FrotherStates::heating",
+     "trigger": "overheating"
+    }
+   ],
+   "frame": {
+    "element_kind": "State Machine",
+    "name": "frother mode",
+    "title": "frother mode",
+    "type": "stm"
+   },
+   "legend": [
+    {
+     "kind": "transition",
+     "label": "Transition"
+    },
+    {
+     "label": "Start",
+     "shape": "initial"
+    },
+    {
+     "label": "State",
+     "shape": "state"
+    }
+   ],
+   "nodes": [
+    {
+     "compartments": [],
+     "conjugated": false,
+     "direction": null,
+     "expression": null,
+     "id": "MilkFrotherModel::Behavior::FrotherStates::off",
+     "multiplicity": null,
+     "name": "off",
+     "params": null,
+     "parent": null,
+     "req_id": null,
+     "shape": "state",
+     "stereotype": null,
+     "text": null,
+     "type": null
+    },
+    {
+     "compartments": [],
+     "conjugated": false,
+     "direction": null,
+     "expression": null,
+     "id": "MilkFrotherModel::Behavior::FrotherStates::heating",
+     "multiplicity": null,
+     "name": "heating",
+     "params": null,
+     "parent": null,
+     "req_id": null,
+     "shape": "state",
+     "stereotype": null,
+     "text": null,
+     "type": null
+    },
+    {
+     "compartments": [],
+     "conjugated": false,
+     "direction": null,
+     "expression": null,
+     "id": "MilkFrotherModel::Behavior::FrotherStates::frothing",
+     "multiplicity": null,
+     "name": "frothing",
+     "params": null,
+     "parent": null,
+     "req_id": null,
+     "shape": "state",
+     "stereotype": null,
+     "text": null,
+     "type": null
+    },
+    {
+     "compartments": [],
+     "conjugated": false,
+     "direction": null,
+     "expression": null,
+     "id": "MilkFrotherModel::Behavior::FrotherStates::cooldown",
+     "multiplicity": null,
+     "name": "cooldown",
+     "params": null,
+     "parent": null,
+     "req_id": null,
+     "shape": "state",
+     "stereotype": null,
+     "text": null,
+     "type": null
+    },
+    {
+     "compartments": [],
+     "conjugated": false,
+     "direction": null,
+     "expression": null,
+     "id": "MilkFrotherModel::Behavior::FrotherStates::<start>",
+     "multiplicity": null,
+     "name": "start",
+     "params": null,
+     "parent": null,
+     "req_id": null,
+     "shape": "initial",
+     "stereotype": null,
+     "text": null,
+     "type": null
+    }
+   ]
+  },
+  "package": {
+   "edges": [],
+   "frame": {
+    "element_kind": "Package",
+    "name": "milk frother model",
+    "title": "milk frother model",
+    "type": "pkg"
+   },
+   "legend": [
+    {
+     "label": "Package",
+     "shape": "package"
+    }
+   ],
+   "nodes": [
+    {
+     "compartments": [],
+     "conjugated": false,
+     "direction": null,
+     "expression": null,
+     "id": "MilkFrotherModel",
+     "multiplicity": null,
+     "name": "milk frother model",
+     "params": null,
+     "parent": null,
+     "req_id": null,
+     "shape": "package",
+     "stereotype": "package",
+     "text": null,
+     "type": null
+    },
+    {
+     "compartments": [],
+     "conjugated": false,
+     "direction": null,
+     "expression": null,
+     "id": "MilkFrotherModel::Requirements",
+     "multiplicity": null,
+     "name": "requirements (8)",
+     "params": null,
+     "parent": "MilkFrotherModel",
+     "req_id": null,
+     "shape": "package",
+     "stereotype": "package",
+     "text": null,
+     "type": null
+    },
+    {
+     "compartments": [],
+     "conjugated": false,
+     "direction": null,
+     "expression": null,
+     "id": "MilkFrotherModel::Structure",
+     "multiplicity": null,
+     "name": "structure (10)",
+     "params": null,
+     "parent": "MilkFrotherModel",
+     "req_id": null,
+     "shape": "package",
+     "stereotype": "package",
+     "text": null,
+     "type": null
+    },
+    {
+     "compartments": [],
+     "conjugated": false,
+     "direction": null,
+     "expression": null,
+     "id": "MilkFrotherModel::Parametrics",
+     "multiplicity": null,
+     "name": "engineering analysis (3)",
+     "params": null,
+     "parent": "MilkFrotherModel",
+     "req_id": null,
+     "shape": "package",
+     "stereotype": "package",
+     "text": null,
+     "type": null
+    },
+    {
+     "compartments": [],
+     "conjugated": false,
+     "direction": null,
+     "expression": null,
+     "id": "MilkFrotherModel::Behavior",
+     "multiplicity": null,
+     "name": "behavior (9)",
+     "params": null,
+     "parent": "MilkFrotherModel",
+     "req_id": null,
+     "shape": "package",
+     "stereotype": "package",
+     "text": null,
+     "type": null
+    },
+    {
+     "compartments": [],
+     "conjugated": false,
+     "direction": null,
+     "expression": null,
+     "id": "MilkFrotherModel::Traceability",
+     "multiplicity": null,
+     "name": "traceability (1)",
+     "params": null,
+     "parent": "MilkFrotherModel",
+     "req_id": null,
+     "shape": "package",
+     "stereotype": "package",
+     "text": null,
+     "type": null
+    }
+   ]
+  },
+  "parts": {
+   "edges": [
+    {
+     "dst": "MilkFrotherModel::Structure::Controller",
+     "effect": null,
+     "guard": null,
+     "id": "composition:MilkFrotherModel::Structure::PowerBase->MilkFrotherModel::Structure::Controller:controller",
+     "kind": "composition",
+     "label": "controller",
+     "role": "controller",
+     "src": "MilkFrotherModel::Structure::PowerBase",
+     "trigger": null
+    },
+    {
+     "dst": "MilkFrotherModel::Structure::PowerBase",
+     "effect": null,
+     "guard": null,
+     "id": "composition:MilkFrotherModel::Structure::MilkFrother->MilkFrotherModel::Structure::PowerBase:base",
+     "kind": "composition",
+     "label": "power base",
+     "role": "power base",
+     "src": "MilkFrotherModel::Structure::MilkFrother",
+     "trigger": null
+    },
+    {
+     "dst": "MilkFrotherModel::Structure::Jug",
+     "effect": null,
+     "guard": null,
+     "id": "composition:MilkFrotherModel::Structure::MilkFrother->MilkFrotherModel::Structure::Jug:jug",
+     "kind": "composition",
+     "label": "jug",
+     "role": "jug",
+     "src": "MilkFrotherModel::Structure::MilkFrother",
+     "trigger": null
+    },
+    {
+     "dst": "MilkFrotherModel::Structure::MagneticWhisk",
+     "effect": null,
+     "guard": null,
+     "id": "composition:MilkFrotherModel::Structure::MilkFrother->MilkFrotherModel::Structure::MagneticWhisk:whisk",
+     "kind": "composition",
+     "label": "whisk",
+     "role": "whisk",
+     "src": "MilkFrotherModel::Structure::MilkFrother",
+     "trigger": null
+    },
+    {
+     "dst": "MilkFrotherModel::Structure::Lid",
+     "effect": null,
+     "guard": null,
+     "id": "composition:MilkFrotherModel::Structure::MilkFrother->MilkFrotherModel::Structure::Lid:lid",
+     "kind": "composition",
+     "label": "lid",
+     "role": "lid",
+     "src": "MilkFrotherModel::Structure::MilkFrother",
+     "trigger": null
+    }
+   ],
+   "frame": {
+    "element_kind": "Package",
+    "name": "structure",
+    "title": "structure",
+    "type": "bdd"
+   },
+   "legend": [
+    {
+     "kind": "composition",
+     "label": "Is made of"
+    }
+   ],
+   "nodes": [
+    {
+     "compartments": [],
+     "conjugated": false,
+     "direction": null,
+     "expression": null,
+     "id": "MilkFrotherModel::Structure::PowerBase",
+     "multiplicity": null,
+     "name": "power base",
+     "params": null,
+     "parent": null,
+     "req_id": null,
+     "shape": "block",
+     "stereotype": "part definition",
+     "text": null,
+     "type": null
+    },
+    {
+     "compartments": [],
+     "conjugated": false,
+     "direction": null,
+     "expression": null,
+     "id": "MilkFrotherModel::Structure::Controller",
+     "multiplicity": null,
+     "name": "controller",
+     "params": null,
+     "parent": null,
+     "req_id": null,
+     "shape": "block",
+     "stereotype": "part definition",
+     "text": null,
+     "type": null
+    },
+    {
+     "compartments": [],
+     "conjugated": false,
+     "direction": null,
+     "expression": null,
+     "id": "MilkFrotherModel::Structure::Jug",
+     "multiplicity": null,
+     "name": "jug",
+     "params": null,
+     "parent": null,
+     "req_id": null,
+     "shape": "block",
+     "stereotype": "part definition",
+     "text": null,
+     "type": null
+    },
+    {
+     "compartments": [],
+     "conjugated": false,
+     "direction": null,
+     "expression": null,
+     "id": "MilkFrotherModel::Structure::MagneticWhisk",
+     "multiplicity": null,
+     "name": "magnetic whisk",
+     "params": null,
+     "parent": null,
+     "req_id": null,
+     "shape": "block",
+     "stereotype": "part definition",
+     "text": null,
+     "type": null
+    },
+    {
+     "compartments": [],
+     "conjugated": false,
+     "direction": null,
+     "expression": null,
+     "id": "MilkFrotherModel::Structure::Lid",
+     "multiplicity": null,
+     "name": "lid",
+     "params": null,
+     "parent": null,
+     "req_id": null,
+     "shape": "block",
+     "stereotype": "part definition",
+     "text": null,
+     "type": null
+    },
+    {
+     "compartments": [],
+     "conjugated": false,
+     "direction": null,
+     "expression": null,
+     "id": "MilkFrotherModel::Structure::MilkFrother",
+     "multiplicity": null,
+     "name": "milk frother",
+     "params": null,
+     "parent": null,
+     "req_id": null,
+     "shape": "block",
+     "stereotype": "system",
+     "text": null,
+     "type": null
+    }
+   ]
+  },
+  "steps": {
+   "edges": [
+    {
+     "dst": "MilkFrotherModel::Behavior::Froth::selectMode",
+     "effect": null,
+     "guard": null,
+     "id": "succession:148:MilkFrotherModel::Behavior::Froth::fillJug->MilkFrotherModel::Behavior::Froth::selectMode:",
+     "kind": "succession",
+     "label": "",
+     "role": null,
+     "src": "MilkFrotherModel::Behavior::Froth::fillJug",
+     "trigger": null
+    },
+    {
+     "dst": "MilkFrotherModel::Behavior::Froth::heatAndSpin",
+     "effect": null,
+     "guard": null,
+     "id": "succession:149:MilkFrotherModel::Behavior::Froth::selectMode->MilkFrotherModel::Behavior::Froth::heatAndSpin:",
+     "kind": "succession",
+     "label": "",
+     "role": null,
+     "src": "MilkFrotherModel::Behavior::Froth::selectMode",
+     "trigger": null
+    },
+    {
+     "dst": "MilkFrotherModel::Behavior::Froth::serve",
+     "effect": null,
+     "guard": null,
+     "id": "succession:150:MilkFrotherModel::Behavior::Froth::heatAndSpin->MilkFrotherModel::Behavior::Froth::serve:",
+     "kind": "succession",
+     "label": "",
+     "role": null,
+     "src": "MilkFrotherModel::Behavior::Froth::heatAndSpin",
+     "trigger": null
+    }
+   ],
+   "frame": {
+    "element_kind": "Activity",
+    "name": "frothing procedure",
+    "title": "frothing procedure",
+    "type": "act"
+   },
+   "legend": [
+    {
+     "kind": "succession",
+     "label": "Succession (what runs next)"
+    },
+    {
+     "label": "Action",
+     "shape": "action"
+    }
+   ],
+   "nodes": [
+    {
+     "compartments": [],
+     "conjugated": false,
+     "direction": null,
+     "expression": null,
+     "id": "MilkFrotherModel::Behavior::Froth::fillJug",
+     "multiplicity": null,
+     "name": "fill the jug",
+     "params": null,
+     "parent": null,
+     "req_id": null,
+     "shape": "action",
+     "stereotype": "action",
+     "text": null,
+     "type": null
+    },
+    {
+     "compartments": [],
+     "conjugated": false,
+     "direction": null,
+     "expression": null,
+     "id": "MilkFrotherModel::Behavior::Froth::selectMode",
+     "multiplicity": null,
+     "name": "select a mode",
+     "params": null,
+     "parent": null,
+     "req_id": null,
+     "shape": "action",
+     "stereotype": "action",
+     "text": null,
+     "type": null
+    },
+    {
+     "compartments": [],
+     "conjugated": false,
+     "direction": null,
+     "expression": null,
+     "id": "MilkFrotherModel::Behavior::Froth::heatAndSpin",
+     "multiplicity": null,
+     "name": "heat and spin",
+     "params": null,
+     "parent": null,
+     "req_id": null,
+     "shape": "action",
+     "stereotype": "action",
+     "text": null,
+     "type": null
+    },
+    {
+     "compartments": [],
+     "conjugated": false,
+     "direction": null,
+     "expression": null,
+     "id": "MilkFrotherModel::Behavior::Froth::serve",
+     "multiplicity": null,
+     "name": "serve",
+     "params": null,
+     "parent": null,
+     "req_id": null,
+     "shape": "action",
+     "stereotype": "action",
+     "text": null,
+     "type": null
+    }
+   ]
+  },
+  "trace": {
+   "edges": [
+    {
+     "dst": "MilkFrotherModel::Requirements::frothQuality",
+     "effect": null,
+     "guard": null,
+     "id": "satisfy:173:MilkFrotherModel::Structure::MilkFrother->MilkFrotherModel::Requirements::frothQuality",
+     "kind": "satisfy",
+     "label": "meets",
+     "role": null,
+     "src": "MilkFrotherModel::Structure::MilkFrother",
+     "trigger": null
+    },
+    {
+     "dst": "MilkFrotherModel::Requirements::cycleTime",
+     "effect": null,
+     "guard": null,
+     "id": "satisfy:174:MilkFrotherModel::Structure::MilkFrother->MilkFrotherModel::Requirements::cycleTime",
+     "kind": "satisfy",
+     "label": "meets",
+     "role": null,
+     "src": "MilkFrotherModel::Structure::MilkFrother",
+     "trigger": null
+    },
+    {
+     "dst": "MilkFrotherModel::Requirements::surfaceTemp",
+     "effect": null,
+     "guard": null,
+     "id": "satisfy:175:MilkFrotherModel::Structure::Lid->MilkFrotherModel::Requirements::surfaceTemp",
+     "kind": "satisfy",
+     "label": "meets",
+     "role": null,
+     "src": "MilkFrotherModel::Structure::Lid",
+     "trigger": null
+    },
+    {
+     "dst": "MilkFrotherModel::Requirements::frothQuality",
+     "effect": null,
+     "guard": null,
+     "id": "verify:179:MilkFrotherModel::Traceability::FrothTest->MilkFrotherModel::Requirements::frothQuality",
+     "kind": "verify",
+     "label": "checks",
+     "role": null,
+     "src": "MilkFrotherModel::Traceability::FrothTest",
+     "trigger": null
+    }
+   ],
+   "frame": {
+    "element_kind": "Package",
+    "name": "requirements",
+    "title": "requirements",
+    "type": "req"
+   },
+   "legend": [
+    {
+     "kind": "satisfy",
+     "label": "Meets: the design element satisfies the requirement"
+    },
+    {
+     "kind": "verify",
+     "label": "Checks: the verification case checks the requirement"
+    },
+    {
+     "label": "Requirement",
+     "shape": "requirement"
+    }
+   ],
+   "nodes": [
+    {
+     "compartments": [],
+     "conjugated": false,
+     "direction": null,
+     "expression": null,
+     "id": "MilkFrotherModel::Requirements::frothQuality",
+     "multiplicity": null,
+     "name": "froth quality",
+     "params": null,
+     "parent": null,
+     "req_id": null,
+     "shape": "requirement",
+     "stereotype": "requirement",
+     "text": "",
+     "type": null
+    },
+    {
+     "compartments": [],
+     "conjugated": false,
+     "direction": null,
+     "expression": null,
+     "id": "MilkFrotherModel::Requirements::cycleTime",
+     "multiplicity": null,
+     "name": "cycle time",
+     "params": null,
+     "parent": null,
+     "req_id": null,
+     "shape": "requirement",
+     "stereotype": "requirement",
+     "text": "",
+     "type": null
+    },
+    {
+     "compartments": [],
+     "conjugated": false,
+     "direction": null,
+     "expression": null,
+     "id": "MilkFrotherModel::Requirements::surfaceTemp",
+     "multiplicity": null,
+     "name": "surface temperature",
+     "params": null,
+     "parent": null,
+     "req_id": null,
+     "shape": "requirement",
+     "stereotype": "requirement",
+     "text": "",
+     "type": null
+    },
+    {
+     "compartments": [],
+     "conjugated": false,
+     "direction": null,
+     "expression": null,
+     "id": "MilkFrotherModel::Requirements::cleanability",
+     "multiplicity": null,
+     "name": "ease of cleaning",
+     "params": null,
+     "parent": null,
+     "req_id": null,
+     "shape": "requirement",
+     "stereotype": "requirement",
+     "text": "no design element",
+     "type": null
+    },
+    {
+     "compartments": [],
+     "conjugated": false,
+     "direction": null,
+     "expression": null,
+     "id": "MilkFrotherModel::Structure::MilkFrother",
+     "multiplicity": null,
+     "name": "milk frother",
+     "params": null,
+     "parent": null,
+     "req_id": null,
+     "shape": "block",
+     "stereotype": "system",
+     "text": null,
+     "type": null
+    },
+    {
+     "compartments": [],
+     "conjugated": false,
+     "direction": null,
+     "expression": null,
+     "id": "MilkFrotherModel::Structure::Lid",
+     "multiplicity": null,
+     "name": "lid",
+     "params": null,
+     "parent": null,
+     "req_id": null,
+     "shape": "block",
+     "stereotype": "part definition",
+     "text": null,
+     "type": null
+    },
+    {
+     "compartments": [],
+     "conjugated": false,
+     "direction": null,
+     "expression": null,
+     "id": "MilkFrotherModel::Traceability::FrothTest",
+     "multiplicity": null,
+     "name": "froth test",
+     "params": null,
+     "parent": null,
+     "req_id": null,
+     "shape": "block",
+     "stereotype": "verification case",
+     "text": null,
+     "type": null
+    }
+   ]
+  }
+ },
+ "se": {
+  "connections": {
+   "edges": [
+    {
+     "dst": "MilkFrotherModel::Structure::MilkFrother::jug/heatIn",
+     "effect": null,
+     "guard": null,
+     "id": "connect:96:MilkFrotherModel::Structure::PowerBase::coilOut->MilkFrotherModel::Structure::Jug::heatIn",
+     "kind": "connector",
+     "label": "heating interface",
+     "role": null,
+     "src": "MilkFrotherModel::Structure::MilkFrother::base/coilOut",
+     "trigger": null
+    },
+    {
+     "dst": "MilkFrotherModel::Structure::MilkFrother::whisk/driveIn",
+     "effect": null,
+     "guard": null,
+     "id": "connect:97:MilkFrotherModel::Structure::PowerBase::driveOut->MilkFrotherModel::Structure::MagneticWhisk::driveIn",
+     "kind": "connector",
+     "label": "",
+     "role": null,
+     "src": "MilkFrotherModel::Structure::MilkFrother::base/driveOut",
+     "trigger": null
+    },
+    {
+     "dst": "MilkFrotherModel::Structure::MilkFrother::whisk",
+     "effect": null,
+     "guard": null,
+     "id": "flow:98:MilkFrotherModel::Structure::MilkFrother::jug->MilkFrotherModel::Structure::MilkFrother::whisk",
+     "kind": "item flow",
+     "label": "milk",
+     "role": null,
+     "src": "MilkFrotherModel::Structure::MilkFrother::jug",
+     "trigger": null
+    }
+   ],
+   "frame": {
+    "element_kind": "Block",
+    "name": "milk frother",
+    "title": "milk frother",
+    "type": "ibd"
+   },
+   "legend": [
+    {
+     "kind": "connector",
+     "label": "Connection between ports or parts"
+    },
+    {
+     "kind": "item flow",
+     "label": "What passes"
+    },
+    {
+     "label": "Port (hollow square: conjugated)",
+     "shape": "port"
+    }
+   ],
+   "nodes": [
+    {
+     "compartments": [],
+     "conjugated": false,
+     "direction": null,
+     "expression": null,
+     "id": "MilkFrotherModel::Structure::MilkFrother::base",
+     "multiplicity": null,
+     "name": "power base",
+     "params": null,
+     "parent": null,
+     "req_id": null,
+     "shape": "part",
+     "stereotype": null,
+     "text": null,
+     "type": "power base"
+    },
+    {
+     "compartments": [],
+     "conjugated": false,
+     "direction": null,
+     "expression": null,
+     "id": "MilkFrotherModel::Structure::MilkFrother::base/mainsIn",
+     "multiplicity": null,
+     "name": "mains power inlet",
+     "params": null,
+     "parent": "MilkFrotherModel::Structure::MilkFrother::base",
+     "req_id": null,
+     "shape": "port",
+     "stereotype": null,
+     "text": null,
+     "type": "power port"
+    },
+    {
+     "compartments": [],
+     "conjugated": false,
+     "direction": null,
+     "expression": null,
+     "id": "MilkFrotherModel::Structure::MilkFrother::base/coilOut",
+     "multiplicity": null,
+     "name": "heat outlet",
+     "params": null,
+     "parent": "MilkFrotherModel::Structure::MilkFrother::base",
+     "req_id": null,
+     "shape": "port",
+     "stereotype": null,
+     "text": null,
+     "type": "heat port"
+    },
+    {
+     "compartments": [],
+     "conjugated": false,
+     "direction": null,
+     "expression": null,
+     "id": "MilkFrotherModel::Structure::MilkFrother::base/driveOut",
+     "multiplicity": null,
+     "name": "drive outlet",
+     "params": null,
+     "parent": "MilkFrotherModel::Structure::MilkFrother::base",
+     "req_id": null,
+     "shape": "port",
+     "stereotype": null,
+     "text": null,
+     "type": "torque port"
+    },
+    {
+     "compartments": [],
+     "conjugated": false,
+     "direction": null,
+     "expression": null,
+     "id": "MilkFrotherModel::Structure::MilkFrother::jug",
+     "multiplicity": null,
+     "name": "jug",
+     "params": null,
+     "parent": null,
+     "req_id": null,
+     "shape": "part",
+     "stereotype": null,
+     "text": null,
+     "type": "jug"
+    },
+    {
+     "compartments": [],
+     "conjugated": true,
+     "direction": null,
+     "expression": null,
+     "id": "MilkFrotherModel::Structure::MilkFrother::jug/heatIn",
+     "multiplicity": null,
+     "name": "heat inlet",
+     "params": null,
+     "parent": "MilkFrotherModel::Structure::MilkFrother::jug",
+     "req_id": null,
+     "shape": "port",
+     "stereotype": null,
+     "text": null,
+     "type": "heat port"
+    },
+    {
+     "compartments": [],
+     "conjugated": false,
+     "direction": null,
+     "expression": null,
+     "id": "MilkFrotherModel::Structure::MilkFrother::whisk",
+     "multiplicity": null,
+     "name": "whisk",
+     "params": null,
+     "parent": null,
+     "req_id": null,
+     "shape": "part",
+     "stereotype": null,
+     "text": null,
+     "type": "magnetic whisk"
+    },
+    {
+     "compartments": [],
+     "conjugated": true,
+     "direction": null,
+     "expression": null,
+     "id": "MilkFrotherModel::Structure::MilkFrother::whisk/driveIn",
+     "multiplicity": null,
+     "name": "drive inlet",
+     "params": null,
+     "parent": "MilkFrotherModel::Structure::MilkFrother::whisk",
+     "req_id": null,
+     "shape": "port",
+     "stereotype": null,
+     "text": null,
+     "type": "torque port"
+    },
+    {
+     "compartments": [],
+     "conjugated": false,
+     "direction": null,
+     "expression": null,
+     "id": "MilkFrotherModel::Structure::MilkFrother::lid",
+     "multiplicity": null,
+     "name": "lid",
+     "params": null,
+     "parent": null,
+     "req_id": null,
+     "shape": "part",
+     "stereotype": null,
+     "text": null,
+     "type": "lid"
+    },
+    {
+     "compartments": [],
+     "conjugated": false,
+     "direction": null,
+     "expression": null,
+     "id": "MilkFrotherModel::Structure::MilkFrother::base>MilkFrotherModel::Structure::PowerBase::controller",
+     "multiplicity": null,
+     "name": "controller",
+     "params": null,
+     "parent": "MilkFrotherModel::Structure::MilkFrother::base",
+     "req_id": null,
+     "shape": "part",
+     "stereotype": null,
+     "text": null,
+     "type": "controller"
+    }
+   ]
+  },
+  "context": {
+   "edges": [
+    {
+     "dst": "MilkFrotherModel::Behavior::MakeFrothedMilk",
+     "effect": null,
+     "guard": null,
+     "id": "association:MilkFrotherModel::Behavior::MakeFrothedMilk::user",
+     "kind": "association",
+     "label": "",
+     "role": null,
+     "src": "actor:MilkFrotherModel::Behavior::User",
+     "trigger": null
+    },
+    {
+     "dst": "MilkFrotherModel::Behavior::CleanFrother",
+     "effect": null,
+     "guard": null,
+     "id": "association:MilkFrotherModel::Behavior::CleanFrother::user",
+     "kind": "association",
+     "label": "",
+     "role": null,
+     "src": "actor:MilkFrotherModel::Behavior::User",
+     "trigger": null
+    }
+   ],
+   "frame": {
+    "element_kind": "Package",
+    "name": "behavior",
+    "title": "behavior",
+    "type": "uc"
+   },
+   "legend": [
+    {
+     "kind": "association",
+     "label": "Takes part in"
+    },
+    {
+     "label": "Port nothing is connected to",
+     "shape": "port"
+    },
+    {
+     "label": "Actor",
+     "shape": "actor"
+    },
+    {
+     "label": "Use case",
+     "shape": "usecase"
+    },
+    {
+     "label": "System boundary (subject)",
+     "shape": "subject"
+    }
+   ],
+   "nodes": [
+    {
+     "compartments": [],
+     "conjugated": false,
+     "direction": null,
+     "expression": null,
+     "id": "subject:MilkFrotherModel::Structure::MilkFrother",
+     "multiplicity": null,
+     "name": "milk frother",
+     "params": null,
+     "parent": null,
+     "req_id": null,
+     "shape": "subject",
+     "stereotype": "subject",
+     "text": null,
+     "type": null
+    },
+    {
+     "compartments": [],
+     "conjugated": false,
+     "direction": null,
+     "expression": null,
+     "id": "MilkFrotherModel::Behavior::MakeFrothedMilk",
+     "multiplicity": null,
+     "name": "make frothed milk",
+     "params": null,
+     "parent": "subject:MilkFrotherModel::Structure::MilkFrother",
+     "req_id": null,
+     "shape": "usecase",
+     "stereotype": null,
+     "text": null,
+     "type": null
+    },
+    {
+     "compartments": [],
+     "conjugated": false,
+     "direction": null,
+     "expression": null,
+     "id": "actor:MilkFrotherModel::Behavior::User",
+     "multiplicity": null,
+     "name": "user",
+     "params": null,
+     "parent": null,
+     "req_id": null,
+     "shape": "actor",
+     "stereotype": null,
+     "text": null,
+     "type": null
+    },
+    {
+     "compartments": [],
+     "conjugated": false,
+     "direction": null,
+     "expression": null,
+     "id": "MilkFrotherModel::Behavior::CleanFrother",
+     "multiplicity": null,
+     "name": "clean the frother",
+     "params": null,
+     "parent": "subject:MilkFrotherModel::Structure::MilkFrother",
+     "req_id": null,
+     "shape": "usecase",
+     "stereotype": null,
+     "text": null,
+     "type": null
+    },
+    {
+     "compartments": [],
+     "conjugated": false,
+     "direction": null,
+     "expression": null,
+     "id": "subject:MilkFrotherModel::Structure::MilkFrother/MilkFrotherModel::Structure::PowerBase::mainsIn",
+     "multiplicity": null,
+     "name": "mains power inlet",
+     "params": null,
+     "parent": "subject:MilkFrotherModel::Structure::MilkFrother",
+     "req_id": null,
+     "shape": "port",
+     "stereotype": null,
+     "text": null,
+     "type": null
+    }
+   ]
+  },
+  "equations": {
+   "edges": [
+    {
+     "dst": "value:MilkFrotherModel::Structure::MilkFrother::foamRatio",
+     "effect": null,
+     "guard": null,
+     "id": "bind:123:MilkFrotherModel::Parametrics::FoamRatio::ratio->MilkFrotherModel::Structure::MilkFrother::foamRatio",
+     "kind": "binding",
+     "label": "",
+     "role": null,
+     "src": "MilkFrotherModel::Parametrics::frotherAnalysis::foam/ratio",
+     "trigger": null
+    }
+   ],
+   "frame": {
+    "element_kind": "Part",
+    "name": "frother analysis",
+    "title": "frother analysis",
+    "type": "par"
+   },
+   "legend": [
+    {
+     "kind": "binding",
+     "label": "Tied to a design value"
+    },
+    {
+     "label": "Constraint block",
+     "shape": "constraint"
+    },
+    {
+     "label": "Input (hollow: not tied to a design value)",
+     "shape": "parameter"
+    },
+    {
+     "label": "Value property",
+     "shape": "value"
+    }
+   ],
+   "nodes": [
+    {
+     "compartments": [],
+     "conjugated": false,
+     "direction": null,
+     "expression": "heating power * heating time == mass of milk heated * 3900 * temperature rise",
+     "id": "MilkFrotherModel::Parametrics::frotherAnalysis::heatBalance",
+     "multiplicity": null,
+     "name": "heat balance",
+     "params": [
+      {
+       "direction": "in",
+       "name": "power",
+       "type": "Real"
+      },
+      {
+       "direction": "in",
+       "name": "time",
+       "type": "Real"
+      },
+      {
+       "direction": "in",
+       "name": "mass",
+       "type": "Real"
+      },
+      {
+       "direction": "in",
+       "name": "deltaT",
+       "type": "Real"
+      }
+     ],
+     "parent": null,
+     "req_id": null,
+     "shape": "constraint",
+     "stereotype": "constraint",
+     "text": null,
+     "type": "heating energy balance"
+    },
+    {
+     "compartments": [],
+     "conjugated": false,
+     "direction": "in",
+     "expression": null,
+     "id": "MilkFrotherModel::Parametrics::frotherAnalysis::heatBalance/power",
+     "multiplicity": null,
+     "name": "heating power",
+     "params": null,
+     "parent": "MilkFrotherModel::Parametrics::frotherAnalysis::heatBalance",
+     "req_id": null,
+     "shape": "parameter",
+     "stereotype": null,
+     "text": null,
+     "type": null
+    },
+    {
+     "compartments": [],
+     "conjugated": false,
+     "direction": "in",
+     "expression": null,
+     "id": "MilkFrotherModel::Parametrics::frotherAnalysis::heatBalance/time",
+     "multiplicity": null,
+     "name": "heating time",
+     "params": null,
+     "parent": "MilkFrotherModel::Parametrics::frotherAnalysis::heatBalance",
+     "req_id": null,
+     "shape": "parameter",
+     "stereotype": null,
+     "text": null,
+     "type": null
+    },
+    {
+     "compartments": [],
+     "conjugated": false,
+     "direction": "in",
+     "expression": null,
+     "id": "MilkFrotherModel::Parametrics::frotherAnalysis::heatBalance/mass",
+     "multiplicity": null,
+     "name": "mass of milk heated",
+     "params": null,
+     "parent": "MilkFrotherModel::Parametrics::frotherAnalysis::heatBalance",
+     "req_id": null,
+     "shape": "parameter",
+     "stereotype": null,
+     "text": null,
+     "type": null
+    },
+    {
+     "compartments": [],
+     "conjugated": false,
+     "direction": "in",
+     "expression": null,
+     "id": "MilkFrotherModel::Parametrics::frotherAnalysis::heatBalance/deltaT",
+     "multiplicity": null,
+     "name": "temperature rise",
+     "params": null,
+     "parent": "MilkFrotherModel::Parametrics::frotherAnalysis::heatBalance",
+     "req_id": null,
+     "shape": "parameter",
+     "stereotype": null,
+     "text": null,
+     "type": null
+    },
+    {
+     "compartments": [],
+     "conjugated": false,
+     "direction": null,
+     "expression": "calculated foam ratio = 1 + 0.0004 * rotational speed * frothing time / 60",
+     "id": "MilkFrotherModel::Parametrics::frotherAnalysis::foam",
+     "multiplicity": null,
+     "name": "foam calculation",
+     "params": [
+      {
+       "direction": "in",
+       "name": "rpm",
+       "type": "Real"
+      },
+      {
+       "direction": "in",
+       "name": "time",
+       "type": "Real"
+      },
+      {
+       "direction": "out",
+       "name": "ratio",
+       "type": "Real"
+      }
+     ],
+     "parent": null,
+     "req_id": null,
+     "shape": "constraint",
+     "stereotype": "calc",
+     "text": null,
+     "type": "foam ratio formula"
+    },
+    {
+     "compartments": [],
+     "conjugated": false,
+     "direction": "in",
+     "expression": null,
+     "id": "MilkFrotherModel::Parametrics::frotherAnalysis::foam/rpm",
+     "multiplicity": null,
+     "name": "rotational speed",
+     "params": null,
+     "parent": "MilkFrotherModel::Parametrics::frotherAnalysis::foam",
+     "req_id": null,
+     "shape": "parameter",
+     "stereotype": null,
+     "text": null,
+     "type": null
+    },
+    {
+     "compartments": [],
+     "conjugated": false,
+     "direction": "in",
+     "expression": null,
+     "id": "MilkFrotherModel::Parametrics::frotherAnalysis::foam/time",
+     "multiplicity": null,
+     "name": "frothing time",
+     "params": null,
+     "parent": "MilkFrotherModel::Parametrics::frotherAnalysis::foam",
+     "req_id": null,
+     "shape": "parameter",
+     "stereotype": null,
+     "text": null,
+     "type": null
+    },
+    {
+     "compartments": [],
+     "conjugated": false,
+     "direction": "out",
+     "expression": null,
+     "id": "MilkFrotherModel::Parametrics::frotherAnalysis::foam/ratio",
+     "multiplicity": null,
+     "name": "calculated foam ratio",
+     "params": null,
+     "parent": "MilkFrotherModel::Parametrics::frotherAnalysis::foam",
+     "req_id": null,
+     "shape": "parameter",
+     "stereotype": null,
+     "text": null,
+     "type": null
+    },
+    {
+     "compartments": [],
+     "conjugated": false,
+     "direction": null,
+     "expression": null,
+     "id": "value:MilkFrotherModel::Structure::MilkFrother::foamRatio",
+     "multiplicity": null,
+     "name": "foam ratio",
+     "params": null,
+     "parent": null,
+     "req_id": null,
+     "shape": "value",
+     "stereotype": null,
+     "text": null,
+     "type": null
+    }
+   ]
+  },
+  "flows": {
+   "edges": [
+    {
+     "dst": "MilkFrotherModel::Structure::MilkFrother::jug",
+     "effect": null,
+     "guard": null,
+     "id": "flow:MilkFrotherModel::Structure::MilkFrother::base->MilkFrotherModel::Structure::MilkFrother::jug:heat flow",
+     "kind": "item flow",
+     "label": "heat flow",
+     "role": null,
+     "src": "MilkFrotherModel::Structure::MilkFrother::base",
+     "trigger": null
+    },
+    {
+     "dst": "MilkFrotherModel::Structure::MilkFrother::whisk",
+     "effect": null,
+     "guard": null,
+     "id": "flow:MilkFrotherModel::Structure::MilkFrother::base->MilkFrotherModel::Structure::MilkFrother::whisk:drive torque",
+     "kind": "item flow",
+     "label": "drive torque",
+     "role": null,
+     "src": "MilkFrotherModel::Structure::MilkFrother::base",
+     "trigger": null
+    },
+    {
+     "dst": "MilkFrotherModel::Structure::MilkFrother::whisk",
+     "effect": null,
+     "guard": null,
+     "id": "flow:MilkFrotherModel::Structure::MilkFrother::jug->MilkFrotherModel::Structure::MilkFrother::whisk:milk",
+     "kind": "item flow",
+     "label": "milk",
+     "role": null,
+     "src": "MilkFrotherModel::Structure::MilkFrother::jug",
+     "trigger": null
+    },
+    {
+     "dst": "MilkFrotherModel::Structure::MilkFrother::base",
+     "effect": null,
+     "guard": null,
+     "id": "open:MilkFrotherModel::Structure::PowerBase::mainsIn",
+     "kind": "open",
+     "label": "not connected",
+     "role": null,
+     "src": "stub:MilkFrotherModel::Structure::PowerBase::mainsIn",
+     "trigger": null
+    }
+   ],
+   "frame": {
+    "element_kind": "Block",
+    "name": "milk frother",
+    "title": "what passes between the parts",
+    "type": "ibd"
+   },
+   "legend": [
+    {
+     "kind": "item flow",
+     "label": "What passes"
+    }
+   ],
+   "nodes": [
+    {
+     "compartments": [],
+     "conjugated": false,
+     "direction": null,
+     "expression": null,
+     "id": "MilkFrotherModel::Structure::MilkFrother::base",
+     "multiplicity": null,
+     "name": "power base",
+     "params": null,
+     "parent": null,
+     "req_id": null,
+     "shape": "part",
+     "stereotype": null,
+     "text": null,
+     "type": null
+    },
+    {
+     "compartments": [],
+     "conjugated": false,
+     "direction": null,
+     "expression": null,
+     "id": "MilkFrotherModel::Structure::MilkFrother::jug",
+     "multiplicity": null,
+     "name": "jug",
+     "params": null,
+     "parent": null,
+     "req_id": null,
+     "shape": "part",
+     "stereotype": null,
+     "text": null,
+     "type": null
+    },
+    {
+     "compartments": [],
+     "conjugated": false,
+     "direction": null,
+     "expression": null,
+     "id": "MilkFrotherModel::Structure::MilkFrother::whisk",
+     "multiplicity": null,
+     "name": "whisk",
+     "params": null,
+     "parent": null,
+     "req_id": null,
+     "shape": "part",
+     "stereotype": null,
+     "text": null,
+     "type": null
+    },
+    {
+     "compartments": [],
+     "conjugated": false,
+     "direction": null,
+     "expression": null,
+     "id": "MilkFrotherModel::Structure::MilkFrother::lid",
+     "multiplicity": null,
+     "name": "lid",
+     "params": null,
+     "parent": null,
+     "req_id": null,
+     "shape": "part",
+     "stereotype": null,
+     "text": null,
+     "type": null
+    },
+    {
+     "compartments": [],
+     "conjugated": false,
+     "direction": null,
+     "expression": null,
+     "id": "stub:MilkFrotherModel::Structure::PowerBase::mainsIn",
+     "multiplicity": null,
+     "name": "mains power inlet",
+     "params": null,
+     "parent": null,
+     "req_id": null,
+     "shape": "note",
+     "stereotype": null,
+     "text": null,
+     "type": null
+    }
+   ]
+  },
+  "modes": {
+   "edges": [
+    {
+     "dst": "MilkFrotherModel::Behavior::FrotherStates::off",
+     "effect": null,
+     "guard": "",
+     "id": "transition:154:MilkFrotherModel::Behavior::FrotherStates::<start>->MilkFrotherModel::Behavior::FrotherStates::off",
+     "kind": "transition",
+     "label": "",
+     "role": null,
+     "src": "MilkFrotherModel::Behavior::FrotherStates::<start>",
+     "trigger": ""
+    },
+    {
+     "dst": "MilkFrotherModel::Behavior::FrotherStates::heating",
+     "effect": null,
+     "guard": "",
+     "id": "transition:159:MilkFrotherModel::Behavior::FrotherStates::off->MilkFrotherModel::Behavior::FrotherStates::heating",
+     "kind": "transition",
+     "label": "start pressed",
+     "role": null,
+     "src": "MilkFrotherModel::Behavior::FrotherStates::off",
+     "trigger": "start pressed"
+    },
+    {
+     "dst": "MilkFrotherModel::Behavior::FrotherStates::frothing",
+     "effect": null,
+     "guard": "",
+     "id": "transition:160:MilkFrotherModel::Behavior::FrotherStates::heating->MilkFrotherModel::Behavior::FrotherStates::frothing",
+     "kind": "transition",
+     "label": "temperature reached",
+     "role": null,
+     "src": "MilkFrotherModel::Behavior::FrotherStates::heating",
+     "trigger": "temperature reached"
+    },
+    {
+     "dst": "MilkFrotherModel::Behavior::FrotherStates::cooldown",
+     "effect": null,
+     "guard": "",
+     "id": "transition:161:MilkFrotherModel::Behavior::FrotherStates::frothing->MilkFrotherModel::Behavior::FrotherStates::cooldown",
+     "kind": "transition",
+     "label": "cycle done",
+     "role": null,
+     "src": "MilkFrotherModel::Behavior::FrotherStates::frothing",
+     "trigger": "cycle done"
+    },
+    {
+     "dst": "MilkFrotherModel::Behavior::FrotherStates::off",
+     "effect": null,
+     "guard": "",
+     "id": "transition:162:MilkFrotherModel::Behavior::FrotherStates::cooldown->MilkFrotherModel::Behavior::FrotherStates::off",
+     "kind": "transition",
+     "label": "",
+     "role": null,
+     "src": "MilkFrotherModel::Behavior::FrotherStates::cooldown",
+     "trigger": ""
+    },
+    {
+     "dst": "MilkFrotherModel::Behavior::FrotherStates::off",
+     "effect": null,
+     "guard": "",
+     "id": "transition:163:MilkFrotherModel::Behavior::FrotherStates::heating->MilkFrotherModel::Behavior::FrotherStates::off",
+     "kind": "transition",
+     "label": "overheating",
+     "role": null,
+     "src": "MilkFrotherModel::Behavior::FrotherStates::heating",
+     "trigger": "overheating"
+    }
+   ],
+   "frame": {
+    "element_kind": "State Machine",
+    "name": "frother mode",
+    "title": "frother mode",
+    "type": "stm"
+   },
+   "legend": [
+    {
+     "kind": "transition",
+     "label": "Transition"
+    },
+    {
+     "label": "Start",
+     "shape": "initial"
+    },
+    {
+     "label": "State",
+     "shape": "state"
+    }
+   ],
+   "nodes": [
+    {
+     "compartments": [],
+     "conjugated": false,
+     "direction": null,
+     "expression": null,
+     "id": "MilkFrotherModel::Behavior::FrotherStates::off",
+     "multiplicity": null,
+     "name": "off",
+     "params": null,
+     "parent": null,
+     "req_id": null,
+     "shape": "state",
+     "stereotype": null,
+     "text": null,
+     "type": null
+    },
+    {
+     "compartments": [],
+     "conjugated": false,
+     "direction": null,
+     "expression": null,
+     "id": "MilkFrotherModel::Behavior::FrotherStates::heating",
+     "multiplicity": null,
+     "name": "heating",
+     "params": null,
+     "parent": null,
+     "req_id": null,
+     "shape": "state",
+     "stereotype": null,
+     "text": null,
+     "type": null
+    },
+    {
+     "compartments": [],
+     "conjugated": false,
+     "direction": null,
+     "expression": null,
+     "id": "MilkFrotherModel::Behavior::FrotherStates::frothing",
+     "multiplicity": null,
+     "name": "frothing",
+     "params": null,
+     "parent": null,
+     "req_id": null,
+     "shape": "state",
+     "stereotype": null,
+     "text": null,
+     "type": null
+    },
+    {
+     "compartments": [],
+     "conjugated": false,
+     "direction": null,
+     "expression": null,
+     "id": "MilkFrotherModel::Behavior::FrotherStates::cooldown",
+     "multiplicity": null,
+     "name": "cooldown",
+     "params": null,
+     "parent": null,
+     "req_id": null,
+     "shape": "state",
+     "stereotype": null,
+     "text": null,
+     "type": null
+    },
+    {
+     "compartments": [],
+     "conjugated": false,
+     "direction": null,
+     "expression": null,
+     "id": "MilkFrotherModel::Behavior::FrotherStates::<start>",
+     "multiplicity": null,
+     "name": "start",
+     "params": null,
+     "parent": null,
+     "req_id": null,
+     "shape": "initial",
+     "stereotype": null,
+     "text": null,
+     "type": null
+    }
+   ]
+  },
+  "package": {
+   "edges": [],
+   "frame": {
+    "element_kind": "Package",
+    "name": "milk frother model",
+    "title": "milk frother model",
+    "type": "pkg"
+   },
+   "legend": [
+    {
+     "label": "Package",
+     "shape": "package"
+    }
+   ],
+   "nodes": [
+    {
+     "compartments": [],
+     "conjugated": false,
+     "direction": null,
+     "expression": null,
+     "id": "MilkFrotherModel",
+     "multiplicity": null,
+     "name": "milk frother model",
+     "params": null,
+     "parent": null,
+     "req_id": null,
+     "shape": "package",
+     "stereotype": "package",
+     "text": null,
+     "type": null
+    },
+    {
+     "compartments": [],
+     "conjugated": false,
+     "direction": null,
+     "expression": null,
+     "id": "MilkFrotherModel::Requirements",
+     "multiplicity": null,
+     "name": "requirements (8)",
+     "params": null,
+     "parent": "MilkFrotherModel",
+     "req_id": null,
+     "shape": "package",
+     "stereotype": "package",
+     "text": null,
+     "type": null
+    },
+    {
+     "compartments": [],
+     "conjugated": false,
+     "direction": null,
+     "expression": null,
+     "id": "MilkFrotherModel::Structure",
+     "multiplicity": null,
+     "name": "structure (10)",
+     "params": null,
+     "parent": "MilkFrotherModel",
+     "req_id": null,
+     "shape": "package",
+     "stereotype": "package",
+     "text": null,
+     "type": null
+    },
+    {
+     "compartments": [],
+     "conjugated": false,
+     "direction": null,
+     "expression": null,
+     "id": "MilkFrotherModel::Parametrics",
+     "multiplicity": null,
+     "name": "engineering analysis (3)",
+     "params": null,
+     "parent": "MilkFrotherModel",
+     "req_id": null,
+     "shape": "package",
+     "stereotype": "package",
+     "text": null,
+     "type": null
+    },
+    {
+     "compartments": [],
+     "conjugated": false,
+     "direction": null,
+     "expression": null,
+     "id": "MilkFrotherModel::Behavior",
+     "multiplicity": null,
+     "name": "behavior (9)",
+     "params": null,
+     "parent": "MilkFrotherModel",
+     "req_id": null,
+     "shape": "package",
+     "stereotype": "package",
+     "text": null,
+     "type": null
+    },
+    {
+     "compartments": [],
+     "conjugated": false,
+     "direction": null,
+     "expression": null,
+     "id": "MilkFrotherModel::Traceability",
+     "multiplicity": null,
+     "name": "traceability (1)",
+     "params": null,
+     "parent": "MilkFrotherModel",
+     "req_id": null,
+     "shape": "package",
+     "stereotype": "package",
+     "text": null,
+     "type": null
+    }
+   ]
+  },
+  "parts": {
+   "edges": [
+    {
+     "dst": "MilkFrotherModel::Structure::Controller",
+     "effect": null,
+     "guard": null,
+     "id": "composition:MilkFrotherModel::Structure::PowerBase->MilkFrotherModel::Structure::Controller:controller",
+     "kind": "composition",
+     "label": "controller",
+     "role": "controller",
+     "src": "MilkFrotherModel::Structure::PowerBase",
+     "trigger": null
+    },
+    {
+     "dst": "MilkFrotherModel::Structure::PowerBase",
+     "effect": null,
+     "guard": null,
+     "id": "composition:MilkFrotherModel::Structure::MilkFrother->MilkFrotherModel::Structure::PowerBase:base",
+     "kind": "composition",
+     "label": "power base",
+     "role": "power base",
+     "src": "MilkFrotherModel::Structure::MilkFrother",
+     "trigger": null
+    },
+    {
+     "dst": "MilkFrotherModel::Structure::Jug",
+     "effect": null,
+     "guard": null,
+     "id": "composition:MilkFrotherModel::Structure::MilkFrother->MilkFrotherModel::Structure::Jug:jug",
+     "kind": "composition",
+     "label": "jug",
+     "role": "jug",
+     "src": "MilkFrotherModel::Structure::MilkFrother",
+     "trigger": null
+    },
+    {
+     "dst": "MilkFrotherModel::Structure::MagneticWhisk",
+     "effect": null,
+     "guard": null,
+     "id": "composition:MilkFrotherModel::Structure::MilkFrother->MilkFrotherModel::Structure::MagneticWhisk:whisk",
+     "kind": "composition",
+     "label": "whisk",
+     "role": "whisk",
+     "src": "MilkFrotherModel::Structure::MilkFrother",
+     "trigger": null
+    },
+    {
+     "dst": "MilkFrotherModel::Structure::Lid",
+     "effect": null,
+     "guard": null,
+     "id": "composition:MilkFrotherModel::Structure::MilkFrother->MilkFrotherModel::Structure::Lid:lid",
+     "kind": "composition",
+     "label": "lid",
+     "role": "lid",
+     "src": "MilkFrotherModel::Structure::MilkFrother",
+     "trigger": null
+    }
+   ],
+   "frame": {
+    "element_kind": "Package",
+    "name": "structure",
+    "title": "structure",
+    "type": "bdd"
+   },
+   "legend": [
+    {
+     "kind": "composition",
+     "label": "Is made of"
+    }
+   ],
+   "nodes": [
+    {
+     "compartments": [],
+     "conjugated": false,
+     "direction": null,
+     "expression": null,
+     "id": "MilkFrotherModel::Structure::PowerBase",
+     "multiplicity": null,
+     "name": "power base",
+     "params": null,
+     "parent": null,
+     "req_id": null,
+     "shape": "block",
+     "stereotype": "part definition",
+     "text": null,
+     "type": null
+    },
+    {
+     "compartments": [],
+     "conjugated": false,
+     "direction": null,
+     "expression": null,
+     "id": "MilkFrotherModel::Structure::Controller",
+     "multiplicity": null,
+     "name": "controller",
+     "params": null,
+     "parent": null,
+     "req_id": null,
+     "shape": "block",
+     "stereotype": "part definition",
+     "text": null,
+     "type": null
+    },
+    {
+     "compartments": [],
+     "conjugated": false,
+     "direction": null,
+     "expression": null,
+     "id": "MilkFrotherModel::Structure::Jug",
+     "multiplicity": null,
+     "name": "jug",
+     "params": null,
+     "parent": null,
+     "req_id": null,
+     "shape": "block",
+     "stereotype": "part definition",
+     "text": null,
+     "type": null
+    },
+    {
+     "compartments": [],
+     "conjugated": false,
+     "direction": null,
+     "expression": null,
+     "id": "MilkFrotherModel::Structure::MagneticWhisk",
+     "multiplicity": null,
+     "name": "magnetic whisk",
+     "params": null,
+     "parent": null,
+     "req_id": null,
+     "shape": "block",
+     "stereotype": "part definition",
+     "text": null,
+     "type": null
+    },
+    {
+     "compartments": [],
+     "conjugated": false,
+     "direction": null,
+     "expression": null,
+     "id": "MilkFrotherModel::Structure::Lid",
+     "multiplicity": null,
+     "name": "lid",
+     "params": null,
+     "parent": null,
+     "req_id": null,
+     "shape": "block",
+     "stereotype": "part definition",
+     "text": null,
+     "type": null
+    },
+    {
+     "compartments": [],
+     "conjugated": false,
+     "direction": null,
+     "expression": null,
+     "id": "MilkFrotherModel::Structure::MilkFrother",
+     "multiplicity": null,
+     "name": "milk frother",
+     "params": null,
+     "parent": null,
+     "req_id": null,
+     "shape": "block",
+     "stereotype": "system",
+     "text": null,
+     "type": null
+    }
+   ]
+  },
+  "steps": {
+   "edges": [
+    {
+     "dst": "MilkFrotherModel::Behavior::Froth::selectMode",
+     "effect": null,
+     "guard": null,
+     "id": "succession:148:MilkFrotherModel::Behavior::Froth::fillJug->MilkFrotherModel::Behavior::Froth::selectMode:",
+     "kind": "succession",
+     "label": "",
+     "role": null,
+     "src": "MilkFrotherModel::Behavior::Froth::fillJug",
+     "trigger": null
+    },
+    {
+     "dst": "MilkFrotherModel::Behavior::Froth::heatAndSpin",
+     "effect": null,
+     "guard": null,
+     "id": "succession:149:MilkFrotherModel::Behavior::Froth::selectMode->MilkFrotherModel::Behavior::Froth::heatAndSpin:",
+     "kind": "succession",
+     "label": "",
+     "role": null,
+     "src": "MilkFrotherModel::Behavior::Froth::selectMode",
+     "trigger": null
+    },
+    {
+     "dst": "MilkFrotherModel::Behavior::Froth::serve",
+     "effect": null,
+     "guard": null,
+     "id": "succession:150:MilkFrotherModel::Behavior::Froth::heatAndSpin->MilkFrotherModel::Behavior::Froth::serve:",
+     "kind": "succession",
+     "label": "",
+     "role": null,
+     "src": "MilkFrotherModel::Behavior::Froth::heatAndSpin",
+     "trigger": null
+    }
+   ],
+   "frame": {
+    "element_kind": "Activity",
+    "name": "frothing procedure",
+    "title": "frothing procedure",
+    "type": "act"
+   },
+   "legend": [
+    {
+     "kind": "succession",
+     "label": "Succession (what runs next)"
+    },
+    {
+     "label": "Action",
+     "shape": "action"
+    }
+   ],
+   "nodes": [
+    {
+     "compartments": [],
+     "conjugated": false,
+     "direction": null,
+     "expression": null,
+     "id": "MilkFrotherModel::Behavior::Froth::fillJug",
+     "multiplicity": null,
+     "name": "fill the jug",
+     "params": null,
+     "parent": null,
+     "req_id": null,
+     "shape": "action",
+     "stereotype": "action",
+     "text": null,
+     "type": null
+    },
+    {
+     "compartments": [],
+     "conjugated": false,
+     "direction": null,
+     "expression": null,
+     "id": "MilkFrotherModel::Behavior::Froth::selectMode",
+     "multiplicity": null,
+     "name": "select a mode",
+     "params": null,
+     "parent": null,
+     "req_id": null,
+     "shape": "action",
+     "stereotype": "action",
+     "text": null,
+     "type": null
+    },
+    {
+     "compartments": [],
+     "conjugated": false,
+     "direction": null,
+     "expression": null,
+     "id": "MilkFrotherModel::Behavior::Froth::heatAndSpin",
+     "multiplicity": null,
+     "name": "heat and spin",
+     "params": null,
+     "parent": null,
+     "req_id": null,
+     "shape": "action",
+     "stereotype": "action",
+     "text": null,
+     "type": null
+    },
+    {
+     "compartments": [],
+     "conjugated": false,
+     "direction": null,
+     "expression": null,
+     "id": "MilkFrotherModel::Behavior::Froth::serve",
+     "multiplicity": null,
+     "name": "serve",
+     "params": null,
+     "parent": null,
+     "req_id": null,
+     "shape": "action",
+     "stereotype": "action",
+     "text": null,
+     "type": null
+    }
+   ]
+  },
+  "trace": {
+   "edges": [
+    {
+     "dst": "MilkFrotherModel::Requirements::frothQuality",
+     "effect": null,
+     "guard": null,
+     "id": "satisfy:173:MilkFrotherModel::Structure::MilkFrother->MilkFrotherModel::Requirements::frothQuality",
+     "kind": "satisfy",
+     "label": "meets",
+     "role": null,
+     "src": "MilkFrotherModel::Structure::MilkFrother",
+     "trigger": null
+    },
+    {
+     "dst": "MilkFrotherModel::Requirements::cycleTime",
+     "effect": null,
+     "guard": null,
+     "id": "satisfy:174:MilkFrotherModel::Structure::MilkFrother->MilkFrotherModel::Requirements::cycleTime",
+     "kind": "satisfy",
+     "label": "meets",
+     "role": null,
+     "src": "MilkFrotherModel::Structure::MilkFrother",
+     "trigger": null
+    },
+    {
+     "dst": "MilkFrotherModel::Requirements::surfaceTemp",
+     "effect": null,
+     "guard": null,
+     "id": "satisfy:175:MilkFrotherModel::Structure::Lid->MilkFrotherModel::Requirements::surfaceTemp",
+     "kind": "satisfy",
+     "label": "meets",
+     "role": null,
+     "src": "MilkFrotherModel::Structure::Lid",
+     "trigger": null
+    },
+    {
+     "dst": "MilkFrotherModel::Requirements::frothQuality",
+     "effect": null,
+     "guard": null,
+     "id": "verify:179:MilkFrotherModel::Traceability::FrothTest->MilkFrotherModel::Requirements::frothQuality",
+     "kind": "verify",
+     "label": "checks",
+     "role": null,
+     "src": "MilkFrotherModel::Traceability::FrothTest",
+     "trigger": null
+    }
+   ],
+   "frame": {
+    "element_kind": "Package",
+    "name": "requirements",
+    "title": "requirements",
+    "type": "req"
+   },
+   "legend": [
+    {
+     "kind": "satisfy",
+     "label": "Meets: the design element satisfies the requirement"
+    },
+    {
+     "kind": "verify",
+     "label": "Checks: the verification case checks the requirement"
+    },
+    {
+     "label": "Requirement",
+     "shape": "requirement"
+    }
+   ],
+   "nodes": [
+    {
+     "compartments": [],
+     "conjugated": false,
+     "direction": null,
+     "expression": null,
+     "id": "MilkFrotherModel::Requirements::frothQuality",
+     "multiplicity": null,
+     "name": "froth quality",
+     "params": null,
+     "parent": null,
+     "req_id": null,
+     "shape": "requirement",
+     "stereotype": "requirement",
+     "text": "",
+     "type": null
+    },
+    {
+     "compartments": [],
+     "conjugated": false,
+     "direction": null,
+     "expression": null,
+     "id": "MilkFrotherModel::Requirements::cycleTime",
+     "multiplicity": null,
+     "name": "cycle time",
+     "params": null,
+     "parent": null,
+     "req_id": null,
+     "shape": "requirement",
+     "stereotype": "requirement",
+     "text": "",
+     "type": null
+    },
+    {
+     "compartments": [],
+     "conjugated": false,
+     "direction": null,
+     "expression": null,
+     "id": "MilkFrotherModel::Requirements::surfaceTemp",
+     "multiplicity": null,
+     "name": "surface temperature",
+     "params": null,
+     "parent": null,
+     "req_id": null,
+     "shape": "requirement",
+     "stereotype": "requirement",
+     "text": "",
+     "type": null
+    },
+    {
+     "compartments": [],
+     "conjugated": false,
+     "direction": null,
+     "expression": null,
+     "id": "MilkFrotherModel::Requirements::cleanability",
+     "multiplicity": null,
+     "name": "ease of cleaning",
+     "params": null,
+     "parent": null,
+     "req_id": null,
+     "shape": "requirement",
+     "stereotype": "requirement",
+     "text": "no design element",
+     "type": null
+    },
+    {
+     "compartments": [],
+     "conjugated": false,
+     "direction": null,
+     "expression": null,
+     "id": "MilkFrotherModel::Structure::MilkFrother",
+     "multiplicity": null,
+     "name": "milk frother",
+     "params": null,
+     "parent": null,
+     "req_id": null,
+     "shape": "block",
+     "stereotype": "system",
+     "text": null,
+     "type": null
+    },
+    {
+     "compartments": [],
+     "conjugated": false,
+     "direction": null,
+     "expression": null,
+     "id": "MilkFrotherModel::Structure::Lid",
+     "multiplicity": null,
+     "name": "lid",
+     "params": null,
+     "parent": null,
+     "req_id": null,
+     "shape": "block",
+     "stereotype": "part definition",
+     "text": null,
+     "type": null
+    },
+    {
+     "compartments": [],
+     "conjugated": false,
+     "direction": null,
+     "expression": null,
+     "id": "MilkFrotherModel::Traceability::FrothTest",
+     "multiplicity": null,
+     "name": "froth test",
+     "params": null,
+     "parent": null,
+     "req_id": null,
+     "shape": "block",
+     "stereotype": "verification case",
+     "text": null,
+     "type": null
+    }
+   ]
+  }
+ }
+}

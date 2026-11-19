@@ -220,7 +220,7 @@ export interface ReportSection {
   ids: string[]
   blocks: ReportBlock[]
 }
-/** One figure of the report. `elements` are Cytoscape nodes and edges, as the other graphs use them. */
+/** One figure of the report. `spec` is a diagram spec like the Diagrams tab draws, with plain names; null when the figure is not available. */
 export interface ReportFigure {
   kind: string
   /** Null for a kind this role's report does not place. */
@@ -228,8 +228,7 @@ export interface ReportFigure {
   caption: string
   alt: string
   available: boolean
-  layout: string
-  elements: Json[]
+  spec: DiagramSpec | null
 }
 export interface Report {
   spec_version: string
@@ -258,4 +257,101 @@ export interface Report {
   usage: { model_calls: number; cached: boolean }
   /** The finished Markdown export. */
   markdown: string
+}
+
+// ---- Diagrams: the catalog and one spec, as GET /api/diagrams/{key} and /api/diagrams/{key}/{id} return them ----
+export interface DiagramFrame {
+  type: string
+  element_kind: string
+  context: string
+  name: string
+  /** The name in the second bracket of the header. Only Final Report figures set it; the Diagrams tab passes the catalog name. */
+  title?: string
+}
+export interface DiagramCatalogEntry {
+  id: string
+  name: string
+  frame: DiagramFrame
+}
+export interface DiagramCatalogType {
+  type: string
+  label: string
+  diagrams: DiagramCatalogEntry[]
+  empty_reason: string
+}
+export interface DiagramCatalog {
+  types: DiagramCatalogType[]
+}
+export interface DiagramCompartment {
+  title: string
+  lines: string[]
+  /** "doc": wrapped documentation text (italic, can be hidden); "constraint": an expression. */
+  kind?: "doc" | "constraint"
+}
+export interface DiagramNode {
+  id: string
+  ref: string | null
+  kind: string | null
+  shape: string
+  stereotype: string | null
+  name: string
+  type: string | null
+  multiplicity: string | null
+  compartments: DiagramCompartment[]
+  parent: string | null
+  direction: string | null
+  conjugated: boolean
+  boundary: boolean
+  marker: { kind: string; target: string } | null
+  doc: string
+  /** Text drawn in place of `name` on a port or parameter, with its type (for example `heatIn : ~HeatPort`). */
+  label?: string
+  // shape-specific fields the later diagram types use
+  req_id?: string
+  text?: string
+  status?: string
+  expression?: string
+  params?: { name: string; type: string; direction: string | null }[]
+  variant?: string
+  order?: number
+  /** Final Report figures only: a requirement nothing meets (dashed outline), and an equation input tied to a design value (filled). */
+  unmet?: boolean
+  bound?: boolean
+}
+export interface DiagramEdge {
+  id: string
+  ref: string | null
+  kind: string
+  label: string
+  src: string
+  dst: string
+  src_port: string | null
+  dst_port: string | null
+  src_part: string | null
+  dst_part: string | null
+  role: string | null
+  src_mult: string | null
+  dst_mult: string | null
+  trigger?: string
+  guard?: string
+  effect?: string
+  order?: number
+  src_ref?: string
+  dst_ref?: string
+}
+export interface DiagramLegendItem {
+  kind?: string
+  shape?: string
+  label: string
+}
+export interface DiagramSpec {
+  frame: DiagramFrame
+  about: string
+  nodes: DiagramNode[]
+  edges: DiagramEdge[]
+  legend: DiagramLegendItem[]
+}
+export interface ExampleInfo {
+  file: string
+  label: string
 }

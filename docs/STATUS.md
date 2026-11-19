@@ -1,14 +1,26 @@
 # SysML Lens: status
 
-As of 2026-11-16. Read this first when resuming. How the system works: [ARCHITECTURE.md](ARCHITECTURE.md). Setup: [README.md](../README.md).
+As of 2026-11-18. Read this first when resuming. How the system works: [ARCHITECTURE.md](ARCHITECTURE.md). Setup: [README.md](../README.md).
 
 ## Current state
 
 - **Pipeline:** parser, four pillar agents, validator, synthesizer, selective redo, saved results and the stakeholder guide all work.
-  The offline tests in `test_sysml_agents.py` pass (checked 2026-11-16).
+  The 97 offline tests in `test_sysml_agents.py` pass (checked 2026-11-17).
 - **GUI:** React + shadcn/ui, built output committed. Earlier sessions checked it in a browser against the mock backend: upload, live
-  progress, every view, Inspector, Guide, fact-check panel, assumptions block, the full quiz flow, theme toggle, confirm-on-new-file,
-  reopening a result from the URL, and phone width.
+  progress, every view that existed then (Structure, Requirements, Behavior and Packages, now replaced by the Diagrams tab), Inspector,
+  Guide, fact-check panel, assumptions block, the full quiz flow, theme toggle, confirm-on-new-file, reopening a result from the URL,
+  and phone width. The tabs are Overview, Diagrams, Source and Final report. For the Diagrams tab and the three example models, this
+  file records only the offline tests; no browser pass on all three models, both themes and phone width is recorded here yet.
+- **Diagrams (branch `sysml-nine-diagrams`, 2026-11-17, not committed):** the nine SysML diagrams in Cameo notation, built from the
+  parser with no model call. Spec, catalog, notation and known gaps: [DIAGRAMS.md](DIAGRAMS.md). Parser fixes for connection ends,
+  `redefines`, `first start` and `then done` nodes, bare comments, transition effects and messages; new rule checks for the
+  Fischertechnik slips. Examples are now `Fischertechnik.sysml`, `lawnmowerPackage.sysml` and `milk_frother.sysml`; the drone is in
+  `tests_fixtures/`.
+- **Final report figures (2026-11-17, not committed):** the nine figures are now Cameo-style diagram specs with plain names, drawn by the Diagrams tab
+  renderer into a light and a dark PNG ([REPORT_SPEC.md](REPORT_SPEC.md) section 6, [web_src/README.md](../sysml_agents/web_src/README.md)). Cytoscape, dagre and
+  fcose are removed. The main JS file is 658.66 kB (it was 1,233.07 kB). Checked in a browser on the mock backend: the milk frother for all three roles (7, 6 and 8
+  figures), light and dark PNGs, a 320 px width for one role, the Word file (the figures are embedded), and the Fischertechnik and lawnmower reports. Not checked: a
+  real print preview or PDF, and Safari or Firefox.
 - **Personas:** `mechanical.md`, `pm.md` and `se.md` all have real content. `mechanical.md` also has a "How to explain to this person"
   section; the other two do not. Their `report_sections` hold the version 2 section ids in each role's order (2026-11-16); the
   fallback lists in `personas.py` still hold the version 1 ids.
@@ -31,11 +43,12 @@ As of 2026-11-16. Read this first when resuming. How the system works: [ARCHITEC
    four pillars, so three of them hit the cache. It only helps on a self-hosted vLLM and costs one extra call. Not built.
 2. **Larger-file evaluation.** The evaluation below used two small files. Test a model over about 24,000 characters, and the cluster's
    smaller model, where the text views may matter more. Use more than 30 questions (`--n`).
-3. **A user-supplied `.sysml` file** other than the two examples. The GUI lists anything the parser could not read.
+3. **A user-supplied `.sysml` file** other than the three examples. The GUI lists anything the parser could not read.
 4. **Task walkthroughs with real people** (one ME, one PM, one SE): [TASK_WALKTHROUGHS.md](TASK_WALKTHROUGHS.md). The tool has not been
    tested with real users yet.
-5. **Open usability items:** graph nodes are not keyboard reachable and answers cannot be copied or exported (audit items 10 and 11 in
-   [TASK_WALKTHROUGHS.md](TASK_WALKTHROUGHS.md)); there is no visible re-run button (only a new upload, or `analyze --fresh` on the CLI).
+5. **Open usability items:** answers cannot be copied or exported (audit item 11 in [TASK_WALKTHROUGHS.md](TASK_WALKTHROUGHS.md)); there is
+   no visible re-run button (only a new upload, or `analyze --fresh` on the CLI). Diagram elements can be reached with Tab and
+   opened with Enter or Space (audit item 10), but this has not been tested with a screen reader.
 6. **The synthesizer's own output gets no validator pass.** It gets the automatic check with one retry.
 7. **Final report, not yet checked:** a real print dialog (the print rules were checked by applying them on screen, so page breaks and
    repeated table headers are untested); a report built by a real model (only the mock was used, so the wait and the claim-check
@@ -59,11 +72,22 @@ As of 2026-11-16. Read this first when resuming. How the system works: [ARCHITEC
     (`--notes`), since the default reports hold none. Notes are off by default because of two observations from the first real
     run: the model-written lead had a long technical path and one wrong package count ("seven packages" where the parser finds six
     including the root), and the fact check summary does not keep per-claim flags.
+12. **Diagrams, known gaps** (listed in [DIAGRAMS.md](DIAGRAMS.md)): no ACT swimlanes or `perform`, SD order is source order and
+    lifeline heads lack types, no shipped model has a sequence diagram, REQ derive and refine only for tagged dependencies, STM
+    block-style effects, UC `include use case X` placeholder, PAR parameter order. If the advisor wants the missing diagram types for
+    the two approved models, add requirements, states and so on to copies of the files and ask for approval again.
+13. **Study model (decided 2026-11-18):** `examples/milk_frother.sysml` stays the study model (8 of 9 diagram types; the plain-names
+    file, the quiz and the Wizard of Oz reports stay as they are). The baseline condition is the Diagrams tab only, not a Cameo model
+    ([STUDY_PROTOCOL.md](STUDY_PROTOCOL.md) section 1). Still to do for the pilot: fill in Appendix A of the protocol by looking at the
+    screen (the "Checked" column), and the facilitator logs the Diagrams list entries opened by hand, because the tool keeps no log.
+14. **CATIA reference model (optional, by hand):** [CATIA_BUILD_GUIDE.md](CATIA_BUILD_GUIDE.md) describes how to rebuild the frother in
+    CATIA Magic (Cameo) 2024x as a reference for the advisor and a possible external baseline for a follow-up study. It was written without
+    running CATIA, and the model has not been built. It is not needed for the pilot.
 
 ## Planned next (approved)
 
 1. **Rewrite the persona files as short explanation guidance** instead of job descriptions.
-2. **Pilot study** per [STUDY_PROTOCOL.md](STUDY_PROTOCOL.md): the milk frother in Cameo (before) and in SysML Lens (after), one participant per role.
+2. **Pilot study** per [STUDY_PROTOCOL.md](STUDY_PROTOCOL.md): the milk frother in the SysML Lens Diagrams tab only (before) and in the same tab plus the role's Final Report (after), one participant per role.
 
 ## Results so far
 
@@ -95,6 +119,19 @@ which is the bug fixed in the fourth session. With the pillars' own model as val
 were caught but the wrong Jug description was missed. Keep `claude-on-arc` as validator.
 
 ## Changelog
+
+- **2026-11-18 (study baseline changed, docs only):** the "before" condition of the pilot is now the SysML Lens Diagrams tab only (nine
+  diagram types in Cameo notation, the frother has eight), with the Overview tab and the side panel closed, in place of a Cameo model.
+  The "after" condition is the same tab plus the role Final Report. [STUDY_PROTOCOL.md](STUDY_PROTOCOL.md) is updated (RQ2 wording, design,
+  session script, rules, logging, SF3 and O7 wording, limitations, checklist, and Appendix A, now the check of the diagrams against the
+  file). New [CATIA_BUILD_GUIDE.md](CATIA_BUILD_GUIDE.md). Study model, quiz and reports unchanged. No code change in this entry.
+
+- **2026-11-17 (nine SysML diagrams):** the Structure, Requirements, Behavior and Packages tabs are replaced by one **Diagrams** tab with
+  REQ, UC, ACT, SD, STM, BDD, IBD, PAR and PKG in Cameo notation (`sysml_agents/diagrams.py`, the two `/api/diagrams` endpoints,
+  `web_src/src/components/diagram/`, ELK as a lazy chunk). The requirement trace table and the package tree are entries in the
+  list. Parser fixes and new rule checks (see [DIAGRAMS.md](DIAGRAMS.md)); `guess_soi` handles usage-only models; `GET /api/examples`
+  returns `{file, label}`. Fischertechnik and lawnmower examples added unchanged, `delivery_drone.sysml` moved to `tests_fixtures/`
+  with the sequence fixture and the frother parse snapshot. 97 offline tests pass. `PIPELINE_VERSION` stays 4. Not committed.
 
 - **2026-11-16 (Final Report version 3):** model-written notes are off by default (`SYSML_REPORT_NOTES`, `--notes`); with notes on, `A::B::C`
   paths in notes are replaced by plain names (`checks.paths_replaced`). Title block (`front` macro, header fields `title`, `subtitle`,

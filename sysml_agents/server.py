@@ -6,6 +6,9 @@
     POST /api/explain          on-demand stakeholder explanation (cached)
     POST /api/report           the per-role Final Report (JSON plus its Markdown)
     POST /api/report/docx      the same report as a Word file (optional figure PNGs in the body)
+    GET  /api/examples         the example models: [{file, label}]
+    GET  /api/diagrams/{key}              the diagram catalog of a saved analysis (grouped by type)
+    GET  /api/diagrams/{key}/{diagram_id} one diagram spec; the id is URL-encoded (`ibd:factoryContext`)
     GET  /api/health           endpoint check
 """
 from __future__ import annotations
@@ -25,6 +28,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
 from .config import ROOT
+from .diagrams import build_diagram, list_diagrams
 from .parser import parse_sysml
 from .pipeline import load_final, make_llm, make_validator_llm, run_pipeline
 from . import evalset
@@ -37,6 +41,8 @@ from .synthesizer import explain
 
 WEB = os.path.join(os.path.dirname(__file__), "web")
 EXAMPLES = os.path.join(ROOT, "examples")
+EXAMPLE_LABELS = {"Fischertechnik.sysml": "Fischertechnik factory", "lawnmowerPackage.sysml": "Lawnmower",
+                  "milk_frother.sysml": "Milk frother"}
 MAX_UPLOAD = 2 * 1024 * 1024
 MAX_DOCX_FIGURES = 12
 MAX_FIGURE_BYTES = 5 * 1024 * 1024
@@ -309,7 +315,30 @@ def create_app(cfg) -> FastAPI:
 
     @app.get("/api/examples")
     async def examples():
-        return sorted(f for f in os.listdir(EXAMPLES) if f.endswith(".sysml"))
+        """The example models as {file, label}; the label is the landing button text."""
+        return [{"file": f, "label": EXAMPLE_LABELS.get(f) or os.path.splitext(f)[0].replace("_", " ")}
+                for f in sorted(os.listdir(EXAMPLES)) if f.endswith(".sysml")]
+
+    def _diagram_index(key):
+        final = load_final(cfg, key)
+        if not final:
+            raise HTTPException(404, "no result with that key")
+        return _index(key, final)           # the saved source, parsed again on first use and kept in memory
+
+    @app.get("/api/diagrams/{key}")
+    async def diagrams_catalog(key: str):
+        """The model's diagrams grouped by type (no model call, nothing added to final.json)."""
+        index = await asyncio.to_thread(_diagram_index, key)
+        return await asyncio.to_thread(list_diagrams, index)
+
+    @app.get("/api/diagrams/{key}/{diagram_id:path}")
+    async def diagram_spec(key: str, diagram_id: str):
+        """One diagram: {frame, about, nodes, edges, legend}. `diagram_id` is an id from the catalog, URL-encoded."""
+        index = await asyncio.to_thread(_diagram_index, key)
+        spec = await asyncio.to_thread(build_diagram, index, diagram_id)
+        if spec is None:
+            raise HTTPException(404, "no diagram with that id")
+        return spec
 
     @app.get("/api/health")
     async def health():

@@ -63,7 +63,7 @@ function FindingRow({ f }: { f: Finding }) {
 }
 
 export function OverviewView() {
-  const { final, elements, guide, setSideTab } = useApp()
+  const { final, elements, guide, setSideTab, sideHidden } = useApp()
   const syn: Json = final.synthesis.output ?? {}
   const soi: Json = syn.soi ?? {}
   const findings = useMemo(() => {
@@ -98,7 +98,7 @@ export function OverviewView() {
             <p className="mt-2 text-sm">{plain(syn.overview)}</p>
           </div>
           <div className="ml-auto flex shrink-0 flex-col items-end gap-1 self-start">
-            <Button type="button" variant="outline" size="sm" disabled={guide.busy}
+            <Button type="button" variant="outline" size="sm" disabled={guide.busy || sideHidden} title={sideHidden ? "The side panel is hidden" : undefined}
               className="border-highlight bg-highlight font-medium text-black hover:bg-highlight/85 hover:text-black dark:border-highlight dark:bg-highlight dark:hover:bg-highlight/85"
               onClick={() => { setSideTab("guide"); void guide.ask({}) }}>   {/* the answer appears in the Stakeholder guide */}
               {guide.busy ? <Loader2 className="animate-spin" data-icon="inline-start" /> : <Compass data-icon="inline-start" />}Orient me

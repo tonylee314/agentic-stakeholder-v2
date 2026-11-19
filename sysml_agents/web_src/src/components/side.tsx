@@ -20,7 +20,7 @@ export function Inspector() {
   const e = selected ? elements[selected] : null
   if (!e) {
     return <Empty>Select an element in any view to see what it is, how it connects, and what each analyst said about it.<br />
-      Try the <b>Structure</b> tab and click a part.</Empty>
+      Try the <b>Diagrams</b> tab and click a part.</Empty>
   }
   const rels = final.index.relations.filter((r) => r.resolved && (r.src === e.id || r.dst === e.id) && r.kind !== "import")
   const notes = PILLARS.flatMap((p) => {
@@ -288,7 +288,7 @@ export function Guide() {
       )}
       <div>
         <div className="mb-1.5 text-xs font-medium text-muted-foreground">Or ask your own question</div>
-        <Textarea value={q} onChange={(e) => setQ(e.target.value)} placeholder="e.g. What happens if the milk overheats? Which parts do I own?"
+        <Textarea value={q} onChange={(e) => setQ(e.target.value)} placeholder="e.g. How do the main parts work together? Which parts do I own?"
           onKeyDown={(e) => { if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) { e.preventDefault(); send() } }} aria-label="Your question" />
         <div className="mt-2 flex flex-wrap items-center gap-2">
           <Button type="button" onClick={send} disabled={!q.trim() || guide.busy}>{guide.busy && <Loader2 className="animate-spin" data-icon="inline-start" />}Ask</Button>

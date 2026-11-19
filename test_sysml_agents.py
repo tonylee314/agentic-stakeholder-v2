@@ -458,7 +458,7 @@ def test_quiz_explanation_uses_only_the_evidence_and_survives_odd_replies():
 
 # ---- structure questions: port_of, crosses, unconnected, wider connected / contains --------------------
 
-DRONE = open(os.path.join(HERE, "examples", "delivery_drone.sysml"), encoding="utf-8").read()
+DRONE = open(os.path.join(HERE, "tests_fixtures", "delivery_drone.sysml"), encoding="utf-8").read()
 NEW_KINDS = {"port_of", "crosses", "unconnected"}
 
 
@@ -820,9 +820,22 @@ def _model_blocks(rep):
 
 def _figure_refs(rep):
     for fig in rep["figures"].values():
-        for el in fig["elements"]:
-            if el["data"].get("ref"):
-                yield el["data"]["ref"]
+        if fig["spec"]:
+            for x in fig["spec"]["nodes"] + fig["spec"]["edges"]:
+                if x.get("ref"):
+                    yield x["ref"]
+
+
+def _visible_text(spec):
+    """Every string a reader can see in a figure spec: the frame header, names, types, stereotypes, compartments, labels, legend."""
+    f = spec["frame"]
+    out = [f["type"], f["element_kind"], f["name"], f.get("title", "")]
+    for n in spec["nodes"]:
+        out += [n["name"], n["type"] or "", n["stereotype"] or "", n.get("expression") or "", n.get("text") or ""]
+        for c in n["compartments"]:
+            out += [c["title"]] + c["lines"]
+    out += [e["label"] for e in spec["edges"]] + [l["label"] for l in spec["legend"]]
+    return [t for t in out if t]
 
 
 def _patched_notes(env, role, reply, **kw):
@@ -1082,6 +1095,10 @@ def test_report_calls_per_role_with_the_complete_override_file_and_the_cache():
         assert again["usage"] == {"model_calls": 0, "cached": True}
 
 
+def _nodes(fig, shape=None):
+    return [n for n in fig["spec"]["nodes"] if shape is None or n["shape"] == shape]
+
+
 def test_every_figure_has_real_refs_or_is_marked_unavailable():
     for src in (FROTHER, DRONE, EMPTY, LONELY):
         with _ReportEnv(src) as env:
@@ -1089,58 +1106,110 @@ def test_every_figure_has_real_refs_or_is_marked_unavailable():
                 rep = env.report(role)
                 assert set(rep["figures"]) == {"package", "context", "trace", "parts", "connections", "flows", "modes", "steps", "equations"}
                 for kind, fig in rep["figures"].items():
-                    assert fig["kind"] == kind and fig["layout"] in ("dagre", "dagre-lr", "fcose")
-                    assert fig["available"] == bool(fig["elements"]) and (fig["alt"] != "") == fig["available"]
-                    for el in fig["elements"]:
-                        d = el["data"]
-                        assert d["id"] and "label" in d
-                        if d.get("ref"):
-                            assert d["ref"] in env.index.elements, (kind, d["ref"])
-                    ids = {e["data"]["id"] for e in fig["elements"] if "source" not in e["data"]}
-                    assert all(e["data"]["source"] in ids and e["data"]["target"] in ids
-                               for e in fig["elements"] if "source" in e["data"]), kind
+                    assert fig["kind"] == kind and set(fig) == {"kind", "n", "caption", "alt", "available", "spec"}
+                    assert fig["available"] == bool(fig["spec"]) and (fig["alt"] != "") == fig["available"]
+                    if not fig["spec"]:
+                        continue
+                    spec = fig["spec"]
+                    assert set(spec) == {"frame", "about", "nodes", "edges", "legend"} and spec["nodes"]
+                    ids = {n["id"] for n in spec["nodes"]}
+                    assert len(ids) == len(spec["nodes"]) and len({e["id"] for e in spec["edges"]}) == len(spec["edges"]), kind
+                    for x in spec["nodes"] + spec["edges"]:
+                        assert "ref" in x and (x["ref"] is None or x["ref"] in env.index.elements), (kind, x["ref"])
+                    for n in spec["nodes"]:
+                        assert n["parent"] is None or n["parent"] in ids, kind
+                    for e in spec["edges"]:
+                        assert e["src"] in ids and e["dst"] in ids, kind
+                    assert spec["frame"]["context"] == "" and spec["frame"]["name"] and spec["frame"]["title"], kind
+                    assert not [t for t in _visible_text(spec) if "::" in t], (kind, _visible_text(spec))
                 placed = {b["kind"]: b["n"] for s in rep["sections"] for b in s["blocks"] if b["type"] == "figure"}
                 assert {k: v["n"] for k, v in rep["figures"].items() if v["n"]} == placed
     with _ReportEnv(FROTHER, "milk_frother.sysml") as env:
         figs = env.report("se")["figures"]
         assert all(f["available"] for f in figs.values())
-        labels = {k: {e["data"]["label"] for e in v["elements"] if "source" not in e["data"]} for k, v in figs.items()}
-        assert {"power base", "jug"} <= labels["parts"] and "MilkFrother" not in " ".join(labels["parts"])
-        assert {"off", "heating", "frothing", "cooldown"} <= labels["modes"] and "mains power inlet" in labels["context"]
-        assert not any(e["data"]["kind"] == "requirement def" for e in figs["trace"]["elements"] if "source" not in e["data"])
+        again = env.report("se")["figures"]
+        assert json.dumps(figs, sort_keys=True) == json.dumps(again, sort_keys=True)            # same inputs, same figures
+        names = {k: {n["name"] for n in v["spec"]["nodes"]} for k, v in figs.items()}
+        assert {"power base", "jug", "milk frother", "magnetic whisk", "lid", "controller"} == names["parts"]
+        assert {"off", "heating", "frothing", "cooldown", "start"} == names["modes"]
+        assert {"user", "milk frother", "make frothed milk", "clean the frother", "mains power inlet"} == names["context"]
+        assert {"froth quality", "cycle time", "surface temperature", "ease of cleaning", "milk frother", "lid", "froth test"} == names["trace"]
+        assert {"fill the jug", "select a mode", "heat and spin", "serve"} == names["steps"]
+        assert {e["label"] for e in figs["modes"]["spec"]["edges"]} >= {"start pressed", "temperature reached", "cycle done", "overheating"}
+        assert [f["spec"]["frame"]["type"] for f in figs.values()] == ["pkg", "uc", "req", "bdd", "ibd", "ibd", "stm", "act", "par"]
+        assert figs["connections"]["spec"]["frame"]["name"] == "milk frother" and figs["trace"]["spec"]["frame"]["name"] == "requirements"
         assert figs["package"]["alt"].startswith("Package diagram. The model MilkFrotherModel holds five packages: "
                                                  "Requirements (8 elements), Structure (10)")
         assert figs["steps"]["alt"] == "Activity diagram. Froth: fillJug then selectMode then heatAndSpin then serve."
+        # packages to depth 2, a member count in each label
+        assert [n["name"] for n in figs["package"]["spec"]["nodes"]] == [
+            "milk frother model", "requirements (8)", "structure (10)", "engineering analysis (3)", "behavior (9)", "traceability (1)"]
+        assert all(n["compartments"] == [] for n in figs["package"]["spec"]["nodes"])
+        # the system boundary holds the use cases, the open port sits on it
+        ctx = figs["context"]["spec"]
+        subject = next(n for n in ctx["nodes"] if n["shape"] == "subject")
+        assert {n["name"] for n in ctx["nodes"] if n["parent"] == subject["id"]} == {"make frothed milk", "clean the frother", "mains power inlet"}
+        port = next(n for n in ctx["nodes"] if n["shape"] == "port")
+        assert port["boundary"] and port["ref"].endswith("PowerBase::mainsIn")
+        assert len([e for e in ctx["edges"] if e["kind"] == "association"]) == 2
+        # parts: the definitions of the part tree and what each is made of
+        assert sorted(e["label"] for e in figs["parts"]["spec"]["edges"]) == ["controller", "jug", "lid", "power base", "whisk"]
+        assert {n["stereotype"] for n in figs["parts"]["spec"]["nodes"]} == {"part definition", "system"}
+        # connections: parts with ports on the border, the heating connection by its plain name and the flowing item
+        con = figs["connections"]["spec"]
+        assert sorted(e["label"] for e in con["edges"]) == ["", "heating interface", "milk"]
+        assert {n["name"] for n in con["nodes"] if n["shape"] == "port"} == {
+            "mains power inlet", "heat outlet", "drive outlet", "heat inlet", "drive inlet"}
+        assert all(n["stereotype"] is None and n["compartments"] == [] and n["marker"] is None for n in con["nodes"] if n["shape"] == "part")
+        # a part also shows its own parts, one level, though nothing is connected to them: the controller sits inside the power base
+        nodes = {n["id"]: n for n in con["nodes"]}
+        controller = next(n for n in con["nodes"] if n["name"] == "controller")
+        assert controller["ref"].endswith("PowerBase::controller") and controller["shape"] == "part"
+        assert nodes[controller["parent"]]["name"] == "power base"
+        for role in ROLES3:
+            c2 = env.report(role)["figures"]["connections"]["spec"]
+            assert {n["name"] for n in c2["nodes"]} == {n["name"] for n in con["nodes"]}      # the same in every role's report
+        # equations: the unbound inputs are hollow, the one tied to a design value is filled, the formula reads in plain words
+        eq = figs["equations"]["spec"]
+        params = {n["name"]: n["bound"] for n in eq["nodes"] if n["shape"] == "parameter"}
+        assert params == {"heating power": False, "heating time": False, "mass of milk heated": False, "temperature rise": False,
+                          "rotational speed": False, "frothing time": False, "calculated foam ratio": True}
+        assert {n["expression"] for n in eq["nodes"] if n["shape"] == "constraint"} == {
+            "heating power * heating time == mass of milk heated * 3900 * temperature rise",
+            "calculated foam ratio = 1 + 0.0004 * rotational speed * frothing time / 60"}
+        assert [(e["kind"], e["dst"].endswith("MilkFrother::foamRatio")) for e in eq["edges"]] == [("binding", True)]
 
 
 def test_requirement_arrows_say_meets_or_checks_and_an_unmet_requirement_stands_apart():
     with _ReportEnv(FROTHER, "milk_frother.sysml") as env:
-        els = env.report("pm")["figures"]["trace"]["elements"]
-        edges = [e["data"] for e in els if "source" in e["data"]]
+        fig = env.report("pm")["figures"]["trace"]
+        edges = fig["spec"]["edges"]
         assert {e["kind"]: e["label"] for e in edges} == {"satisfy": "meets", "verify": "checks"}
         assert sorted(e["label"] for e in edges) == ["checks", "meets", "meets", "meets"]
-        nodes = {e["data"]["ref"].split("::")[-1]: e["data"] for e in els if "source" not in e["data"]}
-        assert nodes["cleanability"]["unmet"] and nodes["cleanability"]["label"] == "ease of cleaning\nno design element"
+        nodes = {n["ref"].split("::")[-1]: n for n in fig["spec"]["nodes"]}
+        assert nodes["cleanability"]["unmet"] and nodes["cleanability"]["text"] == "no design element"
+        assert nodes["cleanability"]["name"] == "ease of cleaning"
         assert not any(nodes[k].get("unmet") for k in ("frothQuality", "cycleTime", "surfaceTemp"))
-        assert "a dashed outline marks a requirement no design element meets" in env.report("pm")["figures"]["trace"]["caption"]
+        assert not [n for n in fig["spec"]["nodes"] if "FrothQualityReq" in (n["ref"] or "")]      # definitions are folded into their usages
+        assert "a dashed outline marks a requirement no design element meets" in fig["caption"]
 
 
 def test_flows_figure_is_one_box_per_top_part_with_plain_arrows_and_a_stub_for_the_open_inlet():
     with _ReportEnv(FROTHER, "milk_frother.sysml") as env:
         figs = env.report("pm")["figures"]
         fig = figs["flows"]
-        assert fig["kind"] == "flows" and fig["layout"] == "dagre-lr" and fig["available"]
-        nodes = {e["data"]["id"]: e["data"] for e in fig["elements"] if "source" not in e["data"]}
-        edges = [e["data"] for e in fig["elements"] if "source" in e["data"]]
-        assert sorted(d["label"] for d in nodes.values() if d["kind"] == "part") == ["jug", "lid", "power base", "whisk"]
-        assert not any(d["kind"] in ("port", "root") or d.get("parent") for d in nodes.values())     # no ports, no nesting
-        label = {k.split("::")[-1]: d["label"] for k, d in nodes.items()}
-        moves = sorted((label[d["source"].split("::")[-1]], d["label"], label[d["target"].split("::")[-1]])
-                       for d in edges if d["kind"] == "passes")
+        assert fig["kind"] == "flows" and fig["available"]
+        spec = fig["spec"]
+        nodes = {n["id"]: n for n in spec["nodes"]}
+        assert sorted(n["name"] for n in nodes.values() if n["shape"] == "part") == ["jug", "lid", "power base", "whisk"]
+        assert not any(n["shape"] == "port" or n["parent"] or n["stereotype"] or n["compartments"] for n in nodes.values())   # no ports, no nesting, no stereotypes
+        label = {i: n["name"] for i, n in nodes.items()}
+        moves = sorted((label[e["src"]], e["label"], label[e["dst"]]) for e in spec["edges"] if e["kind"] == "item flow")
         assert moves == [("jug", "milk", "whisk"), ("power base", "drive torque", "whisk"), ("power base", "heat flow", "jug")]
-        stub = next(d for d in nodes.values() if d["kind"] == "stub")
-        assert stub["label"] == "mains power inlet\nnot connected"
-        assert [(d["kind"], label[d["target"].split("::")[-1]]) for d in edges if d["source"] == stub["id"]] == [("open", "power base")]
+        stub = next(n for n in nodes.values() if n["shape"] == "note")
+        assert stub["name"] == "mains power inlet"
+        assert [(e["kind"], e["label"], label[e["dst"]]) for e in spec["edges"] if e["src"] == stub["id"]] == [("open", "not connected", "power base")]
+        assert spec["frame"]["title"] == "what passes between the parts" and spec["frame"]["name"] == "milk frother"
         assert fig["alt"].startswith("Flow diagram. MilkFrother has four parts: base, jug, whisk and lid.")
         assert "base passes heatFlow to jug" in fig["alt"] and fig["alt"].endswith("not connected: mainsIn on base.")
         # the project manager report draws this figure instead of the connections figure; the other two roles keep connections
@@ -1149,17 +1218,25 @@ def test_flows_figure_is_one_box_per_top_part_with_plain_arrows_and_a_stub_for_t
         assert all("connections" in placed[r] and "flows" not in placed[r] for r in ("mechanical", "se"))
         assert figs["flows"]["caption"] == "What passes between the parts of the milk frother" and figs["connections"]["caption"] == ""
         assert "Figure 4 shows the parts and what passes between them." in _body_text(env.report("pm"))
-        assert any(e["data"]["kind"] == "port" for e in env.report("se")["figures"]["connections"]["elements"] if "source" not in e["data"])
+        assert any(n["shape"] == "port" for n in env.report("se")["figures"]["connections"]["spec"]["nodes"])
     with _ReportEnv(DRONE) as env:
         drone = env.report("pm")["figures"]["flows"]
-        assert drone["available"] and not any(e["data"]["kind"] == "stub" for e in drone["elements"])
-        assert sorted(e["data"]["label"] for e in drone["elements"] if e["data"].get("kind") == "passes") == ["position", "thrust cmd", "watts"]
+        assert drone["available"] and not any(n["shape"] == "note" for n in drone["spec"]["nodes"])
+        assert sorted(e["label"] for e in drone["spec"]["edges"] if e["kind"] == "item flow") == ["position", "thrust cmd", "watts"]
 
 
-def test_operating_modes_are_laid_out_left_to_right_first():
-    with _ReportEnv(FROTHER, "milk_frother.sysml") as env:
-        assert env.report("se")["figures"]["modes"]["layout"] == "dagre-lr"
-        assert env.report("se")["figures"]["connections"]["layout"] == "dagre-lr"
+def test_figures_for_the_other_models_draw_only_what_they_have_and_stay_unavailable_otherwise():
+    for path, avail in (("examples/Fischertechnik.sysml", {"connections", "flows"}),
+                        ("examples/lawnmowerPackage.sysml", {"parts", "connections", "flows", "steps"}),
+                        ("tests_fixtures/order_sequence.sysml", set())):
+        src = open(path, encoding="utf-8").read()
+        index, f = _facts_for(src, stem=os.path.splitext(os.path.basename(path))[0])
+        figs = f["figure_data"]
+        assert {k for k, v in figs.items() if v["available"]} == avail, path
+        for k, v in figs.items():
+            assert (v["spec"] is None) == (not v["available"])
+            if v["spec"]:
+                assert not [t for t in _visible_text(v["spec"]) if "::" in t], (path, k)
 
 
 def test_mechanical_report_names_the_type_that_crosses_the_heating_interface():
@@ -1738,6 +1815,526 @@ def test_cli_report_flags_notes_and_docx():
         js = json.load(open(os.path.join(d, "b", "milk_frother_pm.json"), encoding="utf-8"))
         assert js["trust"]["notes_present"] is True and not os.path.exists(os.path.join(d, "b", "milk_frother_pm.docx"))
         assert "written by the model" in js["header"]["line"]
+
+
+# ---- the nine diagrams: parser fixes, rule checks, diagram specs, endpoints ---------------------------------
+
+def _read(*parts):
+    return open(os.path.join(HERE, *parts), encoding="utf-8").read()
+
+
+FISCHER = _read("examples", "Fischertechnik.sysml")
+LAWN = _read("examples", "lawnmowerPackage.sysml")
+SEQ = _read("tests_fixtures", "order_sequence.sysml")
+CONTROL = """
+package P {
+  /* a bare note */
+  doc /* the package doc */
+  action def Flow1 {
+    first start;
+    then action a;
+    then decide;
+      if ok then b;
+      else c;
+    action b;
+    action c;
+    first b then merge;
+    first c then merge;
+    merge;
+    then fork;
+      then d;
+      then e;
+    action d; action e;
+    first d then join;
+    first e then join;
+    join;
+    then done;
+  }
+  state def S {
+    entry; then idle;
+    state idle;
+    state hot;
+    transition t1 first idle accept TooHot if temp > 50 do action coolDown then hot;
+    transition first hot accept Calm then idle;
+  }
+  use case def Base { include use case Sub; }
+  use case def Sub;
+  use case def Ext { extend use case Base; }
+}
+"""
+EXAMPLE_LABELS = {"Fischertechnik.sysml": "Fischertechnik factory", "lawnmowerPackage.sysml": "Lawnmower",
+                  "milk_frother.sysml": "Milk frother"}
+
+
+def _rels(idx, kind):
+    return [r for r in idx.relations if r.kind == kind]
+
+
+def _short_id(i):
+    return i.split("::")[-1]
+
+
+def test_connection_ends_are_the_parts_that_own_the_ports():
+    idx = parse_sysml(FISCHER)
+    c = {r.line: r for r in _rels(idx, "connect")}
+    assert len(c) == 24
+    assert c[210].src_part.endswith("Production::AngleProductionLine") and c[210].dst_part.endswith("Manufacturer::Dispatch")
+    assert c[229].src_part.endswith("factoryContext::Customer") and c[229].dst_part.endswith("Manufacturer::Sales")
+    assert c[150].src_part is None and c[150].dst_part.endswith("AngleProductionLine::Heating")   # `materialIn` is the assembly's own port
+    lawn = parse_sysml(LAWN)
+    e1 = next(r for r in _rels(lawn, "connect") if r.label == "e1")
+    assert e1.src_part.endswith("Engine::piston") and e1.dst_part.endswith("Engine::connectingRod")
+    part_to_part = next(r for r in _rels(lawn, "connect") if r.src.endswith("lawnmower::engine"))
+    assert part_to_part.src_part is None and lawn.elements[part_to_part.src].kind == "part"        # the end is the part itself
+    frother = parse_sysml(FROTHER)
+    heat = next(r for r in _rels(frother, "connect") if r.label == "heating")
+    assert heat.src_part.endswith("MilkFrother::base") and heat.dst_part.endswith("MilkFrother::jug")
+
+
+def test_redefines_points_at_the_owners_type_feature_not_at_itself():
+    idx = parse_sysml(LAWN)
+    reds = {r.src: r for r in _rels(idx, "redefines")}
+    e = reds["lawnmowerPackage::lawnmower::engine::engineMass"]
+    assert e.resolved and e.dst == "lawnmowerPackage::Engine::engineMass"
+    d = reds["lawnmowerPackage::lawnmower::deck::deckMass"]
+    assert d.dst == "lawnmowerPackage::Deck::deckMass"
+    assert all(r.src != r.dst for r in reds.values())
+    lone = parse_sysml("part def A { attribute x : Real; } part a : A { attribute redefines y = 1; }")
+    assert all(r.src != r.dst for r in _rels(lone, "redefines"))          # nothing to redefine: unresolved, not self
+
+
+def test_first_start_and_then_done_make_start_and_done_nodes():
+    idx = parse_sysml(LAWN)
+    cut = "lawnmowerPackage::lawnmower::cutgrass"
+    assert idx.elements[cut + "::<start>"].kind == "start" and idx.elements[cut + "::<done>"].kind == "done"
+    chain = [(_short_id(r.src), _short_id(r.dst)) for r in _rels(idx, "succession")]
+    assert chain == [("<start>", "Start Engine"), ("Start Engine", "Push mower"), ("Push mower", "Shutoff mower"),
+                     ("Shutoff mower", "<done>")]
+    assert not [w for w in idx.warnings if "then" in w or "unresolved" in w], idx.warnings
+    assert sum(1 for e in idx.elements.values() if e.kind in ("start", "done")) == 2          # one of each per action
+    c = parse_sysml(CONTROL)
+    assert not c.warnings, c.warnings
+    kinds = {_short_id(k): e.kind for k, e in c.elements.items() if k.startswith("P::Flow1::")}
+    assert kinds["decide"] == "decision" and kinds["merge"] == "merge" and kinds["fork"] == "fork" and kinds["join"] == "join"
+    edges = {(_short_id(r.src), _short_id(r.dst), r.label) for r in _rels(c, "succession")}
+    assert {("<start>", "a", ""), ("a", "decide", ""), ("decide", "b", "[ok]"), ("decide", "c", "[else]"),
+            ("fork", "d", ""), ("fork", "e", ""), ("d", "join", ""), ("join", "<done>", "")} <= edges
+
+
+def test_bare_block_comments_are_comments_and_doc_still_sets_doc():
+    idx = parse_sysml(LAWN)
+    assert idx.elements["lawnmowerPackage"].doc == ""                              # the commented-out requirement is not the doc
+    com = [e for e in idx.elements.values() if e.kind == "comment"]
+    assert len(com) == 1 and "EngineTotalMass" in com[0].doc and com[0].parent == "lawnmowerPackage"
+    assert idx.elements["lawnmowerPackage::lawnmower"].doc.startswith("This is the lawnmower model A")
+    c = parse_sysml(CONTROL)
+    assert c.elements["P"].doc == "the package doc"
+    assert [e.doc for e in c.elements.values() if e.kind == "comment"] == ["a bare note"]
+    fr = parse_sysml(FROTHER)
+    assert fr.elements["MilkFrotherModel"].doc.startswith("System model of a countertop electric milk frother")
+    assert fr.elements["MilkFrotherModel::Requirements::CleanabilityReq"].doc == "The jug and whisk shall be removable for washing."
+    assert not [e for e in fr.elements.values() if e.kind == "comment"]
+
+
+def test_transition_keeps_its_do_effect_and_the_label_format():
+    c = parse_sysml(CONTROL)
+    t = next(r for r in _rels(c, "transition") if r.effect)
+    assert t.effect == "coolDown" and t.label == "TooHot [temp > 50]" and t.src.endswith("idle") and t.dst.endswith("hot")
+    assert all(r.effect == "" for r in parse_sysml(FROTHER).relations)
+
+
+def test_extend_is_recorded_like_include():
+    c = parse_sysml(CONTROL)
+    inc, ext = _rels(c, "includes"), _rels(c, "extends")
+    assert [(_short_id(r.src), _short_id(r.dst)) for r in inc] == [("Base", "Sub")]
+    assert [(_short_id(r.src), _short_id(r.dst)) for r in ext] == [("Ext", "Base")]
+
+
+def test_messages_are_recorded_in_order_with_their_lifelines_and_the_flow_stays():
+    idx = parse_sysml(SEQ)
+    assert not idx.warnings, idx.warnings
+    msgs = sorted(_rels(idx, "message"), key=lambda r: r.order)
+    assert [r.label for r in msgs] == ["inquiry", "quote", "order", "reserve", "reserved", "confirm"]
+    assert [r.order for r in msgs] == [1, 2, 3, 4, 5, 6]
+    assert [(_short_id(r.src_part), _short_id(r.dst_part)) for r in msgs] == [
+        ("customer", "sales"), ("sales", "customer"), ("customer", "sales"), ("sales", "warehouse"),
+        ("warehouse", "sales"), ("sales", "customer")]
+    assert idx.elements[msgs[0].src].kind == "event" and all(m.scope.endswith("OrderInteraction") for m in msgs)
+    assert len(_rels(idx, "flow")) == 6                                            # the flow relations are still there
+
+
+def test_the_frother_parse_only_changes_where_intended():
+    snap = json.load(open(os.path.join(HERE, "tests_fixtures", "milk_frother_parse_snapshot.json"), encoding="utf-8"))
+    idx = parse_sysml(FROTHER)
+    assert sorted(idx.elements) == snap["elements"]
+    now = [[r.kind, r.src, r.dst, r.label] for r in idx.relations]
+    assert now == snap["relations"]                                  # the intended fixes do not touch this model
+    assert idx.warnings == snap["warnings"]
+    import hashlib
+    from sysml_agents import views_text
+    vt = views_text.render(idx)
+    assert {k: hashlib.sha256(v.encode("utf-8")).hexdigest() for k, v in sorted(vt.items())} == snap["views_text_sha256"]
+
+
+SLIP_WORDS = ("against the flow direction", "written more than once", "different types", "has no type", "nothing uses it")
+
+
+def _slips(src):
+    from sysml_agents.views import rule_checks
+    return [f for f in rule_checks(parse_sysml(src)) if f["source"] == "rule" and any(w in f["text"] for w in SLIP_WORDS)]
+
+
+def test_slip_checks_fire_on_fischertechnik_and_not_on_the_frother():
+    found = _slips(FISCHER)
+
+    def lines(word):
+        return sorted(re.search(r"Lines? ([\d, ]+):", f["text"]).group(1) for f in found if word in f["text"])
+    assert lines("against the flow direction") == ["234", "236", "238"]
+    assert lines("written more than once") == ["238, 241"]
+    assert lines("different types") == ["238", "241"]
+    assert lines("has no type") == ["80"] and lines("nothing uses it") == ["38"]
+    assert all(f["ids"] for f in found)
+    assert _slips(FROTHER) == [] and _slips(LAWN) == [] and _slips(DRONE) == []
+
+
+def test_guess_soi_handles_usage_only_models_and_keeps_the_frother():
+    from sysml_agents.views import guess_soi
+    assert guess_soi(parse_sysml(FISCHER)) == "factoryContext"
+    assert guess_soi(parse_sysml(LAWN)) == "lawnmowerPackage::lawnmower"
+    assert guess_soi(parse_sysml(FROTHER)) == "MilkFrotherModel::Structure::MilkFrother"
+
+
+def test_ibd_expands_untyped_parts_with_a_body():
+    from sysml_agents.views import ibd
+    out = ibd(parse_sysml(LAWN), root="lawnmowerPackage::Engine")
+    refs = {x["data"].get("ref") for x in out["elements"]}
+    for port in ("crankshaft::crankshaftPort", "crankshaftBearing::bearingPort", "engineBlock::engineBlockPort"):
+        assert "lawnmowerPackage::Engine::" + port in refs
+
+
+def _catalog(src):
+    from sysml_agents.diagrams import list_diagrams
+    cat = list_diagrams(parse_sysml(src))
+    assert [t["type"] for t in cat["types"]] == ["req", "uc", "act", "sd", "stm", "bdd", "ibd", "par", "pkg"]
+    return {t["type"]: t for t in cat["types"]}
+
+
+def _counts(src):
+    return {t: len(v["diagrams"]) for t, v in _catalog(src).items()}
+
+
+def test_diagram_catalog_per_model():
+    f = _counts(FISCHER)
+    assert f["ibd"] == 4 and f["bdd"] == 1 and f["pkg"] == 1 and not any(f[t] for t in ("req", "uc", "act", "sd", "stm", "par"))
+    names = sorted(d["name"] for d in _catalog(FISCHER)["ibd"]["diagrams"])
+    assert names == ["AngleProductionLine", "Manufacturer", "Production", "factoryContext"]
+    assert _catalog(FISCHER)["req"]["empty_reason"] == "not in this model"
+    lw = _counts(LAWN)
+    assert lw["bdd"] == 1 and lw["ibd"] == 5 and lw["act"] == 1 and lw["pkg"] == 1 and not any(lw[t] for t in ("req", "uc", "sd", "stm", "par"))
+    fr = _counts(FROTHER)
+    assert all(fr[t] >= 1 for t in ("req", "uc", "act", "stm", "bdd", "ibd", "par", "pkg")) and fr["sd"] == 0
+    assert _counts(SEQ)["sd"] == 1
+    one = _catalog(FISCHER)["ibd"]["diagrams"][0]
+    assert set(one) == {"id", "name", "frame"} and set(one["frame"]) == {"type", "element_kind", "context", "name"}
+
+
+def _all_specs(src):
+    from sysml_agents.diagrams import build_diagram, list_diagrams
+    idx = parse_sysml(src)
+    return idx, {d["id"]: build_diagram(idx, d["id"]) for t in list_diagrams(idx)["types"] for d in t["diagrams"]}
+
+
+# Facts a diagram is allowed to leave out. Everything else the parser reads from a file must be drawn in some diagram.
+COVERAGE_EXCEPTIONS = (
+    "anonymous elements (names in <angle brackets>): nothing to name; their content is checked through the owner",
+    "the library packages ScalarValues and ISQ: drawn as external packages by name only, their members are not in the file",
+    "the wording `private import X::*` of an import: the package diagram draws the imported package and a dashed arrow",
+    "a port definition's direction on a port with mixed directions: there is no single direction to draw",
+)
+
+
+def _norm(s):
+    return " ".join(str(s).split())
+
+
+def _drawn_text(specs):
+    """Every string a reader can see in the given specs, normalized. Each compartment is also joined into one string
+    (wrapped text), and a typed node is also `name : type`."""
+    out = []
+    for sp in specs:
+        f = sp["frame"]
+        out += [f["name"], f["element_kind"]]
+        for n in sp["nodes"]:
+            out += [n["name"], n.get("label") or "", n.get("type") or "", n.get("stereotype") or "", n.get("text") or "",
+                    n.get("expression") or "", n.get("multiplicity") or ""]
+            if n.get("type"):
+                out.append(f"{n['name']} : {n['type']}")
+            for c in n["compartments"]:
+                out += [c["title"], " ".join(c["lines"])] + list(c["lines"])
+            for p in n.get("params") or []:
+                out.append(f"{p['name']} : {p['type']}")
+        for e in sp["edges"]:
+            out += [e["label"] or "", e.get("trigger") or "", e.get("guard") or "", e.get("effect") or "", e.get("role") or ""]
+    return [_norm(x) for x in out if x]
+
+
+def _coverage_gaps(src):
+    """Facts of the file that no diagram draws, as readable messages."""
+    from sysml_agents import diagrams as dg
+    idx = parse_sysml(src)
+    specs = {d["id"]: dg.build_diagram(idx, d["id"]) for t in dg.list_diagrams(idx)["types"] for d in t["diagrams"]}
+    blob = " | ".join(_drawn_text(specs.values()))
+    edge_ids = [e["id"] for sp in specs.values() for e in sp["edges"]]
+    el = idx.elements
+    gaps = []
+
+    def need(label, text):
+        if text and _norm(text) not in blob:
+            gaps.append(f"{label}: '{_norm(text)}' is not drawn in any diagram")
+
+    def short(t):
+        return t.split("::")[-1] if t else t
+    for k, e in el.items():
+        if e.name.startswith("<"):
+            continue
+        where = f"{e.kind} {e.name}"
+        need(f"{where} name", e.name)
+        need(f"{where} doc", e.doc)
+        if e.kind in ("attribute", "port", "part", "item", "subject", "actor") and e.type:
+            need(f"{where} type", f"{e.name} : {'~' if e.conjugated else ''}{short(e.type)}")
+        if e.kind == "attribute" and e.value:
+            need(f"{where} value", e.value)
+        if e.kind == "attribute" and e.direction and el[e.parent].kind not in ("constraint def", "calc def", "constraint", "calc"):
+            need(f"{where} direction", f"{e.direction} {e.name}")
+        if e.kind == "port" and e.type:
+            tdef = next((r.dst for r in idx.relations if r.kind == "typed_by" and r.src == k and r.resolved), None)
+            ds = {el[c].direction for c in el[tdef].children if el[c].kind == "attribute"} if tdef in el else set()
+            if len(ds) == 1 and None not in ds and ds <= {"in", "out"}:
+                d = ds.pop()
+                d = {"in": "out", "out": "in"}[d] if e.conjugated else d
+                need(f"{where} direction from its port definition", f"{d} {e.name}")
+        if e.multiplicity:
+            need(f"{where} multiplicity", e.multiplicity)
+    for k, e in el.items():
+        if e.kind == "constraint" and e.name.startswith("<"):
+            need(f"constraint of {el[e.parent].name}", dg._body_text(idx, e))
+        if e.kind in ("constraint def", "calc def"):
+            need(f"{e.kind} {e.name} expression", dg._body_text(idx, e))
+    for r in idx.relations:
+        if not r.resolved or r.src not in el:
+            continue
+        tag = f"{r.kind} {el[r.src].name} -> {r.dst.split('::')[-1]}"
+        if r.kind in ("connect", "flow"):
+            if not any(i.startswith(f"{r.kind}:{r.line}:{r.src}->{r.dst}") for i in edge_ids):
+                gaps.append(f"{tag}: no edge is drawn")
+            need(f"{r.kind} label", r.label)
+        elif r.kind == "bind":
+            if not any(i.startswith(f"bind:{r.line}:") for i in edge_ids):
+                gaps.append(f"{tag}: no edge is drawn")
+        elif r.kind in ("satisfy", "verify", "succession", "transition", "initial", "includes", "extends"):
+            stem = {"includes": "include", "extends": "extend", "initial": "transition"}.get(r.kind, r.kind)
+            if not any(i.startswith(f"{stem}:{r.line}:") for i in edge_ids):
+                gaps.append(f"{tag}: no edge is drawn")
+            if r.kind in ("satisfy", "verify"):
+                need(f"{r.kind} statement in the package diagram", f"{r.kind} {el[r.dst].name} by {el[r.src].name}")
+            if r.kind == "transition":
+                need("transition trigger or guard", r.label.split("[")[0].strip())
+                need("transition effect", r.effect)
+    for r in idx.relations:
+        if r.kind == "import" and not r.resolved:
+            need("imported package", r.dst.split("::")[0])
+    return gaps
+
+
+def test_every_file_fact_is_drawn():
+    """The Diagrams tab is the baseline condition in place of a Cameo model, so the frother's diagrams hold every fact of the file."""
+    gaps = _coverage_gaps(FROTHER)
+    assert not gaps, "gaps in the frother diagrams:\n  " + "\n  ".join(gaps)
+    assert COVERAGE_EXCEPTIONS
+
+
+def test_coverage_of_the_other_two_models_is_reported_not_enforced():
+    for name, src in (("lawnmowerPackage", LAWN), ("Fischertechnik", FISCHER)):
+        gaps = _coverage_gaps(src)
+        print(f"   coverage gaps in {name}: {len(gaps)}")
+        for g in gaps[:80]:
+            print("     ", g)
+
+
+def _label_view(spec):
+    """The visible labels of a figure spec: what the report figure snapshot compares."""
+    f = spec["frame"]
+    keys = ("id", "shape", "name", "stereotype", "type", "text", "req_id", "expression", "compartments", "params", "parent",
+            "direction", "conjugated", "multiplicity")
+    ekeys = ("id", "kind", "label", "trigger", "guard", "effect", "src", "dst", "role")
+    return {"frame": {k: f.get(k) for k in ("type", "element_kind", "name", "title")},
+            "nodes": [{k: n.get(k) for k in keys} for n in spec["nodes"]],
+            "edges": [{k: e.get(k) for k in ekeys} for e in spec["edges"]], "legend": spec["legend"]}
+
+
+def test_frother_report_figures_keep_their_labels_exactly():
+    """The extra detail of the Diagrams tab (documentation, constraints, port types) must not reach the Final Report figures."""
+    want = json.load(open(os.path.join(HERE, "tests_fixtures", "milk_frother_report_figures_snapshot.json"), encoding="utf-8"))
+    with _ReportEnv(FROTHER, "milk_frother.sysml") as env:
+        for role in ROLES3:
+            figs = env.report(role)["figures"]
+            got = json.loads(json.dumps({k: (_label_view(f["spec"]) if f["spec"] else None) for k, f in figs.items()}))
+            assert got == want[role], role
+
+
+def test_plain_specs_carry_no_detail_and_detail_specs_do():
+    from sysml_agents.diagrams import build_diagram, list_diagrams
+    idx = parse_sysml(FROTHER)
+    plain = [d for t in list_diagrams(idx, detail=False)["types"] for d in t["diagrams"]]
+    for d in plain:
+        sp = build_diagram(idx, d["id"], detail=False)
+        assert not [c for n in sp["nodes"] for c in n["compartments"] if c.get("kind")], d["id"]
+        assert not any(n.get("label") for n in sp["nodes"]), d["id"]
+    pb = "ibd:MilkFrotherModel::Structure::PowerBase"
+    assert pb in {d["id"] for t in list_diagrams(idx)["types"] for d in t["diagrams"]}
+    assert pb not in {d["id"] for d in plain}
+    req = build_diagram(idx, "req:MilkFrotherModel::Requirements")
+    fq = next(n for n in req["nodes"] if n["name"] == "frothQuality")
+    assert fq["type"] == "FrothQualityReq"
+    titles = {c["title"]: c["lines"] for c in fq["compartments"]}
+    assert titles["attributes"] == ["minVolumeRatio : Real = 2.0"] and titles["constraints"] == ["frother.foamRatio >= minVolumeRatio"]
+    assert titles["subject"] == ["frother : MilkFrother"]
+    ft = next(n for n in req["nodes"] if n["name"] == "FrothTest")
+    assert {c["title"] for c in ft["compartments"]} == {"documentation", "objective"}
+
+
+def test_every_diagram_ref_exists_and_every_connect_is_in_some_ibd():
+    for src in (FISCHER, LAWN, FROTHER, DRONE, SEQ):
+        idx, specs = _all_specs(src)
+        assert specs
+        for did, sp in specs.items():
+            ids = [n["id"] for n in sp["nodes"]]
+            assert len(ids) == len(set(ids)), did
+            assert set(sp) == {"frame", "about", "nodes", "edges", "legend"}
+            for n in sp["nodes"]:
+                assert n["ref"] is None or n["ref"] in idx.elements, (did, n["ref"])
+                assert n["parent"] is None or n["parent"] in ids, (did, n["id"])
+            for e in sp["edges"]:
+                assert e["ref"] is None or e["ref"] in idx.elements, (did, e["ref"])
+                assert e["src"] in ids and e["dst"] in ids, (did, e["id"])
+        drawn = {e["id"] for did, sp in specs.items() if did.startswith("ibd:") for e in sp["edges"]}
+        for r in _rels(idx, "connect"):
+            assert f"connect:{r.line}:{r.src}->{r.dst}" in drawn, (r.line, r.src)
+
+
+def test_ibd_nests_deeper_parts_that_a_connection_ends_on_and_marks_inner_diagrams():
+    idx, specs = _all_specs(FISCHER)
+    sp = specs["ibd:factoryContext"]
+    by = {n["id"].split("::")[-1]: n for n in sp["nodes"] if n["shape"] == "part"}
+    assert by["Sales"]["parent"] == "factoryContext::Manufacturer"                  # Customer -> Manufacturer.Sales.inquiryIn
+    assert by["Manufacturer"]["marker"] == {"kind": "has_ibd", "target": "ibd:factoryContext::Manufacturer"}
+    assert by["Customer"]["marker"] is None and by["Customer"]["parent"] is None
+    inq = next(e for e in sp["edges"] if e["id"].startswith("connect:229:"))
+    assert inq["src"].endswith("Customer/inquiryOut") and inq["dst"].endswith("Sales/inquiryIn") and inq["src_port"] and inq["dst_port"]
+    assert inq["src_part"].endswith("Customer") and inq["dst_part"].endswith("Sales")
+    ports = {n["id"].split("/")[-1]: n for n in sp["nodes"] if n["shape"] == "port" and n["parent"].endswith("Sales")}
+    assert ports["inquiryIn"]["direction"] == "in" and ports["inquiryIn"]["conjugated"] is True
+    line = specs["ibd:factoryContext::Manufacturer::Production::AngleProductionLine"]
+    assert {n["name"] for n in line["nodes"] if n["shape"] == "part"} == {"Heating", "Bending", "Cutting", "Drilling", "Grinding", "Polishing"}
+    assert any(n["boundary"] for n in line["nodes"] if n["shape"] == "port")        # the assembly's own ports sit on the frame
+    lw = _all_specs(LAWN)[1]
+    assert {n["name"] for n in lw["ibd:lawnmowerPackage::Engine"]["nodes"] if n["shape"] == "port"} >= {"pistonPort", "crankshaftPort", "engineBlockPort"}
+    assert len(lw["ibd:lawnmowerPackage::Engine"]["edges"]) == 5
+
+
+def test_other_diagram_types_have_their_shapes():
+    _, fr = _all_specs(FROTHER)
+    req = fr["req:MilkFrotherModel::Requirements"]
+    assert {e["kind"] for e in req["edges"]} == {"satisfy", "verify"}
+    assert any(n["shape"] == "requirement" and n["text"].startswith("Milk shall be frothed") for n in req["nodes"])
+    uc = fr["uc:MilkFrotherModel::Behavior"]
+    assert {n["shape"] for n in uc["nodes"]} == {"subject", "usecase", "actor"} and len(uc["edges"]) == 2
+    stm = fr["stm:MilkFrotherModel::Behavior::FrotherStates"]
+    assert {n["shape"] for n in stm["nodes"]} == {"state", "initial"} and len(stm["edges"]) == 6
+    assert any(e["trigger"] == "OverTemp" for e in stm["edges"])
+    par = fr["par:MilkFrotherModel::Parametrics::frotherAnalysis"]
+    heat = next(n for n in par["nodes"] if n["shape"] == "constraint" and n["name"] == "heatBalance")
+    assert heat["expression"] == "power * time == mass * 3900 * deltaT" and len(heat["params"]) == 4
+    assert [e["kind"] for e in par["edges"]] == ["binding"]
+    lw = _all_specs(LAWN)[1]
+    act = lw["act:lawnmowerPackage::lawnmower::cutgrass"]
+    assert {n["shape"] for n in act["nodes"]} == {"initial", "action", "final"} and len(act["edges"]) == 4
+    assert {e["kind"] for e in lw["bdd:lawnmowerPackage"]["edges"]} == {"composition", "variant"}
+    pkg = fr["pkg:model"]
+    assert sum(1 for n in pkg["nodes"] if n["shape"] == "package" and n["ref"]) == 6
+    assert {e["kind"] for e in pkg["edges"]} == {"import"}
+    sd = _all_specs(SEQ)[1]["sd:OrderSequence::OrderInteraction"]
+    assert [n["name"] for n in sd["nodes"]] == ["customer", "sales", "warehouse"]
+    assert [e["order"] for e in sd["edges"]] == [1, 2, 3, 4, 5, 6] and sd["edges"][0]["label"] == "inquiry: Inquiry"
+    assert all(n["shape"] == "lifeline" for n in sd["nodes"]) and all(e["kind"] == "message" for e in sd["edges"])
+
+
+def test_build_diagram_rejects_unknown_ids():
+    from sysml_agents.diagrams import build_diagram
+    idx = parse_sysml(FROTHER)
+    assert build_diagram(idx, "ibd:Nope") is None and build_diagram(idx, "zzz:x") is None and build_diagram(idx, "") is None
+
+
+def _diagram_routes(env):
+    from sysml_agents.server import create_app
+    ep = {r.path: r.endpoint for r in create_app(env.cfg).routes if hasattr(r, "endpoint")}
+    return ep, ep["/api/diagrams/{key}"], ep["/api/diagrams/{key}/{diagram_id:path}"]
+
+
+def test_examples_and_diagram_endpoints():
+    from fastapi import HTTPException
+    from sysml_agents.pipeline import load_final
+    with _ReportEnv(FROTHER, "milk_frother.sysml") as env:
+        ep, catalog, spec = _diagram_routes(env)
+        ex = asyncio.run(ep["/api/examples"]())
+        assert {e["file"]: e["label"] for e in ex} == EXAMPLE_LABELS
+        key = env.final["key"]
+        cat = asyncio.run(catalog(key))
+        assert [t["type"] for t in cat["types"]] == ["req", "uc", "act", "sd", "stm", "bdd", "ibd", "par", "pkg"]
+        did = next(d["id"] for t in cat["types"] if t["type"] == "ibd" for d in t["diagrams"] if d["name"] == "MilkFrother")
+        sp = asyncio.run(spec(key, did))
+        assert sp["frame"]["type"] == "ibd" and sp["nodes"] and sp["edges"]
+        json.dumps(sp)                                                              # plain JSON
+        assert not any("diagram" in k for k in load_final(env.cfg, key))            # nothing was added to final.json
+        for call in (lambda: catalog("nope"), lambda: spec("nope", did), lambda: spec(key, "ibd:Nope")):
+            try:
+                asyncio.run(call())
+                raise AssertionError("expected an HTTPException")
+            except HTTPException as e:
+                assert e.status_code == 404
+
+
+def test_fischertechnik_runs_through_the_mock_pipeline_and_serves_diagrams():
+    with _ReportEnv(FISCHER, "Fischertechnik.sysml") as env:
+        _, catalog, _ = _diagram_routes(env)
+        cat = asyncio.run(catalog(env.final["key"]))
+        assert len([d for t in cat["types"] if t["type"] == "ibd" for d in t["diagrams"]]) == 4
+
+def test_renderer_draws_every_shape_and_edge_kind_the_specs_emit():
+    """The browser registers shapes and edge styles by name; a name the backend emits and the browser lacks would draw wrong."""
+    import re
+    base = os.path.join(HERE, "sysml_agents", "web_src", "src", "components", "diagram")
+    shapes = set(re.findall(r'registerShape\("([\w-]+)"', open(os.path.join(base, "shapes", "index.ts"), encoding="utf-8").read()))
+    kinds = set(re.findall(r'registerEdgeStyle\("([\w -]+)"', open(os.path.join(base, "edges.tsx"), encoding="utf-8").read()))
+    for src in (FISCHER, LAWN, FROTHER, DRONE, SEQ):
+        for did, sp in _all_specs(src)[1].items():
+            assert {n["shape"] for n in sp["nodes"]} <= shapes, (did, {n["shape"] for n in sp["nodes"]} - shapes)
+            assert {e["kind"] for e in sp["edges"]} <= kinds, (did, {e["kind"] for e in sp["edges"]} - kinds)
+
+
+def test_built_web_folder_matches_its_index():
+    """`web/` is committed: index.html names files that exist, and no built file is left over from an older build."""
+    import re
+    web = os.path.join(HERE, "sysml_agents", "web")
+    assets = os.path.join(web, "assets")
+    names = set(os.listdir(assets))
+    text = {n: open(os.path.join(assets, n), encoding="utf-8").read() for n in names if n.endswith((".js", ".css"))}
+    text["index.html"] = open(os.path.join(web, "index.html"), encoding="utf-8").read()
+    for ref in re.findall(r'assets/([\w.-]+\.(?:js|css))', text["index.html"]):
+        assert ref in names, ref
+    for n in names:
+        assert any(n in body for other, body in text.items() if other != n), f"stale built file {n}"
+    assert len([n for n in names if n.startswith("index-") and n.endswith(".js")]) == 1
 
 
 if __name__ == "__main__":

@@ -1,37 +1,34 @@
 import { useEffect, useRef, useState } from "react"
 import { Button } from "@/components/ui/button"
 import { useApp } from "@/lib/app-context"
-import { store } from "@/lib/sysml"
-import { MAX_FIGURE_HEIGHT, renderFigure, type FigureImages } from "@/lib/static-figure"
+import { MAX_FIGURE_HEIGHT, renderFigureSpec, type FigureImages } from "@/components/diagram/figure"
 import type { FigureBlock, ReportFigure } from "@/types"
 
-/** The existing view that shows the same thing as each figure: the tab, the name shown to the reader, and the view inside the tab
- *  (the Structure and Requirements tabs hold several; `store` is the key those tabs read their choice from). */
-interface Target { tab: string; name: string; sub?: { key: string; value: string; name: string } }
-const STRUCT = (value: string, name: string) => ({ key: "structMode", value, name })
+/** The diagram in the Diagrams tab that shows the same thing as each figure: its type and the name shown to the reader. */
+interface Target { type: string; name: string }
 const VIEW: Record<string, Target> = {
-  package: { tab: "packages", name: "Packages" },
-  context: { tab: "behavior", name: "Behavior" },
-  modes: { tab: "behavior", name: "Behavior" },
-  steps: { tab: "behavior", name: "Behavior" },
-  trace: { tab: "requirements", name: "Requirements", sub: { key: "reqMode", value: "graph", name: "Trace graph" } },
-  parts: { tab: "structure", name: "Structure", sub: STRUCT("bdd", "Blocks (BDD)") },           // block definition diagram
-  connections: { tab: "structure", name: "Structure", sub: STRUCT("ibd", "Internal structure (IBD)") },
-  flows: { tab: "structure", name: "Structure", sub: STRUCT("ibd", "Internal structure (IBD)") },   // item flows are drawn on the IBD
-  equations: { tab: "structure", name: "Structure", sub: STRUCT("param", "Parametrics") },
+  package: { type: "pkg", name: "Package diagram" },
+  context: { type: "uc", name: "Use case diagram" },
+  modes: { type: "stm", name: "State machine diagram" },
+  steps: { type: "act", name: "Activity diagram" },
+  trace: { type: "req", name: "Requirement diagram" },
+  parts: { type: "bdd", name: "Block definition diagram" },
+  connections: { type: "ibd", name: "Internal block diagram" },
+  flows: { type: "ibd", name: "Internal block diagram" },          // item flows are drawn on the IBD
+  equations: { type: "par", name: "Parametric diagram" },
 }
 
-/** One finished drawing per figure, graph shape and column width, so switching tabs or the audience back and forth does not draw again. */
-const drawn = new WeakMap<object, Map<string, Promise<FigureImages>>>()
+/** One finished drawing per figure and column width, so switching tabs or the audience back and forth does not draw again. */
+const drawn = new WeakMap<object, Map<number, Promise<FigureImages>>>()
 export function drawFigure(f: ReportFigure, target: number): Promise<FigureImages> {
-  let m = drawn.get(f.elements)
-  if (!m) drawn.set(f.elements, (m = new Map()))
-  const key = `${f.layout}:${target}`
-  let p = m.get(key)
+  if (!f.spec) return Promise.reject(new Error("no figure to draw"))
+  let m = drawn.get(f.spec)
+  if (!m) drawn.set(f.spec, (m = new Map()))
+  let p = m.get(target)
   if (!p) {
-    p = renderFigure(f.elements, f.layout, target)
-    p.catch(() => m.delete(key))
-    m.set(key, p)
+    p = renderFigureSpec(f.spec, target)
+    p.catch(() => m.delete(target))
+    m.set(target, p)
   }
   return p
 }
@@ -43,9 +40,9 @@ export const SHEET_TARGET = bucket(672)
 
 type State = { status: "wait" } | { status: "done"; img: FigureImages } | { status: "fail" }
 
-/** A report figure: the backend's graph drawn once by Cytoscape (no pan, zoom or selection) and shown as a picture. */
+/** A report figure: the backend's diagram spec laid out and drawn once like a Diagrams tab diagram (no pan, zoom or selection) and shown as a picture. */
 export function ReportFigureView({ block, figure }: { block: FigureBlock; figure: ReportFigure }) {
-  const { setMainTab } = useApp()
+  const { openDiagram } = useApp()
   const box = useRef<HTMLDivElement>(null)
   const [target, setTarget] = useState(0)
   const [state, setState] = useState<State>({ status: "wait" })
@@ -70,20 +67,20 @@ export function ReportFigureView({ block, figure }: { block: FigureBlock; figure
 
   const view = VIEW[block.kind]
   const open = (v: Target) => {
-    if (v.sub) store(v.sub.key, v.sub.value)             // the tab reads it when it opens
-    setMainTab(v.tab)
+    openDiagram(v.type)
     requestAnimationFrame(() => document.querySelector(".report-body")?.scrollIntoView({ block: "start", behavior: "smooth" }))
   }
   const img = state.status === "done" ? state.img : null
   const pic = (src: string, cls: string) => (
-    <img src={src} alt={block.alt} data-font-px={img ? img.fontPx.toFixed(1) : undefined} data-layout={img?.layout} data-issues={img ? `${img.issues.labels}/${img.issues.hits}/${img.issues.crossings}/${img.issues.bend}` : undefined} width={img?.width} height={img?.height}
-      style={{ width: img?.width, maxWidth: "100%", height: "auto", maxHeight: MAX_FIGURE_HEIGHT }} className={cls} />
+    <img src={src} alt={block.alt} data-font-px={img ? img.fontPx.toFixed(1) : undefined} data-direction={img?.direction} data-floored={img?.floored ? "true" : undefined} data-tries={img?.tries}
+      width={img?.width} height={img?.height}
+      style={{ width: img?.width, maxWidth: img?.floored ? "none" : "100%", height: "auto", maxHeight: MAX_FIGURE_HEIGHT }} className={cls} />
   )
   return (
     <figure className="report-figure">
       <div ref={box} className="min-w-0">
         {img && (
-          <div className="fig-frame inline-block max-w-full align-top">
+          <div className="fig-frame inline-block max-w-full overflow-x-auto align-top">
             {pic(img.light, "fig-light")}
             {pic(img.dark, "fig-dark")}
           </div>
@@ -95,7 +92,7 @@ export function ReportFigureView({ block, figure }: { block: FigureBlock; figure
       {view && (
         <div data-no-print className="report-figure-link">
           <Button type="button" variant="link" size="xs" className="h-auto px-0 py-1 text-xs" onClick={() => open(view)}>
-            Open this view<span className="sr-only"> of Figure {block.n} in the {view.name} tab{view.sub ? `, ${view.sub.name}` : ""}</span>
+            Open this view<span className="sr-only"> of Figure {block.n} in the Diagrams tab, {view.name}</span>
           </Button>
         </div>
       )}

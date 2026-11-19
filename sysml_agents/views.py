@@ -32,10 +32,37 @@ def _type_def(index, e):
     return None
 
 
+def _nested_parts(index, eid, depth=0) -> int:
+    """How many part usages sit inside an element, at any depth (its own definition is not followed)."""
+    if depth > 12:
+        return 0
+    n = 0
+    for c in index.elements[eid].children:
+        if index.elements[c].kind == "part":
+            n += 1 + _nested_parts(index, c, depth + 1)
+    return n
+
+
+def _top_part_usage(index):
+    """The part usage outside any definition (at the model root or directly in a package) with the most
+    nested parts, as (id, count); None when no such usage has a part."""
+    best = None
+    for k, e in index.elements.items():
+        if e.kind != "part" or (e.parent and index.elements[e.parent].kind != "package"):
+            continue
+        n = _nested_parts(index, k)
+        if n and (best is None or n > best[1]):
+            best = (k, n)
+    return best
+
+
 def guess_soi(index) -> str | None:
     """Part def most often named as a requirement subject / satisfier / use case
-    subject; ties broken by number of parts it owns."""
+    subject; ties broken by number of parts it owns. A model with no such evidence
+    (usage-only, or only a few part defs) gets its biggest top-level part usage when that
+    holds more parts than the best definition."""
     score = Counter()
+    evidence = False
     for r in index.relations:
         if r.kind in ("subject", "satisfy") and r.resolved:
             tgt = r.dst if r.kind == "subject" else r.src
@@ -44,10 +71,16 @@ def guess_soi(index) -> str | None:
                 tgt = e.parent
             if index.elements.get(tgt) and index.elements[tgt].kind == "part def":
                 score[tgt] += 2
+                evidence = True
     for k, e in index.elements.items():
         if e.kind == "part def":
             score[k] += sum(1 for c in e.children if index.elements[c].kind == "part")
-    return score.most_common(1)[0][0] if score else None
+    best = score.most_common(1)[0] if score else None
+    if not evidence:
+        usage = _top_part_usage(index)
+        if usage and (best is None or usage[1] > best[1]):
+            return usage[0]
+    return best[0] if best else None
 
 
 # ==========================================================================
@@ -86,8 +119,7 @@ def ibd(index, root=None, max_depth=3) -> dict:
     els, node_of = [], {}           # node_of: (context usage id or None, element id) -> node id
 
     def expand(def_id, parent_node, prefix, depth, usage_id=None):
-        d = index.elements[def_id]
-        owners = [d] + ([index.elements[usage_id]] if usage_id else [])
+        owners = ([index.elements[def_id]] if def_id else []) + ([index.elements[usage_id]] if usage_id else [])
         for owner in owners:
             for c in owner.children:
                 ce = index.elements[c]
@@ -102,8 +134,8 @@ def ibd(index, root=None, max_depth=3) -> dict:
                 els.append(_node(nid, lab, ce.kind, parent_node, ref=c,
                                  conjugated=ce.conjugated))
                 node_of[(usage_id or def_id, c)] = nid
-                if ce.kind == "part" and t and depth < max_depth:
-                    expand(t, nid, nid, depth + 1, usage_id=c)
+                if ce.kind == "part" and (t or ce.children) and depth < max_depth:
+                    expand(t, nid, nid, depth + 1, usage_id=c)    # an untyped part with a body is expanded too
                 elif ce.kind == "part" and t:
                     for pc in index.elements[t].children:
                         if index.elements[pc].kind == "port":
@@ -301,9 +333,82 @@ def rule_checks(index) -> list:
             elif s not in out:
                 f.append({"severity": "info", "ids": [s], "source": "rule",
                           "text": f"State '{index.elements[s].name}' has no outgoing transition (terminal)."})
+    f += slip_checks(index)
     for w in index.warnings:
         f.append({"severity": "info", "ids": [], "source": "parser", "text": w})
     f += injection_checks(index.source)
+    return f
+
+
+def _same_or_special(index, a, b) -> bool:
+    """True when definition a is b, or one specializes the other (directly or through a chain)."""
+    def ups(x):
+        seen, todo = {x}, [x]
+        while todo:
+            cur = todo.pop()
+            for r in index.relations:
+                if r.kind == "specializes" and r.src == cur and r.resolved and r.dst not in seen:
+                    seen.add(r.dst)
+                    todo.append(r.dst)
+        return seen
+    return b in ups(a) or a in ups(b)
+
+
+def slip_checks(index) -> list:
+    """Modelling slips the parser can see without a model: a connection written against the port directions, the
+    same connection twice, ports of different types wired together, a feature named like a definition but with no
+    type, and a bare top-level part that nothing uses. Each finding names its line."""
+    el = index.elements
+    f = []
+
+    def add(sev, ids, text):
+        f.append({"severity": sev, "ids": [i for i in ids if i in el], "source": "rule", "text": text})
+
+    def nm(i):
+        return ".".join(i.split("::")[-2:]) if i in el else i
+
+    conns = [r for r in index.relations if r.kind == "connect" and r.resolved and r.src in el and r.dst in el]
+    pairs = defaultdict(list)
+    for r in conns:
+        pairs[frozenset((r.src, r.dst))].append(r)
+        a, b = el[r.src], el[r.dst]
+        if a.kind == "port" and b.kind == "port" and a.direction == "in" and b.direction == "out":
+            add("warning", [r.src, r.dst],
+                f"Line {r.line}: the connection runs from the in port '{nm(r.src)}' to the out port '{nm(r.dst)}', "
+                f"against the flow direction. An out port should be the first end.")
+        ta, tb = _type_def(index, a), _type_def(index, b)
+        if a.kind == "port" and b.kind == "port" and ta and tb and el[ta].kind == "port def"                 and el[tb].kind == "port def" and not _same_or_special(index, ta, tb):
+            add("warning", [r.src, r.dst, ta, tb],
+                f"Line {r.line}: the connected ports have different types: '{nm(r.src)}' is "
+                f"{'~' if a.conjugated else ''}{el[ta].name} and '{nm(r.dst)}' is {'~' if b.conjugated else ''}{el[tb].name}.")
+    for rs in pairs.values():
+        if len(rs) > 1:
+            lines = ", ".join(str(r.line) for r in rs)
+            add("warning", [rs[0].src, rs[0].dst],
+                f"Lines {lines}: the connection between '{nm(rs[0].src)}' and '{nm(rs[0].dst)}' is written more than "
+                f"once, in either direction.")
+    def_names = {}
+    for e in el.values():
+        if e.kind.endswith(" def"):
+            def_names.setdefault(e.name, e)
+    for e in el.values():
+        if e.kind in ("item", "attribute", "port", "part") and not e.type and not e.supers and not e.redefines                 and e.name in def_names and not e.name.startswith("<") and e.parent:
+            d = def_names[e.name]
+            add("warning", [e.id, d.id],
+                f"Line {e.line}: '{e.name}' is named like the {d.kind} '{d.name}' but has no type. "
+                f"Write a feature name and give it the type, for example `{e.name[:1].lower() + e.name[1:]} : {d.name}`.")
+    referenced = {r.dst for r in index.relations if r.src != r.dst} | {r.src_part for r in index.relations if r.src_part}
+    soi = guess_soi(index)
+    for e in el.values():
+        if e.kind != "part" or (e.parent and el[e.parent].kind != "package") or e.id in referenced:
+            continue
+        if e.children and any(el[c].kind not in ("attribute", "comment") for c in e.children):
+            continue
+        if e.id == soi:
+            continue
+        add("info", [e.id],
+            f"Line {e.line}: the part '{e.name}' is declared at the top level and nothing uses it "
+            f"(no type refers to it, no connection touches it).")
     return f
 
 

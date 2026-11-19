@@ -1,5 +1,5 @@
 import { useEffect, useState, type ReactNode } from "react"
-import { Check, FileText, Moon, Sun, X } from "lucide-react"
+import { Check, FileText, Moon, PanelRightClose, PanelRightOpen, Sun, X } from "lucide-react"
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from "@/components/ui/alert-dialog"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
@@ -30,7 +30,7 @@ function HealthDot() {
 }
 
 /** Brand, current file, endpoint health, theme and "New file". Asks before discarding work. */
-export function Topbar({ filename, hasWork, onNew, audience }: { filename: string; hasWork: boolean; onNew: () => void; audience?: ReactNode }) {
+export function Topbar({ filename, hasWork, onNew, audience, side }: { filename: string; hasWork: boolean; onNew: () => void; audience?: ReactNode; side?: { hidden: boolean; toggle: () => void } }) {
   const { setTheme } = useTheme()
   const dark = useIsDark()
   return (
@@ -59,6 +59,14 @@ export function Topbar({ filename, hasWork, onNew, audience }: { filename: strin
           </AlertDialogContent>
         </AlertDialog>
       ) : <Button variant="outline" size="sm" onClick={onNew}>New file</Button>)}
+      {side && (
+        <Tooltip>
+          <TooltipTrigger render={<Button variant="outline" size="icon" aria-label={side.hidden ? "Show side panel" : "Hide side panel"} aria-pressed={side.hidden} onClick={side.toggle} />}>
+            {side.hidden ? <PanelRightOpen /> : <PanelRightClose />}
+          </TooltipTrigger>
+          <TooltipContent>{side.hidden ? "Show side panel" : "Hide side panel"} (Ctrl+\)</TooltipContent>
+        </Tooltip>
+      )}
       <Tooltip>
         <TooltipTrigger render={<Button variant="outline" size="icon" aria-label={dark ? "Switch to light mode" : "Switch to dark mode"} onClick={() => setTheme(dark ? "light" : "dark")} />}>
           {dark ? <Sun /> : <Moon />}

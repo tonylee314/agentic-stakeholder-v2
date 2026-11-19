@@ -356,3 +356,80 @@
 @keyframes answer-arrive { from { box-shadow: 0 0 0 3px var(--pillar-packages); } to { box-shadow: 0 0 0 0 transparent; } }
 .answer-arrive { animation: answer-arrive 1.6s ease-out 1; }
 @media (prefers-reduced-motion: reduce) { .answer-arrive { animation: none; } }
+
+/* ---- Diagrams: the SVG notation of the nine SysML diagrams (src/components/diagram). ----
+   Every colour is a token, so the light and dark themes need no second palette. The accent is the pillar colour of the
+   diagram type. Corners are square. Fonts are set as attributes by the shapes (components/diagram/measure.ts). */
+.dg {
+  --dg-accent: var(--pillar-structure);
+  --dg-ink: var(--foreground);
+  --dg-surface: var(--card);
+  --dg-muted: var(--muted-foreground);
+  --dg-faint: color-mix(in oklab, var(--foreground) 32%, transparent);
+  --dg-sel: var(--highlight);
+}
+.dg-acc-requirements { --dg-accent: var(--pillar-requirements); }
+.dg-acc-structure { --dg-accent: var(--pillar-structure); }
+.dg-acc-behavior { --dg-accent: var(--pillar-behavior); }
+.dg-acc-packages { --dg-accent: var(--pillar-packages); }
+/* The light tokens again, for the file download (components/diagram/export.ts). Keep equal to :root above. */
+.dg-light {
+  --foreground: oklch(0.145 0 0); --card: #fff; --muted-foreground: #6B6E71; --highlight: #E5751F; --ring: #E5751F;
+  --pillar-requirements: #B10B69; --pillar-structure: #007B6D; --pillar-behavior: #2256BB; --pillar-packages: #6F41C1;
+}
+.dg-svg { touch-action: none; cursor: grab; }
+.dg-svg:active { cursor: grabbing; }
+.dg-svg text { user-select: none; }
+.dg-frame { fill: none; stroke: var(--dg-ink); stroke-width: 1.25; }
+.dg-tab { fill: var(--dg-surface); stroke: var(--dg-ink); stroke-width: 1.25; }
+.dg-box { fill: var(--dg-surface); stroke: var(--dg-ink); stroke-width: 1.25; transition: stroke 150ms ease; }
+.dg-accent-bar { fill: var(--dg-accent); stroke: none; pointer-events: none; }
+.dg-accent-line { stroke: var(--dg-accent); stroke-width: 3; fill: none; pointer-events: none; }
+.dg-solid { fill: var(--dg-ink); }
+.dg-inner { fill: var(--dg-ink); stroke: none; pointer-events: none; }
+.dg-fig { fill: none; stroke: var(--dg-ink); stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; transition: stroke 150ms ease; }
+.dg-hit-rect { fill: transparent; stroke: none; }
+.dg-lifeline { stroke: var(--dg-ink); stroke-width: 1.25; stroke-dasharray: 7 5; transition: stroke 150ms ease; }
+.dg-rule { stroke: var(--dg-faint); stroke-width: 1; fill: none; }
+.dg-t-name, .dg-t-line, .dg-t-port, .dg-t-label, .dg-t-tab { fill: var(--dg-ink); }
+.dg-t-stereo, .dg-t-sub, .dg-t-title, .dg-t-legend, .dg-t-doc { fill: var(--dg-muted); }
+.dg-port { stroke: var(--dg-accent); stroke-width: 1.25; transition: stroke 150ms ease; }
+.dg-port-filled { fill: var(--dg-accent); }
+.dg-port-hollow { fill: var(--dg-surface); }
+.dg-port-chev-on { fill: var(--dg-surface); stroke: none; pointer-events: none; }
+.dg-port-chev { fill: var(--dg-accent); stroke: none; pointer-events: none; }
+.dg-line { fill: none; stroke: var(--dg-ink); stroke-width: 1.25; stroke-linejoin: round; transition: stroke 150ms ease; }
+.dg-dashed { stroke-dasharray: 6 4; }
+.dg-hit { fill: none; stroke: transparent; stroke-width: 12; pointer-events: stroke; }
+.dg-deco { stroke: var(--dg-ink); stroke-width: 1.25; stroke-linejoin: miter; stroke-linecap: round; }
+.dg-deco-none { fill: none; }
+.dg-deco-surface { fill: var(--dg-surface); }
+.dg-deco-ink { fill: var(--dg-ink); }
+.dg-label-bg { fill: var(--dg-surface); stroke: none; opacity: 0.92; }
+.dg-marker { cursor: pointer; outline: none; }
+.dg-marker-hit { fill: transparent; stroke: none; }
+.dg-marker-box { fill: var(--dg-surface); stroke: var(--dg-accent); stroke-width: 1.25; }
+.dg-marker-in { fill: var(--dg-accent); stroke: none; }
+.dg-marker-link { stroke: var(--dg-accent); stroke-width: 1.25; }
+.dg-node, .dg-edge { outline: none; transition: opacity 150ms ease; }
+.dg-dim { opacity: 0.4; }
+.dg-pick { cursor: pointer; }
+@media (hover: hover) and (pointer: fine) {
+  .dg-pick:hover > .dg-box, .dg-pick:hover > .dg-port { stroke: var(--dg-accent); stroke-width: 2; }
+  .dg-pick:hover > .dg-fig, .dg-pick:hover > .dg-lifeline { stroke: var(--dg-accent); stroke-width: 2; }
+  .dg-edge.dg-pick:hover .dg-line { stroke-width: 2.25; }
+  .dg-marker:hover .dg-marker-box { stroke-width: 2; }
+}
+.dg-sel > .dg-box, .dg-sel > .dg-port { stroke: var(--dg-sel); stroke-width: 2.5; }
+.dg-sel > .dg-solid, .dg-sel > .dg-inner { fill: var(--dg-sel); }
+.dg-sel > .dg-fig, .dg-sel > .dg-lifeline { stroke: var(--dg-sel); stroke-width: 2.5; }
+.dg-sel .dg-line { stroke: var(--dg-sel); stroke-width: 2.5; }
+.dg-sel .dg-deco { stroke: var(--dg-sel); }
+.dg-sel .dg-deco-ink { fill: var(--dg-sel); }
+.dg-ring { fill: none; stroke: var(--ring); stroke-width: 2; opacity: 0; pointer-events: none; }
+.dg-node:focus-visible > .dg-ring { opacity: 1; }
+.dg-edge:focus-visible .dg-line { stroke: var(--ring); stroke-width: 3; }
+.dg-marker:focus-visible .dg-marker-box { stroke: var(--ring); stroke-width: 2.5; }
+@media (prefers-reduced-motion: reduce) {
+  .dg-box, .dg-port, .dg-line { transition: none; }
+}

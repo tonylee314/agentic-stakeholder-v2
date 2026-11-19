@@ -74,7 +74,10 @@ pillars. If both validator tries fail, the pillars stay unchecked and re-uploadi
 
 The synthesizer gets only the validated outputs plus the original file. Its own output gets the automatic check with one retry at most,
 and no validator pass. Rule-based checks also run on the parsed model: requirements nothing satisfies or verifies, ports that are never
-connected, states that are never entered or have no way out, parser notes, and text that reads like an instruction to an AI.
+connected, states that are never entered or have no way out, parser notes, and text that reads like an instruction to an AI. For models
+with slips in their connections they also report a connection from an `in` port to an `out` port, the same connection written twice,
+connected ports whose types do not match, a feature named like a type but with no type, and a top-level part nothing uses. The
+system-of-interest guess (`guess_soi`) also handles models with part usages and no part definitions.
 
 The validator is an LLM and can be wrong in both directions, so it should run on a different model than the pillars, which then do not
 share its blind spots. That is why `ARC_LLM_VALIDATOR_MODEL` exists; measured results are in [STATUS.md](STATUS.md).
@@ -103,7 +106,7 @@ exist. `accuracy` is strict (cited ids must match); `lenient_accuracy` also cred
 Question kinds: satisfy, verify, req_status (is a requirement satisfied and verified), req_count (how many requirements are
 unsatisfied, unverified, covered or in total), req_of (which requirement an element satisfies), type_of, contains, connected, port_of (which part declares a port), crosses (what type crosses a
 connection or flow), unconnected (which port has no connection), trigger, next_states, after, value and abstain (the model does not say).
-The parser builds 58 questions for the milk frother and 46 for the delivery drone.
+The parser builds 58 questions for the milk frother and 46 for the delivery drone (now `tests_fixtures/delivery_drone.sysml`, no longer an example).
 
 ## Final Report
 
@@ -112,7 +115,7 @@ each, and a reference appendix). The contract is [REPORT_SPEC.md](REPORT_SPEC.md
 role (`sysml_agents/report_templates/`); `report_facts.py` fills them with parser facts, `report_names.py` gives every element a plain
 name (the researcher's `names/<model>.json`, then one cached model call for elements the file misses, then a rule), and
 `report_render.py` renders each template (once, or twice when notes are on) and parses the marked Markdown into the title block, sections and blocks, each with a provenance.
-`report_figures.py` returns the graph data for nine figures in the format the existing views use. By default no model writes any text: a report costs 0 calls with a complete names file, and a missing names file adds one shared plain-name
+`report_figures.py` returns nine figures, each a diagram spec built from the matching Diagrams tab diagram with plain names (the browser draws it with the Diagrams tab renderer). By default no model writes any text: a report costs 0 calls with a complete names file, and a missing names file adds one shared plain-name
 call per model. With the notes switch on (`SYSML_REPORT_NOTES=1`), one model call per role writes a few short notes (a lead, one note per
 section, two or three questions); they are cut to their length limits, restricted to ids the first render named, stripped of `A::B::C` paths,
 filtered for the project manager (counts only), and fact-checked claim by claim on the validator model (2 calls per role).
@@ -137,7 +140,9 @@ only the model endpoints need a network. Built into `sysml_agents/web/` and serv
   names any pillar that was not accepted or is unchecked. The panel stays closed until you open it, and remembers your choice. Open it
   for each agent's two gates, tries and result; click an agent for every attempt and every issue the validator raised. The element,
   relation and per-pillar counts are shown there too.
-* **Final report** (the first tab, open by default): the report for the audience chosen in the top bar, from `POST /api/report`, with a
+* **Tabs** (left to right): Overview, Diagrams, Source and Final report. The app opens on Overview. Diagrams, Source and Overview sit
+  beside the side panel; the Final report takes the whole width.
+* **Final report** (the last tab, set apart because it is the deliverable): the report for the audience chosen in the top bar, from `POST /api/report`, with a
   header that shows the trust block, one section per entry in the report, a table of contents (a side list on wide screens, a "Jump to"
   menu on narrow ones), and the glossary and "About this report" folded at the end. Each audience's report is fetched once, when its tab
   is showing, and kept while you switch audiences or tabs. A failed request shows its message and a Retry button. Model text is italic with
@@ -147,10 +152,14 @@ only the model endpoints need a network. Built into `sysml_agents/web/` and serv
   the Guide or the Quiz.
 * **Overview:** the system of interest, how it operates step by step, findings (each tagged with its source: rule, parser, safety,
   synthesizer or a pillar), key elements, a learning path, a glossary.
-* **Structure:** internal structure (IBD) with nested parts, ports and connections; blocks (BDD); parametrics. Graphs have Fit and zoom buttons.
-* **Requirements:** trace table (satisfied/verified status, filterable) and a trace graph.
-* **Behavior:** operational scenario, state machines with triggers, activity flows, use cases.
-* **Packages:** model tree, imports, suggested reading order.
+* **Diagrams:** the nine SysML diagrams (REQ, UC, ACT, SD, STM, BDD, IBD, PAR, PKG) in Cameo notation: a list grouped by type on the
+  left (a menu above the diagram on narrow screens), one framed diagram on the right. A type the model lacks says "not in this model".
+  The **Requirements table** (trace table, filterable by satisfied and verified status) is an entry under REQ and the **Containment
+  tree** is an entry under PKG. Click an element to open the Inspector; pan, zoom, Fit and PNG and SVG download are on the frame. The
+  last diagram opened is remembered per model, and the Final report's "Open this view" links open the matching diagram. The specs come
+  from the parser with no model call (`diagrams.py`, `GET /api/diagrams/{key}` and `/api/diagrams/{key}/{diagram_id}`); the catalog,
+  spec, notation and known gaps are in [DIAGRAMS.md](DIAGRAMS.md). The layout engine (ELK) is a separate chunk loaded when the tab
+  first opens (the Final report loads it when its first figure is drawn). The Final report figures use the same renderer: a spec with plain names, drawn once into a light and a dark PNG.
 * **Source:** the file, with the selected element's line highlighted.
 * **Inspector:** click anything to see its type, owner, relations, source and each analyst's note. *Explain for <audience>* answers
   inline, under the element, and stays in the Inspector. The Inspector keeps its own history, separate from the Guide's chat.
@@ -212,7 +221,8 @@ keyed by the prompt, so a changed persona gets fresh answers. There is no experi
 
 * The parser handles the SysML v2 **textual** notation for the common constructs (packages, part/port/item/attribute/connection/interface
   defs and usages, requirements with satisfy/verify, constraints and calcs, actions with successions, states with transitions, use
-  cases). Anything else is kept as "other" and listed under parser notes. XMI and JSON exports are not read.
+  cases, messages between lifelines). Anything else is kept as "other" and listed under parser notes. XMI and JSON exports are not read.
+* The Diagrams tab has known gaps (for example no swimlanes, and no shipped model with a sequence diagram): [DIAGRAMS.md](DIAGRAMS.md).
 * Library types (`ScalarValues`, `ISQ`, …) are recognized but not loaded.
 * Files over about 24,000 characters are not sent whole to the agents; they rely on the parsed index and the views instead. The text
   views sent to an agent are cut at 14,000 characters.

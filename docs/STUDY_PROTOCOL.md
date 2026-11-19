@@ -17,12 +17,16 @@ role-specific Final Report (a short summary of paragraphs and figures), views, a
 (PM) and systems engineer (SE).
 
 - **RQ1.** Can an agentic system generate faithful, role-specific explanations of SysML models for the SE, ME and PM roles?
-- **RQ2.** To what extent do role-specific explanations improve comprehension and accuracy on model questions for those roles?
+- **RQ2.** To what extent does adding a role-specific explanation (the Final Report) to the traditional SysML diagrams improve comprehension and accuracy on model questions for those roles?
 
-**Pilot design (fixed).** N = 3, one participant per role. Single group, before and after. Before: the participant
-studies the milk frother model (`examples/milk_frother.sysml`) as a Cameo view. After: the same model in SysML Lens
-with their role's Final Report. This is a feasibility pilot that sets up a counterbalanced study. It supports
-descriptive reporting only (section 10).
+**Pilot design (fixed).** N = 3, one participant per role. Single group, before and after, one tool in both exposures.
+Before (baseline): the participant studies the milk frother model (`examples/milk_frother.sysml`) in the SysML Lens
+**Diagrams tab only**, which draws the nine traditional SysML diagram types in Cameo notation (the frother has eight; it has
+no sequence diagram). The Overview tab and the side panel (Stakeholder guide, Inspector, Quiz) stay closed. After: the same
+Diagrams tab plus the participant's role Final Report. The only difference between the two exposures is the report. This
+is a feasibility pilot that sets up a counterbalanced study. It supports descriptive reporting only (section 10). The
+baseline is the tool's own draw of the traditional notation, not a model made in an external MBSE tool (section 11).
+What the Diagrams tab draws is in [DIAGRAMS.md](DIAGRAMS.md); Appendix A checks that it draws every fact of the file.
 
 **The Final Report the participant sees (version 3, `docs/REPORT_SPEC.md`).** A summary for the reader's role: six
 sections of paragraphs, each with at least one figure, an "Open points and next steps" section, and a reference
@@ -38,8 +42,8 @@ covers perceived effort.
 
 | RQ | Construct | Instrument | When collected | How scored |
 |---|---|---|---|---|
-| RQ2 | Comprehension and accuracy on model questions | Multiple-choice quiz, one set of 10 per role, the same questions after each exposure, section 3 | After the Cameo view and after the SysML Lens exposure | Percent correct; which questions changed from wrong to right or right to wrong; gain = after minus before |
-| RQ2 | Confidence in understanding the model and answering questions about it | Task-specific self-efficacy scale adapted from the New General Self-Efficacy scale, 8 items, section 4 | Before and after the SysML Lens exposure (pre right after quiz A, post right after quiz B) | Mean of 8 items (1 to 5); post minus pre |
+| RQ2 | Comprehension and accuracy on model questions | Multiple-choice quiz, one set of 10 per role, the same questions after each exposure, section 3 | After the diagrams-only exposure and after the diagrams-plus-report exposure | Percent correct; which questions changed from wrong to right or right to wrong; gain = after minus before |
+| RQ2 | Confidence in understanding the model and answering questions about it | Task-specific self-efficacy scale adapted from the New General Self-Efficacy scale, 8 items, section 4 | Before and after the report exposure (pre right after quiz A, post right after quiz B) | Mean of 8 items (1 to 5); post minus pre |
 | Context for RQ2 | Usability of the tool | System Usability Scale, 10 items, section 5 | After, once | SUS score 0 to 100 |
 | Context for RQ2 | Perceived usefulness | One item from the Davis (1989) usefulness scale (PU4), section 6 | After, once | Item level |
 | Context for RQ2 | Willingness to adopt | One study-written item (ITU1), section 6 | After, once | Item level |
@@ -55,10 +59,10 @@ one facilitator (the researcher). Use a timer that the participant can see for t
 | Clock | Min | Step | Collected |
 |---|---|---|---|
 | 0:00 | 4 | 1. Consent and background questions | Consent, background form |
-| 0:04 | 8 | 2. Cameo view, fixed time | Facilitator log |
+| 0:04 | 8 | 2. Diagrams tab only, fixed time | Facilitator log |
 | 0:12 | 8 | 3. Quiz, first time (closed book) | Quiz answers, before |
 | 0:20 | 2 | 4. Self-efficacy, pre | SE pre |
-| 0:22 | 8 | 5. SysML Lens with the role's Final Report, same fixed time | Facilitator log |
+| 0:22 | 8 | 5. Diagrams tab plus the role's Final Report, same fixed time | Facilitator log |
 | 0:30 | 8 | 6. Quiz, second time (closed book) | Quiz answers, after |
 | 0:38 | 2 | 7. Self-efficacy, post | SE post |
 | 0:40 | 3 | 8. SUS | SUS |
@@ -72,9 +76,15 @@ Choose the exposure length in the dry run (8 minutes is the default) and keep it
 
 ### Setup before the participant arrives (not timed)
 
-- Cameo project open on the Cameo view set (Appendix A), saved read-only.
-- SysML Lens running with the milk frother analysis loaded and the participant's role report already generated and
-  opened on the Final Report tab. The Quiz tab and the Guide stay closed (see section 3 and the rules below).
+- SysML Lens running with the milk frother analysis loaded and saved. The app opens on the Overview tab after an analysis,
+  so switch to the **Diagrams** tab before step 2. Use the same browser profile and window size for every participant, and
+  leave the toolbar choices (such as "Hide documentation") at their defaults: they are kept per browser in `localStorage`.
+- Hide the side panel (Stakeholder guide, Inspector, Quiz) with the top bar button "Hide side panel" (shortcut Ctrl+\)
+  before step 2. It stays hidden through steps 2 to 10 and is restored only at step 11 (the debrief), when the Quiz may be
+  opened if the participant asks. The app keeps the choice between visits, so check it on screen at the start of each
+  session.
+- The participant's role report is already generated (section 12) but is not opened until step 5. The Overview, Source and
+  Final report tabs stay unopened in step 2.
 - The survey form open on a separate screen or window from the model, so the participant can answer without the model
   visible.
 - Participant code written on the log (P01, P02, P03). Never write the name on any data sheet.
@@ -83,12 +93,14 @@ Choose the exposure length in the dry run (8 minutes is the default) and keep it
 
 The facilitator must not:
 
-- give hints, point at diagrams, or say where to look or which tab or view to open;
-- explain the model, a SysML symbol, an element name or a Cameo or SysML Lens control;
+- give hints, point at diagrams, or say where to look or which diagram to open (the only tab instructions are the ones
+  written in the step scripts below);
+- explain the model, a SysML symbol, an element name or a SysML Lens control, including the side-panel button;
 - say whether any quiz answer is right or wrong, or react to answers by face, voice or note-taking pace;
 - say how many questions there are of each kind, or what the questions will be about;
 - compare the two tools or say what the participant "should" notice in the second one;
-- leave the Quiz tab or the Guide open during the SysML Lens exposure, or open them before step 11.
+- show the side panel, or open the Quiz tab or the Guide, in either exposure or before step 11. The facilitator uses the
+  side-panel button only before step 2 and at step 11, never while the participant is working.
 
 Standard reply to any question about the model or the tool: "I can't help with that during the exercise. That is on
 purpose, so everyone gets the same experience. Do what you would do if I were not here." Logistics questions (time left,
@@ -120,18 +132,23 @@ background form.
 | B6 | Have you seen a milk frother model before today? | Yes / No |
 | B7 | How do you usually get information out of a model you did not build? | Free text |
 
-### Step 2. Cameo view (8 min)
+### Step 2. Diagrams tab only (8 min)
 
-Say: "This is a model of a countertop milk frother in Cameo. Study it for 8 minutes so that you could answer questions
-about how it is built, how it behaves and what it has to meet. You can open any diagram or table in this project. When
-the time is up I will close it and ask you questions without the model on screen."
+Say: "This is a model of a countertop milk frother, drawn as SysML diagrams. Study it for 8 minutes so that you could
+answer questions about how it is built, how it behaves and what it has to meet. You can open any diagram in the Diagrams
+tab. Please use only the Diagrams tab: do not use the other tabs or the panel on the right. When the time is up I will
+close it and ask you questions without the model on screen."
 
-Start the timer. At 7 minutes say only "One minute left." At 8 minutes say "Time. Please close the model." Log the
-diagrams and tables the participant opened, in order, and the questions asked.
+The Overview tab and the side panel stay closed (the panel is already hidden, see the setup). If the participant opens
+another tab or the panel, say the standard reply, return to the Diagrams tab, and log it. "Any diagram" includes the two
+table entries the Diagrams list adds (the requirements table and the containment tree), which are part of the Diagrams
+tab. Start the timer. At 7 minutes say only "One minute left." At 8 minutes say "Time. Please close the model." Log the
+entries of the Diagrams list the participant opened, in order, and the questions asked. The tool keeps no log of this, so
+the facilitator writes it down as it happens.
 
 ### Step 3. Quiz, first time (closed book, about 8 min)
 
-Hide the Cameo window. Say: "Now I will give you 10 questions about the model you just studied. Pick the one best
+Move the model out of view (switch the screen to the survey window). Say: "Now I will give you 10 questions about the model you just studied. Pick the one best
 answer for each. Please do not look anything up. If you are not sure, give your best guess. I will not tell you which
 answers are right."
 
@@ -142,15 +159,19 @@ Present the quiz for the participant's role from the survey form. Do not say tha
 Say: "Next, please say how much you agree with each statement about this model, as you feel right now." Present the 8
 adapted items (section 4).
 
-### Step 5. SysML Lens with the role's Final Report (8 min)
+### Step 5. Diagrams tab plus the role's Final Report (8 min)
 
-Say: "Now you will see the same model in a different tool. It is called SysML Lens. It has written a report for your
-role, [mechanical engineer / project manager / systems engineer]. Study the model for 8 minutes using the report and the
-diagram tabs, with the same goal as before: so that you could answer questions about how it is built, how it behaves and
-what it has to meet. When the time is up I will close it and ask you some questions."
+Say: "Now you will see the same model again, in the same tool, with one addition. The tool has written a report for your
+role, [mechanical engineer / project manager / systems engineer]. It is in the Final report tab. Study the model for 8
+minutes using the report and the Diagrams tab, with the same goal as before: so that you could answer questions about how
+it is built, how it behaves and what it has to meet. Please do not use the other tabs or the panel on the right. When the
+time is up I will close it and ask you some questions."
 
-Start the timer on the Final Report tab. Use the same time warnings as step 2. Log the tabs opened, in order, and the
-questions asked. If the participant opens the Guide or Quiz, say the standard reply, close it, and log it.
+The side panel stays hidden, so the two exposures differ only in the report. Start the timer on the Final Report tab. Use
+the same time warnings as step 2. Log the tabs opened and the entries of the Diagrams list opened, in order, and the
+questions asked (again by hand). If the participant opens the Overview or Source tab, the Guide or the Quiz, say the
+standard reply, close it, and log it. The "Open in Inspector" buttons in the report tables need the side panel, so they do
+nothing visible while it is hidden; do not explain this.
 
 ### Step 6. Quiz, second time (closed book, about 8 min)
 
@@ -165,7 +186,7 @@ Say: "Please rate the same statements again, as you feel right now." Present the
 
 ### Step 8. SUS (3 min)
 
-Say: "By SysML Lens I mean the report and the views you just used. Please answer quickly with your first reaction." Present
+Say: "By SysML Lens I mean the tool you used in both parts, the diagrams and the report. Please answer quickly with your first reaction." Present
 the 10 SUS items (section 5).
 
 ### Step 9. Likert items (2 min, 5 min allowed)
@@ -181,8 +202,9 @@ it, or correct a misunderstanding. Allowed prompts: "Can you say more?" and "Can
 ### Step 11. Debrief (2 min)
 
 Say: "Thank you. The purpose was to see whether a report written for your role helps people understand a model like this.
-Both tools showed the same model. You may now ask me anything about the model, and if you like I can show you the quiz
-answers." Only now may the Quiz tab be opened, and only if the participant asks. Ask: "Which figures in the report
+Both parts showed the same model in the same tool; the second one added the report. You may now ask me anything about the
+model, and if you like I can show you the quiz answers." Only now may the side panel be shown again and the Quiz tab
+opened, and only if the participant asks. Ask: "Which figures in the report
 helped you, and which did not?" and "Was any question unclear or confusing?" and "Is there anything you want to add or
 take back?" Ask the participant not to describe the exercise to
 people who may take part. Thank them.
@@ -244,7 +266,7 @@ Read from `sysml_agents/evalset.py` when this protocol was written. Item fields:
 
 ### How the quiz is drawn
 
-Each role has one quiz of 10 questions, asked after the Cameo view and again after SysML Lens. The questions are the
+Each role has one quiz of 10 questions, asked after the diagrams-only exposure and again after the diagrams-plus-report exposure. The questions are the
 same, so the change on each question can be read directly: list the questions a participant got wrong at first and right
 the second time, and the reverse. The price is that a participant who has seen the questions once can look for their
 answers during the second exposure and may remember them. Section 11 states this. Quiz scores are not comparable across
@@ -281,7 +303,7 @@ has two such mass questions. Fixing option generation is a change to `evalset.py
 ### Delivery
 
 The quiz is one survey page per role, used twice (two copies of the form, the second with shuffled order, so each time is a separate submission). One question per screen or one page. No feedback after an
-answer, no score shown, no way to see the key. Closed book: the participant cannot see the Cameo view, the report or the
+answer, no score shown, no way to see the key. Closed book: the participant cannot see the diagrams, the report or the
 file while answering. (An open-book quiz would measure lookup, not comprehension.) Chance level is 25% with four options.
 There is no negative marking.
 
@@ -493,8 +515,8 @@ the page describes data from over 5000 users across 500 evaluations). Use 68 onl
 commercial products, not a research prototype, and with N = 3 no comparison to the average is a test. A SUS score is not a
 percentage.
 
-Note on scope. In this pilot the participant used the report and the diagram tabs, not the Guide or the Quiz, so SUS
-describes that part of the tool.
+Note on scope. In this pilot the participant used the Diagrams tab and the report, not the Guide, the Quiz or the side panel.
+SUS is asked once, after both exposures, so it describes the Diagrams tab and the report together and cannot separate them.
 
 ## 6. Likert items after the exposure
 
@@ -509,7 +531,7 @@ come earlier.
 | 3 | TR3 | Trust | I feel safe that when I rely on SysML Lens I will get the right answers. |
 | 4 | ES2 | Explanation satisfaction | This explanation of how the milk frother works is satisfying. |
 | 5 | SF1 | Role fit (RQ1) | The report covered what my role needs to know about this model. |
-| 6 | SF3 | Effort ("less overwhelming") | Reading the report took less effort than studying the Cameo view. |
+| 6 | SF3 | Effort ("less overwhelming") | Reading the report took less effort than studying the diagrams alone. |
 
 Why these six: each is the most direct single statement of its construct. Effectiveness is not asked here because the quiz
 and the self-efficacy items measure it directly. Perceived understanding (ES1) is left out because it repeats the
@@ -623,7 +645,7 @@ perceived effort.
 |---|---|
 | SF1 | The report covered what my role needs to know about this model. |
 | SF2 | I could tell where each statement in the report came from. |
-| SF3 | Reading the report took less effort than studying the Cameo view. |
+| SF3 | Reading the report took less effort than studying the diagrams alone. |
 
 ### Order of presentation and count
 
@@ -641,7 +663,7 @@ Ask in this order and record the answer word for word. Do not prompt beyond "Can
 | O4 | Was there any statement in the report that you doubted? What made you doubt it? |
 | O5 | What would you still check with the systems engineer before relying on it? (If you are the systems engineer: what would you still check in the model itself?) |
 | O6 | Under what conditions would you use a report like this at work? Under what conditions would you not? |
-| O7 | How did the Cameo view compare with the report for answering the questions? |
+| O7 | How did studying the diagrams alone compare with studying them together with the report, for answering the questions? |
 | O8 | If you could change one thing first, what would it be? |
 
 ## 8. RQ1 measures that need no participants
@@ -769,8 +791,8 @@ apart from the data. Do not link the code to the name in any file the analysis u
 | session_date | `session_log.csv` | YYYY-MM-DD |
 | B1 to B7 background answers | `background.csv` | B2 number; B3 to B6 coded choice; B7 text |
 | exposure length (min), start and end clock times for steps 2 and 5 | `session_log.csv` | numbers and HH:MM:SS |
-| diagrams or tables opened, in order (Cameo) | `session_log.csv` | semicolon list |
-| tabs opened, in order (SysML Lens) | `session_log.csv` | semicolon list |
+| entries of the Diagrams list opened, in order, steps 2 and 5 (logged by hand; the tool keeps no log) | `session_log.csv` | semicolon list, one per step |
+| tabs opened, in order (step 5; step 2 should show only Diagrams) | `session_log.csv` | semicolon list |
 | questions the participant asked, deviations, faults, pauses | `session_log.csv` | free text, one row per event with clock time |
 | quiz seed | `final_quiz.json` | seed, SHA-256 of model file and `evalset.py` |
 | quiz before and after: item id, kind, role_relevant, chosen option key, correct (0 or 1) | `quiz_responses.csv` | one row per participant, set and item; item id text; kind text; 0 or 1 |
@@ -830,14 +852,15 @@ State these in every report of the pilot.
    for this study, with unknown reliability. Pre and post use identical items, so the change is interpretable only as a
    change on these items.
 5. **A simple model may put the "before" quiz near ceiling.** If the first quiz is near ceiling there is no room to show a gain.
+   The baseline diagrams draw every fact of the file (Appendix A), so every quiz answer is on screen in the first exposure.
 6. **The same questions are asked twice.** The second score includes practice, memory of the questions and any targeted search
    for their answers during the SysML Lens exposure, as well as understanding the tool gave. The debrief question in step 6
    records whether the participant looked for answers. With 10 questions one item moves the score by 10 points.
 7. **Quiz content overlaps report content.** The quiz questions, the report text and the report figures are all built from the
    same parser facts, so a report that states a fact will help with the question about it. This tests whether the participant took in
    what the report says, not whether they can reason about the model beyond it.
-8. **The tool is only partly used.** The Guide and Quiz are closed during the exposure, so SUS and the attitude items
-   describe the report and views only.
+8. **The tool is only partly used.** The Guide, Quiz and Inspector (the side panel) and the Overview tab are closed in both
+   exposures, so SUS and the attitude items describe the Diagrams tab and the report only, and cannot separate the two.
 9. **Short exposure.** Eight minutes is a short time, and trust is read as first-impression trust.
 10. **Demand characteristics.** The researcher built the tool and runs the session, so participants may rate it kindly.
     Say the aim is to find problems, keep the script neutral, and read the SUS and trust results with that in mind.
@@ -849,8 +872,19 @@ State these in every report of the pilot.
 14. **The report is a summary.** Some quiz facts are in a figure, in the reference appendix, or only in the other SysML Lens
     tabs (see "Quiz fit with the version 2 report" in section 3). A wrong answer after the exposure may mean the
     participant did not open that part, not that the report failed to explain it.
+15. **No independent baseline tool.** Both exposures use the same renderer. The baseline is the tool's own draw of the
+    traditional SysML notation, by design, not a model made in an external MBSE tool such as Cameo or CATIA Magic. The pilot
+    cannot say how the report compares with a professional modeling tool, and a gain cannot be credited to the report
+    over a tool the participant may know. A hand-built reference model for the advisor, and a possible external baseline
+    for a follow-up study, are described in [CATIA_BUILD_GUIDE.md](CATIA_BUILD_GUIDE.md); that model is not part of this
+    pilot.
+16. **The report shares the baseline's drawing code.** The report figures are diagram specs drawn by the same renderer as
+    the Diagrams tab ([REPORT_SPEC.md](REPORT_SPEC.md) section 6). What the report adds is the paragraphs, plain names, the
+    role's order and emphasis, and the appendix tables; some figures repeat what the participant can already open in the
+    baseline.
 
-**What the follow-up study should change:** use two models, counterbalanced, so that each participant sees one model in
+**What the follow-up study should change:** add an external MBSE tool as the baseline (the model in
+[CATIA_BUILD_GUIDE.md](CATIA_BUILD_GUIDE.md), or an advisor-approved equivalent) so the comparison is not tool against itself; use two models, counterbalanced, so that each participant sees one model in
 each condition and the model order is balanced across participants; use a larger N with enough people per role to look at
 within-role patterns; add a comparison condition (for example the same tool with a generic, non-role report) so that the
 role-specific part can be isolated; use two calibrated, counterbalanced quiz sets (`make_quiz_sets.py` draws matched pairs); add questions that need
@@ -870,13 +904,17 @@ Tick each before the first participant.
 - [ ] One participant recruited for each role (ME, PM, SE), none who have seen the milk frother model. Recruit the SE
       expert for 8e separately; that person is not a participant.
 
-**Cameo model**
+**Baseline diagrams**
 
-- [ ] The Cameo model shows the same content as `examples/milk_frother.sysml`. Fill in Appendix A and tick every row.
-- [ ] The Cameo model contains nothing the file does not contain (no mass, cost or other attributes) and omits nothing the
-      file contains.
-- [ ] The Cameo view set (diagrams and tables the participant may open) is fixed, is the same for every participant, and
-      is saved read-only.
+- [ ] The Diagrams tab shows every fact of `examples/milk_frother.sysml`. Fill in the "Checked" column of Appendix A by
+      looking at the screen and tick every row. `test_every_file_fact_is_drawn` automates part of this; a person must still look.
+- [ ] The Diagrams tab shows nothing the file does not contain (no mass, cost or other attributes).
+- [ ] The diagram set is fixed and the same for every participant: the nine type slots of the Diagrams list, eight filled for the
+      frother (no sequence diagram), two Behavior and Structure BDDs, two IBDs, plus the requirements table and the
+      containment tree entries. Re-list it with `list_diagrams` before the first session and note any change.
+- [ ] The Overview tab and the side panel (Stakeholder guide, Inspector, Quiz) are closed in the baseline: the side panel is
+      hidden with the "Hide side panel" button (Ctrl+\), the app is on the Diagrams tab, and the facilitator knows the
+      script tells the participant not to use other tabs or the panel.
 
 **SysML Lens and reports**
 
@@ -885,7 +923,9 @@ Tick each before the first participant.
       Open each role report once and confirm it renders (paragraphs, figures, appendix), exports, and matches the role.
 - [ ] No model call can happen during a session: do not use the Guide, the Quiz "Explain in more detail" button, or any
       action that triggers a new analysis. If the server runs on hosted models, confirm the analysis is cached.
-- [ ] The Quiz tab and the Guide are closed at the start of step 5 and stay closed until the debrief.
+- [ ] The side panel is hidden before step 2, the Quiz tab and the Guide are closed throughout, and the side panel is shown
+      again only at the debrief.
+- [ ] The facilitator log has a column for the Diagrams list entries opened in each exposure (the tool does not record them).
 
 **Quiz sets and forms**
 
@@ -925,37 +965,58 @@ Licenses and permissions found: SUS is freely available with acknowledgement of 
 sources opened. That is not the same as permission. Check the publisher's or authors' terms before publishing the adapted
 items.
 
-## Appendix A. Cameo equivalence table
+## Appendix A. Equivalence check: the diagrams against the file
 
-Fill in one row per element class. The names and counts in the middle columns are from `examples/milk_frother.sysml`
-at the time of writing; re-check them against the file. "Present in Cameo" must be yes for every row, and the Cameo model
-must not add anything.
+The baseline is the SysML Lens Diagrams tab, so this appendix checks that **the diagrams show everything the file says and
+nothing it does not**. One row per element class. "In the file" is from `examples/milk_frother.sysml` and was re-read
+against it on 2026-11-18. "Drawn in" names the diagram (the Diagrams list id, see [DIAGRAMS.md](DIAGRAMS.md)) and the
+compartment or shape; it was taken from that file and from listing the specs with `sysml_agents.diagrams.list_diagrams` and
+`build_diagram` on the frother on 2026-11-18 (the ids below are the ones that run printed). The researcher fills in
+"Checked (Y/N)" by looking at the screen, for both light and dark theme if both are used in the sessions.
 
-| Element class | In the file | Present in Cameo (Y/N) | Shown in (diagram or table) |
+`test_every_file_fact_is_drawn` (in `test_sysml_agents.py`) automates part of this: it fails when a parser element, a documentation
+text, a typed attribute, a value, a port direction, a requirement constraint, an expression or a relation appears in no spec.
+It reads names and strings from the specs, so it cannot say that a drawing is readable, that a label is not hidden under a
+shape, or that it fits on the screen the participant uses. A human must look at every row. Short ids: REQ `req:MilkFrotherModel::Requirements`,
+UC `uc:MilkFrotherModel::Behavior`, ACT `act:MilkFrotherModel::Behavior::Froth`, STM `stm:MilkFrotherModel::Behavior::FrotherStates`,
+BDD-S `bdd:MilkFrotherModel::Structure`, BDD-B `bdd:MilkFrotherModel::Behavior`, IBD-M `ibd:MilkFrotherModel::Structure::MilkFrother`,
+IBD-P `ibd:MilkFrotherModel::Structure::PowerBase`, PAR `par:MilkFrotherModel::Parametrics::frotherAnalysis`, PKG `pkg:model`.
+
+| Element class | In the file | Drawn in | Checked (Y/N) |
 |---|---|---|---|
-| Part definitions | PowerBase, Controller, Jug, MagneticWhisk, Lid, MilkFrother, User | | |
-| Part usages | MilkFrother: base, jug, whisk, lid. PowerBase: controller. Parametrics: frotherAnalysis (typed by MilkFrother) | | |
-| Port definitions | PowerPort (in voltage), TorquePort (out torque), HeatPort (out heatFlow) | | |
-| Ports on parts | PowerBase: mainsIn (PowerPort), coilOut (HeatPort), driveOut (TorquePort). Jug: heatIn (conjugate of HeatPort). MagneticWhisk: driveIn (conjugate of TorquePort) | | |
-| Item definition | Milk (volume, temperature) | | |
-| Connections | Interface `heating`: base.coilOut to jug.heatIn. Connection: base.driveOut to whisk.driveIn | | |
-| Flow | Milk from jug to whisk | | |
-| Unconnected port | mainsIn is connected to nothing | | |
-| Attributes with values | Jug.capacity = 0.3 | | |
-| Attributes without values | Controller.targetTemp; MagneticWhisk.rpm; MilkFrother.foamRatio, cycleTime, surfaceTemp | | |
-| Requirement definitions and values | FrothQualityReq (minVolumeRatio = 2.0, constraint foamRatio >= minVolumeRatio), CycleTimeReq (maxCycleTime = 120.0), SurfaceTempReq (maxSurfaceTemp = 45.0), CleanabilityReq (no value) | | |
-| Requirement usages | frothQuality, cycleTime, surfaceTemp, cleanability | | |
-| Satisfy relations | frothQuality by MilkFrother; cycleTime by MilkFrother; surfaceTemp by Lid; cleanability: none | | |
-| Verification | FrothTest verifies frothQuality; no verification for cycleTime, surfaceTemp, cleanability | | |
-| States | off, heating, frothing, cooldown (entry goes to off) | | |
-| Transitions and triggers | off to heating on StartPressed; heating to frothing on TempReached; frothing to cooldown on CycleDone; cooldown to off (no trigger); heating to off on OverTemp | | |
-| Use cases | MakeFrothedMilk, CleanFrother (subject MilkFrother, actor User) | | |
-| Activity | Froth: fillJug, then selectMode, then heatAndSpin, then serve | | |
-| Parametrics | Constraint HeatingEnergy (power * time == mass * 3900 * deltaT); calc FoamRatio (1 + 0.0004 * rpm * time / 60); frotherAnalysis binds foam.ratio to foamRatio | | |
-| Documentation text | The doc comment on each definition | | |
-| Absent on purpose | No mass, cost, service life or operating voltage on any element | | |
+| Packages | MilkFrotherModel with Requirements, Structure, Parametrics, Behavior, Traceability | PKG: folder-tab packages nested by containment | |
+| Part definitions | PowerBase, Controller, Jug, MagneticWhisk, Lid, MilkFrother (package Structure); User (package Behavior) | BDD-S: six blocks, stereotype part def. BDD-B: User. PKG: `part def (6)` in Structure, `part def (1)` in Behavior | |
+| Part usages | MilkFrother: base, jug, whisk, lid. PowerBase: controller. Parametrics: frotherAnalysis (typed by MilkFrother) | BDD-S: `parts` compartment of MilkFrother (`base : PowerBase` and so on) and of PowerBase (`controller : Controller`), plus composition arrows labelled with the part name. IBD-M: parts base, jug, whisk, lid. IBD-P: part controller. PAR: frame `frotherAnalysis : MilkFrother`. PKG: `part (1)` in Parametrics | |
+| Port definitions | PowerPort (in voltage), TorquePort (out torque), HeatPort (out heatFlow) | BDD-S: blocks with stereotype port def; `values` compartment `in voltage : Real`, `out torque : Real`, `out heatFlow : Real`. PKG: `port def (3)` | |
+| Ports on parts, with type and direction | PowerBase: mainsIn (PowerPort), coilOut (HeatPort), driveOut (TorquePort). Jug: heatIn (conjugate of HeatPort, `~HeatPort`). MagneticWhisk: driveIn (conjugate of TorquePort). No port has a written direction; each takes it from its port definition (conjugation flips it) | BDD-S: `ports` compartment `in mainsIn : PowerPort`, `out coilOut : HeatPort`, `out driveOut : TorquePort`; Jug `in heatIn : ~HeatPort`; MagneticWhisk `in driveIn : ~TorquePort`. IBD-M: port squares on base, jug and whisk, hollow with an arrow for jug.heatIn and whisk.driveIn (conjugated), and the same `ports` compartments. IBD-P: ports on the frame labelled `mainsIn : PowerPort`, `coilOut : HeatPort`, `driveOut : TorquePort` | |
+| Item definition | Milk (volume : Real, temperature : Real) | BDD-S: block, stereotype item def, `values` compartment `volume : Real`, `temperature : Real`. PKG: `item def (1)` | |
+| Connections | Interface `heating`: base.coilOut to jug.heatIn. Connection: base.driveOut to whisk.driveIn | IBD-M: two connectors between port squares, the first labelled `heating`, the second unlabelled | |
+| Flow | `flow of Milk from jug to whisk` | IBD-M: item flow arrow from jug to whisk labelled `Milk` | |
+| Unconnected port | mainsIn (PowerBase) is connected to nothing | IBD-M: base.mainsIn has no connector. IBD-P: mainsIn on the frame has no connector | |
+| Attributes with values | Jug.capacity = 0.3 (typed Real) | BDD-S: Jug `values` compartment `capacity : Real = 0.3`. IBD-M: jug `values` compartment, same text | |
+| Attributes without values | Controller.targetTemp; MagneticWhisk.rpm; MilkFrother.foamRatio, cycleTime, surfaceTemp (all Real) | BDD-S: `values` compartments (`targetTemp : Real`, `rpm : Real`, and `foamRatio : Real`, `cycleTime : Real`, `surfaceTemp : Real` on MilkFrother). IBD-P: controller `targetTemp : Real`. IBD-M: whisk `rpm : Real`. PAR: value property `foamRatio` | |
+| Requirement definitions, values and subject | FrothQualityReq (minVolumeRatio : Real = 2.0), CycleTimeReq (maxCycleTime : Real = 120.0), SurfaceTempReq (maxSurfaceTemp : Real = 45.0), CleanabilityReq (no attribute). Each has `subject frother : MilkFrother` | REQ: the definition is shown through its usage box, `name : Definition` in the header (for example `frothQuality : FrothQualityReq`), with `attributes` compartment (`minVolumeRatio : Real = 2.0` and so on) and `subject` compartment `frother : MilkFrother`. PKG: `requirement def (4)` lists the four names | |
+| Requirement constraint | `require constraint { frother.foamRatio >= minVolumeRatio }` on FrothQualityReq | REQ: frothQuality box, `constraints` compartment `frother.foamRatio >= minVolumeRatio` | |
+| Requirement usages | frothQuality, cycleTime, surfaceTemp, cleanability | REQ: four requirement boxes. PKG: `requirement (4)` | |
+| Documentation text | `doc` on: the model MilkFrotherModel; packages Requirements, Structure, Parametrics, Behavior; requirement definitions FrothQualityReq, CycleTimeReq, SurfaceTempReq, CleanabilityReq; part definitions PowerBase, Controller, Jug, MagneticWhisk, Lid, MilkFrother; use case MakeFrothedMilk; verification FrothTest. No `doc` on Traceability, User, CleanFrother, HeatingEnergy, FoamRatio, Froth, FrotherStates, the port definitions or Milk | PKG: `documentation` compartment on MilkFrotherModel and the four packages with a doc. BDD-S: `documentation` compartment on PowerBase, Controller, Jug, MagneticWhisk, Lid, MilkFrother. REQ: the requirement definitions' doc is the statement text in each requirement box; Lid, MilkFrother and FrothTest boxes carry `documentation`. UC: MakeFrothedMilk ellipse. Check that no doc appears where the file has none | |
+| Requirement statements | The `doc` of each requirement definition (for example "Milk shall be frothed to at least double its volume.") | REQ: the text under each requirement box header | |
+| Satisfy relations | frothQuality by MilkFrother; cycleTime by MilkFrother; surfaceTemp by Lid; cleanability: none | REQ: dashed satisfy arrows MilkFrother to frothQuality, MilkFrother to cycleTime, Lid to surfaceTemp; no arrow into cleanability. PKG: `relations` compartment of Traceability: `satisfy frothQuality by MilkFrother`, `satisfy cycleTime by MilkFrother`, `satisfy surfaceTemp by Lid` | |
+| Verification | FrothTest (verification def) verifies frothQuality through its objective; no verification for cycleTime, surfaceTemp, cleanability | REQ: FrothTest box (stereotype verification def, `documentation`, `objective` compartment `verify frothQuality`) and a dashed verify arrow to frothQuality; no verify arrow into the other three. PKG: `verification def (1)` and the relation `verify frothQuality by FrothTest` | |
+| States | off, heating, frothing, cooldown (entry goes to off) | STM: four rounded states, filled initial node into off. PKG: `state def (1)` | |
+| Transitions and triggers | off to heating on StartPressed; heating to frothing on TempReached; frothing to cooldown on CycleDone; cooldown to off (no trigger); heating to off on OverTemp | STM: six arrows (initial to off, plus the five transitions), labelled with the trigger where there is one; cooldown to off has no label | |
+| Event attribute definitions | StartPressed, TempReached, CycleDone, OverTemp (attribute def, no features) | BDD-B: four blocks, stereotype attribute def. PKG: `attribute def (4)`. STM: their names are the transition labels | |
+| Use cases | MakeFrothedMilk, CleanFrother; subject `frother : MilkFrother`; actor `user : User` | UC: subject boundary `frother : MilkFrother` holding two ellipses, stick figure `user : User`, two association lines. PKG: `use case def (2)` | |
+| Activity | Froth: fillJug, then selectMode, then heatAndSpin, then serve | ACT: four rounded actions and three succession arrows, top to bottom (no start or done node, because the file has none). PKG: `action def (1)` | |
+| Constraint definition | HeatingEnergy (in power, time, mass, deltaT : Real; `power * time == mass * 3900 * deltaT`) | PAR: constraint block heatBalance with the expression and four input parameters `power : Real`, `time : Real`, `mass : Real`, `deltaT : Real`. PKG: `constraint def (1)` | |
+| Calc definition | FoamRatio (in rpm, time : Real; return ratio : Real = 1 + 0.0004 * rpm * time / 60) | PAR: calc block foam with `ratio = 1 + 0.0004 * rpm * time / 60`, inputs `rpm : Real`, `time : Real`, output `ratio : Real`. PKG: `calc def (1)` | |
+| Constraint and calc usages, binding | In frotherAnalysis: `constraint heatBalance : HeatingEnergy`, `calc foam : FoamRatio`, `bind foam.ratio = foamRatio` | PAR: blocks heatBalance and foam, value property foamRatio, binding line from ratio to foamRatio. heatBalance is bound to nothing, as in the file | |
+| Imports | `private import ScalarValues::*;` and `private import ISQ::*;` in MilkFrotherModel | PKG: two external packages ScalarValues and ISQ (drawn by name only) with dashed import arrows from MilkFrotherModel. The type `Real` appears only in typed labels | |
+| Absent on purpose | No mass, cost, service life or operating-voltage attribute on any part, and no sequence diagram content. `mass` exists only as a parameter of HeatingEnergy; `voltage` only as a feature of PowerPort, with no value | Every diagram: nothing of these appears as a part attribute or a value. The Sequence entry of the Diagrams list is greyed with "not in this model" | |
+| Diagram list entries | 8 of 9 types filled (no SD); BDD has two diagrams, IBD two; the app adds a requirements table and a containment tree | Diagrams list: REQ, UC, ACT, SD (greyed), STM, BDD x2, IBD x2, PAR, PKG, plus the two table entries | |
 
-Quiz questions are built from exactly these facts, so a missing or extra element in Cameo changes the "before" score.
+A quiz question is built from the file by the parser, never from a model of it. If a fact a question asks about is not on screen in the baseline, the
+"before" score would measure a gap in the drawing, not the baseline. Tick every row before the first session, and if a row fails, fix the
+drawing (a code change, outside this protocol) or drop the question that depends on it and redraw the quiz (section 3).
 
 ## Appendix B. Script to draw and freeze the quiz (no model call)
 

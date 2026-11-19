@@ -3,7 +3,7 @@
 SysML Lens explains a SysML v2 model to the person who has to use it. You upload a textual `.sysml` file. A parser reads it
 without any model. Four pillar agents (requirements, structure, behavior, packages) analyze it in parallel on VT ARC-hosted
 LLMs, an independent validator checks their claims against the file, and a synthesizer collects what passed. A React GUI then
-shows the model and explains it to a mechanical engineer, a project manager or a systems engineer.
+shows the model as the nine traditional SysML diagrams and explains it to a mechanical engineer, a project manager or a systems engineer.
 This is a PhD research prototype (Virginia Tech, Cognitive Engineering).
 
 ## Problem and research questions
@@ -25,7 +25,7 @@ python run_sysml.py check         # must print "endpoint OK" and list models
 python run_sysml.py serve         # open http://127.0.0.1:8080
 ```
 
-A first analysis takes 1 to 3 minutes; the same file opens instantly next time. The two example models are in `examples/`.
+A first analysis takes 1 to 3 minutes; the same file opens instantly next time. The example models are in `examples/`: `Fischertechnik.sysml`, `lawnmowerPackage.sysml` and `milk_frother.sysml`. Test-only models are in `tests_fixtures/`.
 
 **Without a key:** `python run_sysml.py serve --mock` runs everything on an offline fake model. The fake Behavior agent fails the
 automatic check once and the fake validator rejects Packages once, so you can watch both kinds of selective redo.
@@ -76,12 +76,14 @@ python test_sysml_agents.py                                    # offline tests
 |---|---|
 | [CLAUDE.md](CLAUDE.md) | rules and a module map for any AI session in this repo |
 | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | pipeline, the two validation gates, the research behind each design choice, the GUI, personas, limits |
+| [docs/DIAGRAMS.md](docs/DIAGRAMS.md) | the nine SysML diagrams: catalog and ids, spec shape, notation per type, what each example shows, known gaps |
 | [docs/ARC_SETUP.md](docs/ARC_SETUP.md) | hosted ARC API, self-hosted vLLM under `ai4mbse`, cluster job reminders |
 | [docs/STATUS.md](docs/STATUS.md) | current state, open to-dos, planned next, evaluation numbers, changelog |
 | [docs/TASK_WALKTHROUGHS.md](docs/TASK_WALKTHROUGHS.md) | three role-based task scripts, observation sheet, interface audit |
 | [docs/STUDY_PROTOCOL.md](docs/STUDY_PROTOCOL.md) | the pilot study for RQ2 |
+| [docs/CATIA_BUILD_GUIDE.md](docs/CATIA_BUILD_GUIDE.md) | how to rebuild the milk frother by hand in CATIA Magic (Cameo) 2024x as a reference model and possible external baseline (not part of the pilot) |
 | [docs/REPORT_SPEC.md](docs/REPORT_SPEC.md) | the per-role Final Report format (version 3: no model-written text by default, title block, Word export; backend built, UI in progress), with the facts, the template language and a rendered milk frother sample |
 | [docs/ARTIFACT_EVIDENCE.md](docs/ARTIFACT_EVIDENCE.md) | the documents each role relies on, with sources: the evidence behind the report sections |
 | [docs/PRESENTATION_MATERIALS.md](docs/PRESENTATION_MATERIALS.md) | slide notes (a dated snapshot) |
-| [sysml_agents/web_src/README.md](sysml_agents/web_src/README.md) | UI development commands and tokens |
+| [sysml_agents/web_src/README.md](sysml_agents/web_src/README.md) | UI development commands, tokens, the diagram renderer and how to add a shape or type |
 | [README_ARC.md](README_ARC.md) | the template's study runs on ARC (the design-fixation study); not part of SysML Lens |

@@ -40,7 +40,8 @@ KEYWORDS = sorted([
     "assert constraint", "assume constraint", "require constraint",
     "assert", "assume", "require",
     "exhibit state", "exhibit", "perform action", "perform",
-    "include use case", "include",
+    "include use case", "include", "extend use case", "extend",
+    "event occurrence",
     "satisfy requirement", "satisfy", "verify requirement", "verify",
     "entry action", "exit action", "do action", "entry", "exit", "do",
     "transition", "succession flow", "succession", "flow", "first", "then",
@@ -57,19 +58,26 @@ USAGE_KIND = {
     "require constraint": "constraint", "assert": "constraint", "assume": "constraint",
     "require": "constraint", "exhibit state": "state", "exhibit": "state",
     "perform action": "action", "perform": "action", "include use case": "use case",
-    "include": "use case", "entry action": "action", "exit action": "action",
+    "include": "use case", "extend use case": "use case", "extend": "use case",
+    "event occurrence": "event", "entry action": "action", "exit action": "action",
     "do action": "action", "entry": "action", "exit": "action", "do": "action",
     "library package": "package", "succession flow": "flow", "message": "flow",
 }
 
 PILLARS = ("requirements", "structure", "behavior", "packages")
 
+CONTROL_KIND = {"decide": "decision", "merge": "merge", "fork": "fork", "join": "join"}
+# scopes in which `start` and `done` mean the standard start and done nodes of an action
+ACTION_SCOPES = {"action def", "action", "use case def", "use case", "case def", "case",
+                 "analysis def", "analysis", "verification def", "verification"}
+
 REQ_KINDS = {"requirement def", "requirement", "concern def", "concern",
              "verification def", "verification", "subject", "stakeholder",
              "objective", "frame"}
 BEH_KINDS = {"action def", "action", "state def", "state", "use case def",
              "use case", "actor", "transition", "succession", "message",
-             "occurrence def", "occurrence", "case def", "case"}
+             "occurrence def", "occurrence", "case def", "case", "event",
+             "decision", "merge", "fork", "join", "done"}
 PKG_KINDS = {"package", "view def", "view", "viewpoint def", "viewpoint",
              "metadata def", "rendering def", "rendering", "comment", "alias",
              "dependency"}
@@ -104,6 +112,7 @@ class Element:
     direction: str | None = None     # in / out / inout
     conjugated: bool = False         # port typed by ~PortDef
     doc: str = ""
+    short: str | None = None         # `<'REQ-1'>` short name
     modifiers: list = field(default_factory=list)
     pillar: str = "structure"
     children: list = field(default_factory=list)
@@ -117,8 +126,11 @@ class Relation:
     line: int
     resolved: bool = True
     label: str = ""
-    src_part: str | None = None      # connect/flow/bind: usage the end path enters
-    dst_part: str | None = None
+    src_part: str | None = None      # connect/flow/bind/message: the part that owns the end (port or event) when the
+    dst_part: str | None = None      # end path names it (`a.b.p` gives `a.b`); None when the end is a part itself
+    effect: str = ""                 # transition: the `do` effect (`do action x` gives `x`)
+    order: int = 0                   # message: position among the messages of its scope, in source order
+    scope: str | None = None         # the element whose body holds the statement (for connect: the assembly)
 
 
 @dataclass
@@ -185,7 +197,7 @@ class ModelIndex:
 
 def _scan(text: str):
     """Yield ("open", header, line) / ("stmt", text, line) / ("close", "", line)
-    / ("doc", body, line). Strings and comments are respected."""
+    / ("doc", body, line) / ("comment", body, line). Strings and comments are respected."""
     i, n, line = 0, len(text), 1
     buf, buf_line = [], 1
     while i < n:
@@ -201,10 +213,14 @@ def _scan(text: str):
             j = n if j < 0 else j
             body = text[i + 2:j]
             head = "".join(buf).strip()
-            if re.fullmatch(r"(doc|comment)(\s+\S+)?(\s+about\s+.*)?", head or "x", re.S) or head == "":
-                yield ("doc", _clean_doc(body), buf_line if head else line)
-                if head:
-                    buf = []
+            if head == "":                               # a bare block comment is a comment, not the owner's doc
+                yield ("comment", _clean_doc(body), line)
+            elif re.fullmatch(r"doc(\s+\S+)?(\s+about\s+.*)?", head, re.S):
+                yield ("doc", _clean_doc(body), buf_line)
+                buf = []
+            elif re.fullmatch(r"comment(\s+\S+)?(\s+about\s+.*)?", head, re.S):
+                yield ("comment", _clean_doc(body), buf_line)
+                buf = []
             line += body.count("\n")
             i = j + 2
             continue
@@ -267,12 +283,15 @@ def _keyword_at(s: str):
 def _parse_decl(rest: str) -> dict:
     """Parse `<short> name [mult] : T :> S :>> R = v` (any part optional)."""
     d = {"name": None, "type": None, "supers": [], "redefines": None,
-         "multiplicity": None, "value": None, "conjugated": False}
+         "multiplicity": None, "value": None, "conjugated": False, "short": None}
     s = rest.strip()
     if re.search(r":\s*~", s):
         d["conjugated"] = True
         s = re.sub(r":\s*~", ": ", s)
-    s = re.sub(r"^<[^>]*>\s*", "", s)                    # short name
+    sm = re.match(r"<\s*'?([^>']*)'?\s*>\s*", s)                # short name
+    if sm:
+        d["short"] = sm.group(1).strip()
+        s = s[sm.end():]
     m = re.match(rf"({IDENT})", s)
     if m and m.group(1) not in ("defined", "specializes", "subsets", "redefines",
                                 "by", "to", "from", "of", "about", "connect"):
@@ -311,6 +330,9 @@ class _Builder:
         self.stack: list[str | None] = [None]    # element ids (None = anonymous scope)
         self.anon = 0
         self.last_in_scope: dict = {}            # scope -> last action/state id (for `then`)
+        self.last_decision: dict = {}            # scope -> last decision node (target of `if g then x;`)
+        self.msg_count: dict = {}                # scope -> messages seen so far (their order)
+        self.ncomment = 0
 
     # -- helpers -------------------------------------------------------------
     @property
@@ -335,6 +357,7 @@ class _Builder:
             e.type, e.supers, e.redefines = decl["type"], decl["supers"], decl["redefines"]
             e.multiplicity, e.value = decl["multiplicity"], decl["value"]
             e.conjugated = decl.get("conjugated", False)
+            e.short = decl.get("short")
         e.direction = next((m for m in (mods or []) if m in ("in", "out", "inout")), None)
         e.pillar = self._pillar(kind, parent)
         self.elements[eid] = e
@@ -363,6 +386,13 @@ class _Builder:
             if pp in ("requirements", "behavior"):
                 return pp
         return "structure"
+
+    def add_comment(self, text, line):
+        """A block comment that is not a `doc`: kept as its own element, never as the owner's doc."""
+        self.ncomment += 1
+        eid = self._add("comment", f"<comment#{self.ncomment}>", line)
+        self.elements[eid].doc = text
+        return eid
 
     def rel(self, src, raw, kind, line, label=""):
         if src and raw:
@@ -399,7 +429,8 @@ class _Builder:
         if kw == "dependency":
             m = re.search(rf"from\s+({QNAME})\s+to\s+({QNAME})", rest)
             if m:
-                self.raw_rel.append((None, m.group(2), "dependency", line, sc, m.group(1)))
+                tag = " ".join(re.findall(r"#(\w+)", text[:text.find("dependency")]))   # `#derive dependency ...`
+                self.raw_rel.append((None, m.group(2), "dependency", line, sc, m.group(1), {"tag": tag}))
             return None
         if kw in ("satisfy requirement", "satisfy"):
             m = re.match(rf"({QNAME})(?:\s*:\s*{QNAME})?(?:\s+by\s+({QNAME}))?", rest)
@@ -445,6 +476,10 @@ class _Builder:
             if m:
                 self.raw_rel.append(("@" + m.group(2), m.group(3), "flow", line, sc,
                                      (m.group(1) or "").strip()))
+                if kw == "message":      # also keep the message in source order, for a sequence diagram
+                    self.msg_count[sc] = n = self.msg_count.get(sc, 0) + 1
+                    self.raw_rel.append(("@" + m.group(2), m.group(3), "message", line, sc,
+                                         name or (m.group(1) or "").strip(), {"order": n}))
             return eid
         if kw in ("doc", "comment"):
             return None
@@ -455,11 +490,21 @@ class _Builder:
             return None
         if kw in ("return", "merge", "decide", "fork", "join", "if", "else", "while",
                   "for", "loop", "send", "metadata", "variant", "objective", "frame"):
-            if kw in ("merge", "decide", "fork", "join"):
+            if kw in CONTROL_KIND:
                 d = _parse_decl(rest)
-                eid = self._add("action", d["name"] or kw, line, d, mods)
+                eid = self._add(CONTROL_KIND[kw], d["name"] or kw, line, d, mods)
                 self.last_in_scope[sc] = eid
+                if kw == "decide":
+                    self.last_decision[sc] = eid
                 return eid
+            if kw in ("if", "else") and not opens and self.last_decision.get(sc):
+                # `if guard then target;` and `else target;` leave the last decision node
+                pat = rf"(.+?)\s+then\s+({QNAME})\s*$" if kw == "if" else rf"()({QNAME})\s*$"
+                gm = re.match(pat, rest)
+                if gm:
+                    guard = f"[{gm.group(1).strip()}]" if kw == "if" else "[else]"
+                    self.raw_rel.append((self.last_decision[sc], gm.group(2), "succession", line, sc, guard))
+                return None
             if kw == "objective":
                 return self._add("objective", _parse_decl(rest)["name"] or "objective", line)
             if opens:
@@ -476,13 +521,16 @@ class _Builder:
             decl_text = kw.split()[0]
         d = _parse_decl(decl_text)
         if kw in ("perform action", "perform", "exhibit state", "exhibit",
-                  "include use case", "include") and d["name"] and not d["type"]:
+                  "include use case", "include", "extend use case", "extend") and d["name"] and not d["type"]:
             # `perform x.y;` references an existing action
             self.rel(sc, decl_text.split()[0] if decl_text else d["name"],
                      {"perform": "performs", "perform action": "performs",
-                      "exhibit": "exhibits", "exhibit state": "exhibits"}.get(kw, "includes"), line)
+                      "exhibit": "exhibits", "exhibit state": "exhibits",
+                      "extend": "extends", "extend use case": "extends"}.get(kw, "includes"), line)
             if "." in decl_text.split()[0] or "::" in decl_text.split()[0]:
                 return None
+        if kw.startswith(("entry", "exit", "do")):
+            mods = mods + [kw.split()[0]]               # a state's entry / do / exit action keeps which one it is
         eid = self._add(kind, d["name"], line, d, mods)
         if kind in ("action", "state") and not kw.startswith(("entry", "exit", "do")):
             self.last_in_scope[sc] = eid
@@ -500,6 +548,26 @@ class _Builder:
         else:
             self.warnings.append(f"line {line}: could not read connect ends: {rest[:60]}")
 
+    def _marker(self, sc, name, line):
+        """`start` and `done` inside an action: one node of each per scope, made when first named.
+        Returns its id, or None when `name` is something else (or the scope is not an action)."""
+        if not sc or name not in ("start", "done") or self.elements[sc].kind not in ACTION_SCOPES:
+            return None
+        if f"{sc}::{name}" in self.elements:         # an action the model really calls `start` or `done`
+            return None
+        mid = f"{sc}::<{name}>"
+        if mid not in self.elements:
+            self.elements[mid] = Element(mid, name, f"<{name}>", sc, line, pillar="behavior")
+        return mid
+
+    def _advance(self, sc, src, new):
+        """After `then x`, the next `then` starts at x. After a fork it still starts at the fork, so each
+        branch leaves the fork."""
+        if src in self.elements and self.elements[src].kind == "fork" \
+                and self.elements.get(new, Element("", "", "", None, 0)).kind not in ("join", "merge"):
+            return
+        self.last_in_scope[sc] = new
+
     def _succession(self, kw, rest, line, opens):
         sc = self.scope
         name = None
@@ -512,26 +580,32 @@ class _Builder:
                 rest = rest[5:].strip()
             elif kw == "transition" and not rest.startswith(("accept", "if", "do", "then")):
                 pass
-        if kw == "first":
-            pass
         if kw == "then":
             src = self.last_in_scope.get(sc)
             # `then action x { }` / `then state s;` declare and link in one go
             k2 = _keyword_at(rest)
+            if k2 == "message":
+                return self.handle(rest, line, opens)    # keeps the messages in source order
             if k2 in ("action", "state", "merge", "decide", "fork", "join", "accept", "send"):
                 d = _parse_decl(rest[len(k2):])
-                eid = self._add("action" if k2 != "state" else "state", d["name"] or k2, line, d)
+                kind = CONTROL_KIND.get(k2) or ("state" if k2 == "state" else "action")
+                eid = self._add(kind, d["name"] or k2, line, d)
                 if src:
                     self.raw_rel.append((src, eid, "succession", line, sc, ""))
-                self.last_in_scope[sc] = eid
+                self._advance(sc, src, eid)
+                if k2 == "decide":
+                    self.last_decision[sc] = eid
                 return eid
             tgt = rest.split()[0] if rest else ""
+            mid = self._marker(sc, tgt, line)
+            if mid and tgt == "start":
+                tgt = ""                                  # `then start` names the start node: nothing to link
             if src and tgt:
-                self.raw_rel.append((src, tgt, "succession", line, sc, ""))
+                self.raw_rel.append((src, mid or tgt, "succession", line, sc, ""))
             elif tgt:
-                self.raw_rel.append(("@<start>", tgt, "initial", line, sc, ""))
+                self.raw_rel.append(("@<start>", mid or tgt, "initial", line, sc, ""))
             if tgt and sc:
-                self.last_in_scope[sc] = "@" + tgt
+                self._advance(sc, src, mid or "@" + tgt)
             return None
         # forms: `A then B`, `A accept S [if g] [do e] then B`, `accept S then B`
         src = None
@@ -540,8 +614,12 @@ class _Builder:
             src, rest = m.group(1), m.group(2)
         trig = re.search(rf"\baccept\s+((?:{IDENT}\s*:\s*)?{QNAME}(?:\s+via\s+{QNAME})?)", rest)
         guard = re.search(r"\bif\s+(.+?)(?=\s+do\b|\s+then\b|$)", rest)
+        effect = re.search(r"\bdo\s+(?:action\s+)?(.+?)(?=\s+then\b|$)", rest)
         tgt = re.search(rf"\bthen\s+({QNAME})", rest)
         label = " ".join(x for x in [trig and trig.group(1), guard and f"[{guard.group(1)}]"] if x)
+        src_marker = self._marker(sc, src, line) if src else None
+        if src_marker:
+            src = src_marker                              # `first start then x`
         if src is None:
             last = self.last_in_scope.get(sc)
             src = last if last else None
@@ -550,7 +628,12 @@ class _Builder:
                                     or self.elements.get(sc, Element("", "", "", None, 0)).kind
                                     in ("state def", "state")) else "succession"
             s_ref = src if (src and src in self.elements) else ("@" + src.lstrip("@") if src else "@<start>")
-            self.raw_rel.append((s_ref, tgt.group(1), kind, line, sc, label or name or ""))
+            dst = self._marker(sc, tgt.group(1), line) or tgt.group(1)
+            extra = {"effect": effect.group(1).strip()} if effect and kind == "transition" else {}
+            self.raw_rel.append((s_ref, dst, kind, line, sc, label or name or "", extra))
+        elif kw == "first" and src and not opens and not (trig or guard or effect):
+            # `first x;` or `first start;`: the next `then` continues from here
+            self.last_in_scope[sc] = src if src in self.elements else "@" + src.lstrip("@")
         else:
             self.warnings.append(f"line {line}: {kw} without a 'then' target: {rest[:60]}")
         if opens:
@@ -648,11 +731,40 @@ class _Builder:
         finally:
             self._shallow_guard.discard(key)
 
+    def _end_owner(self, raw, scope, end_id):
+        """The part that owns the end of a path like `a.b.port`: the element `a.b`. None when the path has one
+        segment (the end is a part itself, or a port of the enclosing part) or the end is a part."""
+        parts = [p for p in re.split(r"\s*\.\s*", raw.strip()) if p]
+        if len(parts) < 2 or (end_id in self.elements and self.elements[end_id].kind == "part"):
+            return None
+        return self._lookup(".".join(parts[:-1]), scope)
+
+    def _lookup_redefined(self, eid, raw):
+        """What `:>> x` / `redefines x` points at: a feature of the owner's type or supertypes (or of the
+        owner's own supertypes), never the redefining element itself."""
+        e = self.elements[eid]
+        owner = self.elements.get(e.parent) if e.parent else None
+        parts = [p for p in re.split(r"\s*(?:::|\.)\s*", raw.replace("'", "")) if p]
+        if owner and parts:
+            for t in ([owner.type] if owner.type else []) + list(owner.supers):
+                tid = self._lookup_shallow(t, owner.parent)
+                hit = self._child(tid, parts[0]) if tid and tid != owner.id else None
+                for p in parts[1:]:
+                    hit = self._child(hit, p) if hit else None
+                if hit and hit != eid:
+                    return hit
+        hit = self._lookup(raw, e.parent)
+        if hit == eid:                         # found itself: look outward from the owner's scope
+            hit = self._lookup(raw, owner.parent) if owner else None
+        return None if hit == eid else hit
+
     def finish(self) -> ModelIndex:
         rels, seen = [], set()
-        for src, raw, kind, line, scope, label in self.raw_rel:
+        for item in self.raw_rel:
+            src, raw, kind, line, scope, label = item[:6]
+            extra = item[6] if len(item) > 6 else {}
             if kind == "dependency":
-                src, label = "@" + label, ""
+                src, label = "@" + label, extra.get("tag", "")
             if isinstance(src, str) and src.startswith("@"):
                 s_raw = src[1:]
                 if s_raw == "<start>":
@@ -666,17 +778,20 @@ class _Builder:
                 s_id = src
             if raw in self.elements:
                 d_id = raw
+            elif kind == "redefines" and src in self.elements:
+                d_id = self._lookup_redefined(src, raw)
             else:
                 d_id = self._lookup(raw, scope if kind not in ("typed_by", "specializes", "subsets", "redefines")
                                     else (self.elements[src].parent if src in self.elements else scope))
             ok = bool(s_id and d_id)
             r = Relation(src=s_id or (src[1:] if isinstance(src, str) else str(src)),
-                         dst=d_id or raw, kind=kind, line=line, resolved=ok, label=label)
-            if kind in ("connect", "flow", "bind", "allocate"):
+                         dst=d_id or raw, kind=kind, line=line, resolved=ok, label=label,
+                         effect=extra.get("effect", ""), order=extra.get("order", 0), scope=scope)
+            if kind in ("connect", "flow", "bind", "allocate", "message"):
                 if isinstance(src, str) and src.startswith("@"):
-                    r.src_part = self._head(src[1:], scope)
-                r.dst_part = self._head(raw, scope)
-            key = (r.src, r.dst, r.kind, r.label)
+                    r.src_part = self._end_owner(src[1:], scope, s_id)
+                r.dst_part = self._end_owner(raw, scope, d_id)
+            key = (r.src, r.dst, r.kind, r.label, r.order)
             if key in seen:
                 continue
             seen.add(key)
@@ -714,6 +829,8 @@ def parse_sysml(text: str) -> ModelIndex:
                 b.elements[target].doc += " " + chunk
             else:
                 pending_doc = chunk
+        elif kind == "comment":
+            b.add_comment(chunk, line)
         elif kind == "open":
             eid = b.handle(chunk, line, opens=True)
             b.stack.append(eid)

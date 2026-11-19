@@ -8,7 +8,13 @@ export interface AppCtx {
   selected: string | null
   select: (id: string) => void
   setMainTab: (t: string) => void
+  /** Open the Diagrams tab on the first diagram of a type (`ibd`, `req`, ...). */
+  openDiagram: (type: string) => void
+  /** The last request made with `openDiagram`; the Diagrams tab acts on each one once. */
+  diagramRequest: { type: string; n: number } | null
   setSideTab: (t: string) => void
+  /** The side panel is hidden by the researcher; nothing may open it or ask the guide for the user. */
+  sideHidden: boolean
   guide: Guide
 }
 export const AppContext = createContext<AppCtx | null>(null)

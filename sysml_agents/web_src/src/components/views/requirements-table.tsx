@@ -4,10 +4,9 @@ import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
-import { Empty, Legend, Refs, UnvalidatedBanner } from "@/components/bits"
-import { Graph } from "@/components/graph"
+import { Empty, Refs, UnvalidatedBanner } from "@/components/bits"
 import { useApp } from "@/lib/app-context"
-import { short, store } from "@/lib/sysml"
+import { short } from "@/lib/sysml"
 import { cn } from "@/lib/utils"
 import type { Json, ReqRow } from "@/types"
 
@@ -17,10 +16,8 @@ const STATUS: Record<ReqRow["status"], { label: string; cls: string; icon: React
   unsatisfied: { icon: <X aria-hidden />, label: "unsatisfied", cls: "border-destructive/40 bg-destructive/10 text-destructive" },
 }
 
-export function RequirementsView() {
+export function RequirementsTable() {
   const { final, selected, select } = useApp()
-  const [mode, setModeRaw] = useState(store("reqMode") === "graph" ? "graph" : "table")
-  const setMode = (m: string) => { setModeRaw(m); store("reqMode", m) }
   const [filter, setFilter] = useState("all")
   const rows = final.views.requirements
   const counts = rows.reduce<Record<string, number>>((a, r) => ({ ...a, [r.status]: (a[r.status] ?? 0) + 1 }), {})
@@ -33,22 +30,11 @@ export function RequirementsView() {
     <div>
       <UnvalidatedBanner pillar="requirements" />
       <div className="mb-3 flex flex-wrap items-center gap-3">
-        <ToggleGroup variant="outline" size="sm" className="flex-wrap" value={[mode]} onValueChange={(x) => x[0] && setMode(x[0])} aria-label="Requirements view">
-          <ToggleGroupItem value="table">Trace table</ToggleGroupItem>
-          <ToggleGroupItem value="graph">Trace graph</ToggleGroupItem>
+        <ToggleGroup variant="outline" size="sm" value={[filter]} onValueChange={(x) => x[0] && setFilter(x[0])} className="flex-wrap" aria-label="Filter requirements by status">
+          {filters.map(([k, n]) => <ToggleGroupItem key={k} value={k}>{n}</ToggleGroupItem>)}
         </ToggleGroup>
-        {mode === "table" && (
-          <ToggleGroup variant="outline" size="sm" value={[filter]} onValueChange={(x) => x[0] && setFilter(x[0])} className="flex-wrap" aria-label="Filter requirements by status">
-            {filters.map(([k, n]) => <ToggleGroupItem key={k} value={k}>{n}</ToggleGroupItem>)}
-          </ToggleGroup>
-        )}
       </div>
-      {mode === "graph" ? (
-        <>
-          <Graph elements={final.views.trace} layout="dagre-lr" selected={selected} onSelect={select} />
-          <Legend items={[{ label: "satisfies", cls: "text-success", dash: true }, { label: "verifies", cls: "text-pillar-requirements", dash: true }, { label: "defined by", cls: "text-muted-foreground", dash: true }]} />
-        </>
-      ) : shown.length ? (
+      {shown.length ? (
         <Table>
           <TableHeader>
             <TableRow>

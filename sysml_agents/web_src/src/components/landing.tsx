@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button"
 import { Card, CardContent } from "@/components/ui/card"
 import { AGENT_STYLE, MAX_UPLOAD, api } from "@/lib/sysml"
 import { cn } from "@/lib/utils"
+import type { ExampleInfo } from "@/types"
 
 const STEPS = [
   { id: "requirements", name: "Requirements", text: "What the system must do, and what satisfies and verifies it." },
@@ -18,11 +19,11 @@ const STEPS = [
 interface Props { onStart: (s: { file?: File; example?: string }) => Promise<string | null>; failure?: string; onDismissFailure?: () => void }
 
 export function Landing({ onStart, failure, onDismissFailure }: Props) {
-  const [examples, setExamples] = useState<string[]>([])
+  const [examples, setExamples] = useState<ExampleInfo[]>([])
   const [over, setOver] = useState(false)
   const [problem, setProblem] = useState<string | null>(null)
   const input = useRef<HTMLInputElement>(null)
-  useEffect(() => { api<string[]>("/api/examples").then(setExamples).catch(() => setExamples([])) }, [])
+  useEffect(() => { api<ExampleInfo[]>("/api/examples").then(setExamples).catch(() => setExamples([])) }, [])
 
   const go = async (s: { file?: File; example?: string }) => { onDismissFailure?.(); setProblem(await onStart(s)) }
   const message = problem ?? failure
@@ -58,7 +59,7 @@ export function Landing({ onStart, failure, onDismissFailure }: Props) {
       {examples.length > 0 && (
         <div className="flex flex-wrap items-center justify-center gap-2">
           <span className="text-sm text-muted-foreground">No file handy? Try an example:</span>
-          {examples.map((f) => <Button key={f} type="button" variant="outline" onClick={() => void go({ example: f })}>{f.replace(/_/g, " ").replace(".sysml", "")}</Button>)}
+          {examples.map((f) => <Button key={f.file} type="button" variant="outline" onClick={() => void go({ example: f.file })}>{f.label}</Button>)}
         </div>
       )}
 

@@ -4,7 +4,7 @@ The validator stays on claude-on-arc, so only the base model changes between run
 model has its own saved result (the model is part of the result key). Prints the result key.
 
     python run_model_variant.py --model claude-on-arc
-    python run_model_variant.py --model gpt-oss-120b --file delivery_drone.sysml
+    python run_model_variant.py --model gpt-oss-120b --file lawnmowerPackage.sysml
     python run_model_variant.py --model qwen2.5-14b --cluster      # needs the SSH tunnel on localhost:8000 and the job key in .env
 
 Without --cluster the hosted endpoint and your personal key come from the validator entries in .env; no key is printed.
