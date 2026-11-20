@@ -1,5 +1,5 @@
 import { Suspense, lazy, useEffect, useRef, useState, type CSSProperties } from "react"
-import { ArrowUp, PanelRightOpen } from "lucide-react"
+import { ArrowUp, PanelRightClose, PanelRightOpen } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Card } from "@/components/ui/card"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
@@ -103,6 +103,9 @@ function Workspace({ final, guide, sideHidden, setSideHidden }: { final: Final; 
               <TabsTrigger value="guide" className="h-auto px-3 py-2.5">Stakeholder guide</TabsTrigger>
               <TabsTrigger value="inspect" className="h-auto px-3 py-2.5">Inspector</TabsTrigger>
               <TabsTrigger value="quiz" className="h-auto px-3 py-2.5">Quiz</TabsTrigger>
+              <Button type="button" variant="outline" size="sm" onClick={() => setSideHidden(true)} aria-label="Hide side panel" title="Hide side panel (Ctrl+\)" className="ml-auto self-center">
+                <PanelRightClose data-icon="inline-start" />Hide panel
+              </Button>
             </TabsList>
             <div ref={sideScroll} onScroll={(e) => setSideScrolled(e.currentTarget.scrollTop > 240)}
               className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden p-4 [overflow-wrap:anywhere]">

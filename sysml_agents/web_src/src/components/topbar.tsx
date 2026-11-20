@@ -61,8 +61,8 @@ export function Topbar({ filename, hasWork, onNew, audience, side }: { filename:
       ) : <Button variant="outline" size="sm" onClick={onNew}>New file</Button>)}
       {side && (
         <Tooltip>
-          <TooltipTrigger render={<Button variant="outline" size="icon" aria-label={side.hidden ? "Show side panel" : "Hide side panel"} aria-pressed={side.hidden} onClick={side.toggle} />}>
-            {side.hidden ? <PanelRightOpen /> : <PanelRightClose />}
+          <TooltipTrigger render={<Button variant="outline" size="sm" aria-label={side.hidden ? "Show side panel" : "Hide side panel"} aria-pressed={side.hidden} onClick={side.toggle} />}>
+            {side.hidden ? <PanelRightOpen data-icon="inline-start" /> : <PanelRightClose data-icon="inline-start" />}<span className="hidden sm:inline">Side panel</span>
           </TooltipTrigger>
           <TooltipContent>{side.hidden ? "Show side panel" : "Hide side panel"} (Ctrl+\)</TooltipContent>
         </Tooltip>
