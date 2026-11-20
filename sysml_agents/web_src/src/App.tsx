@@ -92,7 +92,7 @@ function Workspace({ final, guide, sideHidden, setSideHidden }: { final: Final; 
         {sideHidden && !onReport && (
           <Button type="button" variant="outline" size="icon" data-no-print onClick={() => setSideHidden(false)}
             aria-label="Show side panel" title="Show side panel (Ctrl+\)"
-            className="fixed right-0 top-1/2 z-20 h-16 w-6 -translate-y-1/2 border-r-0 bg-card">
+            className="fixed right-0 top-1/2 z-20 h-16 w-6 -translate-y-1/2 border-r-0 !border-brand !bg-brand !text-brand-foreground hover:!bg-brand/85 hover:!text-brand-foreground dark:!bg-brand dark:hover:!bg-brand/85">
             <PanelRightOpen />
           </Button>
         )}
@@ -103,7 +103,7 @@ function Workspace({ final, guide, sideHidden, setSideHidden }: { final: Final; 
               <TabsTrigger value="guide" className="h-auto px-3 py-2.5">Stakeholder guide</TabsTrigger>
               <TabsTrigger value="inspect" className="h-auto px-3 py-2.5">Inspector</TabsTrigger>
               <TabsTrigger value="quiz" className="h-auto px-3 py-2.5">Quiz</TabsTrigger>
-              <Button type="button" variant="outline" size="sm" onClick={() => setSideHidden(true)} aria-label="Hide side panel" title="Hide side panel (Ctrl+\)" className="ml-auto self-center">
+              <Button type="button" variant="outline" size="sm" onClick={() => setSideHidden(true)} aria-label="Hide side panel" title="Hide side panel (Ctrl+\)" className="ml-auto self-center !border-brand !bg-brand !text-brand-foreground hover:!bg-brand/85 hover:!text-brand-foreground dark:!bg-brand dark:hover:!bg-brand/85">
                 <PanelRightClose data-icon="inline-start" />Hide panel
               </Button>
             </TabsList>
