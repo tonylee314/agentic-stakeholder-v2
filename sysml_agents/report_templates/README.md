@@ -11,7 +11,7 @@ touching the parser or any Python code. The full list of facts and the rules beh
 | `se.md.j2` | The report for the systems engineer. |
 | `_macros.j2` | Shared pieces: how names are printed, the definitions of SysML terms (`TERMS`), the figure captions (`CAPTIONS`), and the shared closing tables. |
 | `assets/vt_logo.png` | The Virginia Tech logo in the header of the Word export (`report_docx.py`). |
-| `names/<model>.json` | The plain names for one model, for example `names/milk_frother.json`. |
+| `names/<model>.json` | The plain names for one model, for example `names/milk_frother.json`, and optionally the units and constants of its equations (see "Equations"). |
 
 The templates use Jinja2, a common template language. Text outside `{{ }}` and `{% %}` is printed as written. `{{ ... }}`
 prints a fact. `{% if ... %}`, `{% for ... %}` and `{% set ... %}` decide what is printed. `{# ... #}` is a comment.
@@ -47,8 +47,8 @@ After:   The {{ m.n(r, "requirement") }} reads: {{ r.doc|sentence|quote }}
 
 Names of model elements always go through `m.n(...)`. It prints the plain name with the technical name in brackets the
 first time the element appears in a section, for example "overheating (OverTemp)", and the plain name after that. Write
-operating modes with `m.q(...)`, which adds single quotes: 'heating'. Write a SysML term with `m.term("port")`; the sentence prints the term only, and the "Terms" table in the appendix
-lists its definition from `TERMS` in `_macros.j2`. A term you never wrap in `m.term` is not listed.
+operating modes with `m.q(...)`, which adds single quotes: 'heating'. Write a SysML term with `m.term("port")`; the sentence prints the term only, and the Terms tables at the end of
+section 1 and in the appendix list its definition from `TERMS` in `_macros.j2`. A term you never wrap in `m.term` is not listed.
 
 Name a part with `m.pn(p)` (or a list of parts with `m.pp(parts, "the")`). It works like `m.n`, and on the first mention in a
 section it also gives the definition when the definition name differs from the usage name: "power base (base, defined as
@@ -72,12 +72,56 @@ they appear, and figure numbers follow the order too. Keep `open_points` before 
 `organization` ("Model organization": the package paragraph and the package figure); the reference appendix holds tables
 only, so a figure placed there is not shown on screen.
 
-Section 1 (the executive summary) points at later sections by number ("Section 4 describes ..."). The list `order` near the
-top of each template (`{% set order = [...] %}`) must match the order of the `m.section` lines; the tests check it. When you
-move a section, change the list too. The shared sentences of section 1 (design values, a requirement's links, one connection,
-one equation, the largest gaps) are macros at the end of `_macros.j2`: `values_state`, `limits`, `trace`, `conn_line`,
-`flow_line`, `open_port_line`, `eq_line`, `open_points`. A long list in section 1 turns into a count above `SHORT` (6) or
-`LONG` (10), both set at the top of `_macros.j2`.
+Section 1 (the executive summary) is two short paragraphs and then the Terms table (`{{ m.terms_table() }}`). The first
+paragraph gives the state of the model for the role as counts; the second gives the largest gaps and what comes next. Keep it
+high level: a sentence about one connection, one requirement or one equation belongs in a body section. Section 1 may point
+at a later section by number ("section 4 sets them out"). The list `order` near the top of each template
+(`{% set order = [...] %}`) must match the order of the `m.section` lines; the tests check it. When you move a section, change
+the list too. The shared sentences of section 1 are `values_state` and `open_points` in `_macros.j2`. A list of parts in
+section 1 turns into a count above `LONG` (10), set at the top of `_macros.j2`; `SHORT` (6) does the same for the largest gaps.
+
+## Key points
+
+Every body section starts with a shaded "Key points" box, right after its `m.section` line:
+
+```
+{% call m.keypoints() %}{{ m.kp_analysis() }}{% endcall %}
+```
+
+The bullets for each kind of section are the `kp_...` macros at the end of `_macros.j2`; change the wording there and all
+three roles follow. To add a bullet for one role only, write it inside the call on a line of its own that starts with `- `:
+`{% call m.keypoints() %}{{ m.kp_analysis() }}- One more point.{{ "\n" }}{% endcall %}`. Keep one to four bullets of counts
+and gaps; the tests check the count. The box is left out when the call gives no bullet.
+
+## Equations
+
+The mechanical engineer and systems engineer templates set each equation apart, numbered at the right, as in a paper:
+
+```
+{{ m.eq_lead(e) }}
+
+{{ m.equation(e) }}
+```
+
+`eq_lead` prints "The heating energy balance (HeatingEnergy) is a constraint, Eq. (1):", `equation` prints the equation and its
+"where" list. Write `{{ m.eq_ref(e) }}`
+to cite an equation elsewhere ("Eq. (2)").
+
+The model file often gives equation parameters no units and its numbers no meaning. Add them to the `equations` block of
+`names/<model>.json`, keyed by the equation ref:
+
+```
+"equations": {
+  "Parametrics::HeatingEnergy": {
+    "units": {"power": "W", "time": "s"},
+    "constants": {"3900": "specific heat capacity of milk, in J/(kg·K)"}
+  }
+}
+```
+
+The report shows these like any other item; the report JSON flags each one as set by the researcher. A number with no
+entry is listed as "a number the model does not explain". A key that matches no equation, parameter or number is reported in
+`checks.equation_notes_violations`.
 
 ## Change the depth of a section
 

@@ -4,25 +4,40 @@
 
 Prepared for the Mechanical Engineer
 
-SysML Lens · milk_frother.sysml · Nov 19, 2026
+SysML Lens · milk_frother.sysml · Nov 27, 2026
 
 Built from the model file.
 
 ## 1. Executive summary
 
-The model describes the milk frother (MilkFrother), which is made of four main parts: the power base (base, defined as PowerBase), the jug, the whisk (defined as MagneticWhisk) and the lid. It fills in 1 of 11 design values and no attribute carries a unit, so no requirement limit can be checked against the design. In all, 4 of 5 ports are connected.
+The model describes the milk frother (MilkFrother), which is made of four main parts: the power base (base, defined as PowerBase), the jug, the whisk (defined as MagneticWhisk) and the lid. It fills in 1 of 11 design values and no attribute carries a unit, so no requirement limit can be checked against the design. In all, 4 of 5 ports are connected. The model contains two equations, but none can be evaluated yet: no equation has all its inputs tied to design values. Section 4 sets them out.
 
-The power base contains the controller. The jug, the whisk and the lid contain no inner parts. The heating interface (heating) joins the heat outlet (coilOut) of the power base to the heat inlet (heatIn) of the jug and carries heat flow (heatFlow). An unnamed connection joins the drive outlet (driveOut) of the power base to the drive inlet (driveIn) of the whisk and carries drive torque (torque). Milk flows directly from the jug to the whisk, and the model gives it two attributes, milk volume (volume) and milk temperature (temperature). The mains power inlet (mainsIn) on the power base, which takes in supply voltage (voltage), is not connected to anything in the model. None of the quantities carried between the parts has a value in the model.
+The largest gaps are: no design element is linked to the ease of cleaning requirement (cleanability); no verification case checks the cycle time requirement (cycleTime) and the surface temperature requirement (surfaceTemp); and the mains power inlet (mainsIn) on the power base is not connected to anything inside the model. These are gaps in the model, not a risk assessment. Before the design can be checked, the model needs values for the ten empty design values, units on the attributes and design values tied to the equation inputs; section 7 lists the edits.
 
-The model names 11 design attributes on its parts, ports and items. Only the jug capacity (capacity) has a value: 0.3, with no unit stated. The other ten are named but empty.
+### Terms used in this report
 
-The model contains two equations. The heating energy balance (HeatingEnergy) takes heating power (power), heating time (time), mass of milk heated (mass) and temperature rise (deltaT) as inputs. None of its inputs is tied to a design value. The foam ratio formula (FoamRatio) takes rotational speed (rpm) and frothing time (time) as inputs and gives the calculated foam ratio (ratio). None of its inputs is tied to a design value. Its calculated foam ratio is tied to the foam ratio (foamRatio), which has no value in the model.
-
-Section 2 describes the parts, their inner parts, the connections and flows between them and the design values. Section 3 groups the four requirements by the part they apply to and gives their limits, and it names the one that is assigned to no part. Section 4 covers the two equations and whether any requirement limit can be checked against a design value. Section 5 gives the four operating modes and what switches between them. Section 6 says who uses the system and for what: one actor and two use cases. Section 7 lists the open points and the physical data the model lacks. Section 8 shows how the model is organized into five packages. The reference appendix holds the tables behind these sections.
-
-The largest gaps are: no design element is linked to the ease of cleaning requirement (cleanability); no verification case checks the cycle time requirement (cycleTime) and the surface temperature requirement (surfaceTemp); and the mains power inlet on the power base is not connected to anything inside the model. These are gaps in the model, not a risk assessment.
+| Term | Meaning |
+|---|---|
+| part | a part is one component inside the system |
+| port | a port is a named point on a part's boundary where something crosses |
+| attribute | an attribute is a named property, with or without a value |
+| requirement | a requirement is a statement the system shall meet |
+| verification case | a verification case is a planned check that a requirement is met |
+| constraint | a constraint is an equation that values must obey |
+| calculation | a calculation computes a result from inputs |
+| bound | a bound value is made equal to another value in the model |
+| operating mode | an operating mode is a state the system can be in |
+| actor | an actor is a person or outside system that takes part in a use case |
+| use case | a use case is a goal a user reaches with the system |
+| package | a package is a folder that groups model elements |
 
 ## 2. System structure and interfaces
+
+> **Key points**
+>
+> - Four main parts, six parts in all.
+> - 4 of 5 ports connected; one open.
+> - 1 of 11 design values filled in; no attribute has a unit.
 
 The milk frother (MilkFrother) is made of four main parts: the power base (base, defined as PowerBase), the jug, the whisk (defined as MagneticWhisk) and the lid. The power base contains the controller. In all, the part tree holds six parts, counting the milk frother itself. Figure 1 shows the parts and the definition each one uses.
 
@@ -38,6 +53,12 @@ Figure 2 shows how the parts connect. Parts connect through ports, and 4 of 5 ar
 
 ## 3. Requirements on each part
 
+> **Key points**
+>
+> - Four requirements; 3 of 4 linked to a design element.
+> - 1 of 4 has a verification case.
+> - 3 of 4 state a limit; none can be checked against the design.
+
 Two requirements apply to the milk frother (MilkFrother) as a whole: froth quality (frothQuality) and cycle time (cycleTime). One requirement applies to the lid: surface temperature (surfaceTemp). The ease of cleaning requirement (cleanability) is assigned to no part; its text names the jug and the whisk, but the model links neither part to it. No requirement is linked directly to the power base (base), the controller, the jug or the whisk. Figure 3 shows each requirement with the element linked to it and the check planned for it.
 
 *Figure 3: Requirements, the design elements that meet them and the checks planned for them; a dashed outline marks a requirement no design element meets (requirement diagram).*
@@ -46,9 +67,45 @@ The froth quality requirement sets the minimum volume ratio (minVolumeRatio) at 
 
 ## 4. Parametric analysis and trade studies
 
-The model contains two equations. The heating energy balance (HeatingEnergy) is a constraint: `power * time == mass * 3900 * deltaT`. Its inputs are heating power (power), heating time (time), mass of milk heated (mass) and temperature rise (deltaT). The foam ratio formula (FoamRatio) is a calculation: `ratio = 1 + 0.0004 * rpm * time / 60`. Its inputs are rotational speed (rpm) and frothing time (time), and its result is the calculated foam ratio (ratio). The model uses them as the heat balance (heatBalance) and the foam calculation (foam) in the frother analysis (frotherAnalysis).
+> **Key points**
+>
+> - Two equations; none can be evaluated from design values.
+> - None of the six equation inputs is tied to a design value.
+> - No requirement limit can be checked against a design value.
+> - No analysis cases, simulation results or trade studies.
 
-Numbers inside the equations (3900, 1, 0.0004 and 60) are shown as written; the model does not say what they stand for.
+The model contains two equations, numbered below.
+
+The heating energy balance (HeatingEnergy) is a constraint, Eq. (1):
+
+$$
+\mathit{power} \cdot \mathit{time} = \mathit{mass} \cdot 3900 \cdot \mathit{deltaT} \tag{1}
+$$
+
+where
+
+- $\mathit{power}$: heating power, W
+- $\mathit{time}$: heating time, s
+- $\mathit{mass}$: mass of milk heated, kg
+- $\mathit{deltaT}$: temperature rise, K
+- $3900$: specific heat capacity of milk, in J/(kg·K)
+
+The foam ratio formula (FoamRatio) is a calculation that gives the calculated foam ratio (ratio), Eq. (2):
+
+$$
+\mathit{ratio} = 1 + \frac{0.0004 \cdot \mathit{rpm} \cdot \mathit{time}}{60} \tag{2}
+$$
+
+where
+
+- $\mathit{rpm}$: rotational speed, rev/min
+- $\mathit{time}$: frothing time, s
+- $\mathit{ratio}$: calculated foam ratio (result), dimensionless (foam volume over milk volume)
+- $1$: the volume ratio before frothing (milk only, no foam)
+- $0.0004$: foam gained per whisk revolution, an empirical coefficient
+- $60$: seconds per minute, so rpm times time in seconds over 60 gives revolutions
+
+The model uses them as the heat balance (heatBalance) and the foam calculation (foam) in the frother analysis (frotherAnalysis).
 
 Only one link ties an equation to the design: the calculated foam ratio of the foam ratio formula is bound to the foam ratio (foamRatio), which has no value. No input of either equation is bound to a design value, so the model gives the equations no input values.
 
@@ -60,6 +117,12 @@ The model holds no analysis cases, so it records no simulation results or trade 
 
 ## 5. System behavior
 
+> **Key points**
+>
+> - Four operating modes and five transitions; all reachable from the start.
+> - Four steps in the main activity.
+> - No step or mode is assigned to a part.
+
 The frother mode (FrotherStates) defines four operating modes: 'off', 'heating', 'frothing' and 'cooldown'. It starts in 'off'. Start pressed (StartPressed) triggers the transition from 'off' to 'heating'. On temperature reached (TempReached), it moves from 'heating' to 'frothing'. Cycle done (CycleDone) moves it from 'frothing' to 'cooldown'. It goes from 'cooldown' back to 'off' without a trigger. Overheating (OverTemp) triggers the transition from 'heating' to 'off'.
 
 The model does not assign these modes, or any steps, to a part. Figure 5 shows the modes and what switches between them.
@@ -68,17 +131,30 @@ The model does not assign these modes, or any steps, to a part. Figure 5 shows t
 
 ## 6. Operational context and stakeholder needs
 
+> **Key points**
+>
+> - One actor and two use cases.
+> - No use case is linked to an action or a mode.
+> - One port not connected inside the model.
+> - No stakeholders or needs recorded apart from the requirements.
+
 The model names one actor, the user, who takes part in two use cases: make frothed milk (MakeFrothedMilk) and clean the frother (CleanFrother). The only port not connected inside the model is the mains power inlet (mainsIn) on the power base (base); the model does not show what it connects to outside the milk frother. Figure 6 shows the milk frother and its users.
 
 *Figure 6: The milk frother, its users and their goals (context and use case diagram).*
 
 ## 7. Open points and next steps
 
+> **Key points**
+>
+> - No design element is linked to the ease of cleaning requirement (cleanability).
+> - No verification case checks the cycle time requirement (cycleTime) and the surface temperature requirement (surfaceTemp).
+> - The mains power inlet (mainsIn) on the power base (base, defined as PowerBase) is not connected to anything inside the model.
+
 Points to raise with the systems engineer, in the order of the model's gap ranking:
 
-- Link the ease of cleaning requirement (cleanability) to a design element, or record why none applies.
-- Add a verification case for the cycle time requirement (cycleTime) and the surface temperature requirement (surfaceTemp).
-- Connect the mains power inlet (mainsIn) on the power base (base), or state what it connects to outside the milk frother.
+- Link the ease of cleaning requirement to a design element, or record why none applies.
+- Add a verification case for the cycle time requirement and the surface temperature requirement.
+- Connect the mains power inlet on the power base, or state what it connects to outside the milk frother.
 - Tie the inputs of the heat balance (heatBalance) to design values: heating power (power), heating time (time), mass of milk heated (mass) and temperature rise (deltaT). Tie the inputs of the foam calculation (foam) to design values: rotational speed (rpm) and frothing time (time).
 - Fill in the empty design values (10 of 11 have no value).
 - Give the attributes units (0 of 21 have one).
@@ -86,6 +162,11 @@ Points to raise with the systems engineer, in the order of the model's gap ranki
 For detailed design, the model states no coordinate systems, units, tolerances, dimensions, materials or margins. Mass properties, mechanical loads, thermal conditions and electrical power values appear only as names without values. It also holds no interface responsibilities, review analyses or verification results. Appendix table G lists these items.
 
 ## 8. Model organization
+
+> **Key points**
+>
+> - Five packages; the root imports two libraries.
+> - 17 of 60 key elements have a description.
 
 The model is organized into five packages: requirements, structure, engineering analysis (Parametrics), behavior and traceability (Figure 7).
 
@@ -203,43 +284,43 @@ The model is organized into five packages: requirements, structure, engineering 
 | whisk | whisk | part |
 | magnetic whisk | MagneticWhisk | part definition |
 | lid | lid | part |
-| controller | controller | part |
-| heating interface | heating (in MilkFrother) | interface |
-| heat outlet | coilOut | port |
-| heat inlet | heatIn | port |
-| heat flow | heatFlow | attribute |
-| drive outlet | driveOut | port |
-| drive inlet | driveIn | port |
-| drive torque | torque | attribute |
-| milk | Milk | item |
-| milk volume | volume | attribute |
-| milk temperature | temperature | attribute |
-| mains power inlet | mainsIn | port |
-| supply voltage | voltage | attribute |
-| jug capacity | capacity | attribute |
-| heating energy balance | HeatingEnergy | constraint |
-| heating power | power | attribute |
-| heating time | time (in HeatingEnergy) | attribute |
-| mass of milk heated | mass | attribute |
-| temperature rise | deltaT | attribute |
-| foam ratio formula | FoamRatio | calculation |
-| rotational speed | rpm (in FoamRatio) | attribute |
-| frothing time | time (in FoamRatio) | attribute |
-| calculated foam ratio | ratio | attribute |
-| foam ratio | foamRatio | attribute |
 | ease of cleaning | cleanability | requirement |
 | cycle time | cycleTime (in Requirements) | requirement |
 | surface temperature | surfaceTemp (in Requirements) | requirement |
+| mains power inlet | mainsIn | port |
+| controller | controller | part |
+| jug capacity | capacity | attribute |
+| heat flow | heatFlow | attribute |
+| heating interface | heating (in MilkFrother) | interface |
 | heat port | HeatPort | port definition |
+| heat outlet | coilOut | port |
+| heat inlet | heatIn | port |
+| drive torque | torque | attribute |
+| drive outlet | driveOut | port |
+| drive inlet | driveIn | port |
+| milk | Milk | item |
+| milk volume | volume | attribute |
+| milk temperature | temperature | attribute |
+| supply voltage | voltage | attribute |
 | froth quality | frothQuality | requirement |
 | lid | Lid | part definition |
 | minimum volume ratio | minVolumeRatio | attribute |
 | maximum cycle time | maxCycleTime | attribute |
 | maximum surface temperature | maxSurfaceTemp | attribute |
 | froth test | FrothTest | verification case |
+| heating energy balance | HeatingEnergy | constraint |
+| heating power | power | attribute |
+| heating time | time (in HeatingEnergy) | attribute |
+| mass of milk heated | mass | attribute |
+| temperature rise | deltaT | attribute |
+| foam ratio formula | FoamRatio | calculation |
+| calculated foam ratio | ratio | attribute |
+| rotational speed | rpm (in FoamRatio) | attribute |
+| frothing time | time (in FoamRatio) | attribute |
 | heat balance | heatBalance | constraint use |
 | foam calculation | foam | calculation use |
 | frother analysis | frotherAnalysis | part |
+| foam ratio | foamRatio | attribute |
 | frother mode | FrotherStates | state machine |
 | off | off | operating mode |
 | heating | heating (in FrotherStates) | operating mode |

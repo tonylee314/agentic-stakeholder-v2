@@ -10,7 +10,9 @@ import vtLogo from "@/assets/vt_logo.png"
 import type { ReportState } from "@/hooks/use-report"
 import { renderInline, store } from "@/lib/sysml"
 import { cn } from "@/lib/utils"
-import type { ListBlock, Report, ReportBlock, ReportSection, TableBlock, TextBlock } from "@/types"
+import katex from "katex"
+import "katex/dist/katex.min.css"
+import type { EquationBlock, KeyPointsBlock, ListBlock, Report, ReportBlock, ReportSection, TableBlock, TextBlock } from "@/types"
 
 const secId = (id: string) => `report-sec-${id}`
 
@@ -41,9 +43,75 @@ function ListView({ b, before }: { b: ListBlock; before?: ReportBlock }) {
   )
 }
 
+/** A display equation, set apart and numbered at the right as in a paper, then what each symbol and number stands for. */
+function EquationView({ b }: { b: EquationBlock }) {
+  const html = b.latex ? katex.renderToString(b.latex, { displayMode: true, throwOnError: false, output: "htmlAndMathml" }) : ""
+  const sym = (s: string) => /^[\d.]+$/.test(s) ? s : katex.renderToString(`\\mathit{${s.replace(/_/g, "\\_")}}`, { throwOnError: false })
+  return (
+    <div className="report-equation" role="group" aria-label={`Equation ${b.n}: ${b.unicode || b.source}`}>
+      <div className="report-equation-row">
+        {html ? <div className="report-equation-math" dangerouslySetInnerHTML={{ __html: html }} />
+          : <code className="report-equation-math">{b.source}</code>}
+        <span className="report-equation-n">({b.n})</span>
+      </div>
+      {b.where.length > 0 && (
+        <div className="report-equation-where">
+          <p>where</p>
+          <ul>
+            {b.where.map((w, i) => (
+              <li key={i}><span dangerouslySetInnerHTML={{ __html: sym(w.symbol) }} />: {w.meaning}</li>
+            ))}
+          </ul>
+        </div>
+      )}
+    </div>
+  )
+}
+
+/** The shaded "Key points" box: the few facts a reader skims for before the prose. */
+function KeyPointsView({ b }: { b: KeyPointsBlock }) {
+  return (
+    <aside className="report-keypoints" aria-label="Key points">
+      <p className="report-keypoints-label">Key points</p>
+      <ul>{b.items.map((it, i) => <li key={i}><Md text={it} /></li>)}</ul>
+    </aside>
+  )
+}
+
+function SheetTable({ b, title }: { b: TableBlock; title: string }) {
+  return (
+    <>
+      {b.tables.map((t, ti) => (
+        <div key={ti} data-slot="table-container" className="sheet-table-scroll">
+          <table aria-label={b.tables.length > 1 ? `${title}, part ${ti + 1}` : title}>
+            <thead>
+              <tr>{t.columns.map((c, i) => <th key={i} scope="col">{c}</th>)}</tr>
+            </thead>
+            <tbody>
+              {t.rows.map((r, ri) => (
+                <tr key={ri}>{t.columns.map((_, ci) => <td key={ci}>{r[ci] ?? ""}</td>)}</tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      ))}
+    </>
+  )
+}
+
+/** A table inside a body section (the Terms table of the executive summary): always open, so a reader sees it at once. */
+function InlineTable({ b }: { b: TableBlock }) {
+  return (
+    <div className="report-panel">
+      <h4>{b.title}</h4>
+      <SheetTable b={b} title={b.title} />
+    </div>
+  )
+}
+
 function TablePanel({ b }: { b: TableBlock }) {
   const [open, setOpen] = useState(false)
-  const title = `Table ${b.letter}. ${b.title}`
+  const title = b.letter ? `Table ${b.letter}. ${b.title}` : b.title
   return (
     <Collapsible open={open} onOpenChange={setOpen} className="report-panel">
       <h4>
@@ -53,20 +121,7 @@ function TablePanel({ b }: { b: TableBlock }) {
         </CollapsibleTrigger>
       </h4>
       <CollapsibleContent keepMounted className="report-fold">
-        {b.tables.map((t, ti) => (
-          <div key={ti} data-slot="table-container" className="sheet-table-scroll">
-            <table aria-label={b.tables.length > 1 ? `${title}, part ${ti + 1}` : title}>
-              <thead>
-                <tr>{t.columns.map((c, i) => <th key={i} scope="col">{c}</th>)}</tr>
-              </thead>
-              <tbody>
-                {t.rows.map((r, ri) => (
-                  <tr key={ri}>{t.columns.map((_, ci) => <td key={ci}>{r[ci] ?? ""}</td>)}</tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        ))}
+        <SheetTable b={b} title={title} />
       </CollapsibleContent>
     </Collapsible>
   )
@@ -78,6 +133,9 @@ function Blocks({ section, report }: { section: ReportSection; report: Report })
       {section.blocks.map((b, i) => {
         if (b.type === "text") return <TextView key={i} b={b} />
         if (b.type === "list") return <ListView key={i} b={b} before={section.blocks[i - 1]} />
+        if (b.type === "keypoints") return <KeyPointsView key={i} b={b} />
+        if (b.type === "equation") return <EquationView key={i} b={b} />
+        if (b.type === "table") return <InlineTable key={i} b={b} />
         if (b.type === "figure") {
           const f = report.figures[b.kind]
           return f?.available && f.spec ? <ReportFigureView key={i} block={b} figure={f} /> : null

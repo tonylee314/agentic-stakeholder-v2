@@ -49,6 +49,159 @@ def _doc(e) -> str:
     return " ".join((e.doc or "").split())
 
 
+def constants_in(expr) -> list:
+    """The numbers written inside an equation, in order of first appearance."""
+    return _dedupe(_NUMBER.findall(expr or ""))
+
+
+# ---- display equations: a small expression reader, so an equation can be set apart and typeset ----------------------
+
+_TOKEN = re.compile(r"\s*(?:(\d+(?:\.\d+)?(?:[eE][-+]?\d+)?)|([A-Za-z_][\w.']*)|(==|<=|>=|!=|\*\*|[-+*/^()<>=,]))")
+_REL = {"==": "=", "=": "=", "<=": "\\le", ">=": "\\ge", "<": "<", ">": ">", "!=": "\\ne"}
+_REL_U = {"==": "=", "=": "=", "<=": "≤", ">=": "≥", "<": "<", ">": ">", "!=": "≠"}
+_PREC = {"+": 1, "-": 1, "*": 2, "/": 2, "^": 3, "**": 3}
+
+
+def _tokens(expr):
+    pos, out = 0, []
+    s = expr.strip()
+    while pos < len(s):
+        m = _TOKEN.match(s, pos)
+        if not m or m.end() == pos:
+            return None
+        num_, name, op = m.groups()
+        out.append(("num", num_) if num_ else ("name", name) if name else ("op", op))
+        pos = m.end()
+    return out
+
+
+class _Reader:
+    """Precedence reader: relation of sums of products of powers. Returns a tree of tuples, or raises ValueError."""
+
+    def __init__(self, toks):
+        self.t, self.i = toks, 0
+
+    def peek(self):
+        return self.t[self.i] if self.i < len(self.t) else (None, None)
+
+    def take(self):
+        tok = self.peek()
+        self.i += 1
+        return tok
+
+    def relation(self):
+        left = self.expr(1)
+        kind, val = self.peek()
+        if kind == "op" and val in _REL:
+            self.take()
+            left = ("rel", val, left, self.expr(1))
+        if self.i != len(self.t):
+            raise ValueError("unread tokens")
+        return left
+
+    def expr(self, min_prec):
+        left = self.unary()
+        while True:
+            kind, val = self.peek()
+            if kind != "op" or val not in _PREC or _PREC[val] < min_prec:
+                return left
+            self.take()
+            right_assoc = val in ("^", "**")
+            right = self.expr(_PREC[val] + (0 if right_assoc else 1))
+            left = ("bin", "^" if val == "**" else val, left, right)
+
+    def unary(self):
+        kind, val = self.peek()
+        if kind == "op" and val == "-":
+            self.take()
+            return ("neg", self.unary())
+        return self.atom()
+
+    def atom(self):
+        kind, val = self.take()
+        if kind == "num":
+            return ("num", val)
+        if kind == "name":
+            if self.peek() == ("op", "("):
+                self.take()
+                args = []
+                if self.peek() != ("op", ")"):
+                    args.append(self.expr(1))
+                    while self.peek() == ("op", ","):
+                        self.take()
+                        args.append(self.expr(1))
+                if self.take() != ("op", ")"):
+                    raise ValueError("missing )")
+                return ("call", val, args)
+            return ("name", val)
+        if (kind, val) == ("op", "("):
+            inner = self.expr(1)
+            if self.take() != ("op", ")"):
+                raise ValueError("missing )")
+            return ("paren", inner)
+        raise ValueError(f"unexpected {val!r}")
+
+
+def _tex_name(n):
+    return "\\mathit{" + n.replace("_", "\\_").replace("'", "") + "}"
+
+
+def _tex(node):
+    k = node[0]
+    if k == "num":
+        return node[1]
+    if k == "name":
+        return _tex_name(node[1])
+    if k == "paren":
+        return "\\left(" + _tex(node[1]) + "\\right)"
+    if k == "neg":
+        return "-" + _tex(node[1])
+    if k == "call":
+        return "\\operatorname{" + node[1].replace("_", "\\_") + "}\\left(" + ", ".join(_tex(a) for a in node[2]) + "\\right)"
+    if k == "rel":
+        return _tex(node[2]) + " " + _REL[node[1]] + " " + _tex(node[3])
+    op, a, b = node[1], node[2], node[3]
+    if op == "/":
+        strip = lambda x: x[1] if x[0] == "paren" else x               # noqa: E731 - a fraction bar groups already
+        return "\\frac{" + _tex(strip(a)) + "}{" + _tex(strip(b)) + "}"
+    if op == "*":
+        return _tex(a) + " \\cdot " + _tex(b)
+    if op == "^":
+        return "{" + _tex(a) + "}^{" + _tex(b[1] if b[0] == "paren" else b) + "}"
+    return _tex(a) + " " + op + " " + _tex(b)
+
+
+def _uni(node):
+    k = node[0]
+    if k in ("num", "name"):
+        return node[1]
+    if k == "paren":
+        return "(" + _uni(node[1]) + ")"
+    if k == "neg":
+        return "−" + _uni(node[1])
+    if k == "call":
+        return node[1] + "(" + ", ".join(_uni(a) for a in node[2]) + ")"
+    if k == "rel":
+        return _uni(node[2]) + " " + _REL_U[node[1]] + " " + _uni(node[3])
+    op, a, b = node[1], node[2], node[3]
+    sym = {"*": "·", "-": "−", "/": "/", "+": "+", "^": "^"}[op]
+    return _uni(a) + (sym if op == "^" else f" {sym} ") + _uni(b)
+
+
+def math_forms(expr) -> dict | None:
+    """{"latex", "unicode"} for an equation as the model writes it, or None when the reader cannot read it (the report
+    then shows the source text). Names stay as written; `*` becomes a centered dot, `==` an equals sign, `a / b` a
+    fraction in the LaTeX form."""
+    toks = _tokens(expr or "")
+    if not toks:
+        return None
+    try:
+        tree = _Reader(toks).relation()
+    except (ValueError, IndexError):
+        return None
+    return {"latex": _tex(tree), "unicode": _uni(tree)}
+
+
 def _value_unit(a):
     """(value, unit) of an attribute: the text after `=`, with a bracketed unit split off when the model states one."""
     v = (a.value or "").strip()
@@ -174,9 +327,11 @@ def _status_plain(index, row, ents, qc) -> str:
     return STATUS_PLAIN[status]
 
 
-def build_facts(index, final, role, labels, notes, trust) -> dict:
+def build_facts(index, final, role, labels, notes, trust, eq_notes=None) -> dict:
     """The facts dictionary for one role. `labels`: {ref: {"label", "source"}}. `notes` and `trust` are stored as given
-    (empty notes on the first render)."""
+    (empty notes on the first render). `eq_notes`: the researcher's constants and units per equation ref
+    (`report_names.load_equation_notes`), empty when the names file has none."""
+    eq_notes = eq_notes or {}
     F = Facts(index)
     soi = F.soi
     rels = index.relations
@@ -419,8 +574,25 @@ def build_facts(index, final, role, labels, notes, trust) -> dict:
                                   "equation": ent(d.id)})
                     break
         expr = _equation(index, d.id)
+        note = eq_notes.get(_sid(index, d.id), {"constants": {}, "units": {}})
+        consts = constants_in(expr)
+        forms = math_forms(expr)
+        symbols = []
+        for p in params:
+            if p.direction not in ("in", "out"):
+                continue
+            unit, src = note["units"].get(p.name), "researcher"
+            if not unit and _is_quantity(p.type):
+                unit, src = p.type.replace("'", "").split("::")[-1], "model"
+            symbols.append({**ent(p.id), "symbol": p.name, "role": "output" if p.direction == "out" else "input",
+                            "unit": unit or "", "unit_source": src if unit else ""})
         equations.append({**ent(d.id), "kind": "constraint" if d.kind == "constraint def" else "calculation",
-                          "expression": expr, "constants": _dedupe(_NUMBER.findall(expr)),
+                          "expression": expr, "constants": consts,
+                          "latex": forms["latex"] if forms else "", "unicode": forms["unicode"] if forms else "",
+                          "symbols": symbols,
+                          "constants_explained": [{"value": c, "meaning": note["constants"][c]} for c in consts
+                                                  if c in note["constants"]],
+                          "constants_unexplained": [c for c in consts if c not in note["constants"]],
                           "inputs": [ent(p.id) for p in inputs],
                           "output": next((ent(p.id) for p in params if p.direction == "out"), None),
                           "used_in": [{**ent(u), "owner": ent(elements[u].parent)} for u in usages if elements[u].parent],

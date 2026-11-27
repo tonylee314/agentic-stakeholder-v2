@@ -1,11 +1,11 @@
 # SysML Lens: status
 
-As of 2026-11-19. Read this first when resuming. How the system works: [ARCHITECTURE.md](ARCHITECTURE.md). Setup: [README.md](../README.md).
+As of 2026-11-27. Read this first when resuming. How the system works: [ARCHITECTURE.md](ARCHITECTURE.md). Setup: [README.md](../README.md).
 
 ## Current state
 
 - **Pipeline:** parser, four pillar agents, validator, synthesizer, selective redo, saved results and the stakeholder guide all work.
-  The 107 offline tests in `test_sysml_agents.py` pass (checked 2026-11-19).
+  The 113 offline tests in `test_sysml_agents.py` pass (checked 2026-11-27).
 - **GUI:** React + shadcn/ui, built output committed. Earlier sessions checked it in a browser against the mock backend: upload, live
   progress, every view that existed then (Structure, Requirements, Behavior and Packages, now replaced by the Diagrams tab), Inspector,
   Guide, fact-check panel, assumptions block, the full quiz flow, theme toggle, confirm-on-new-file, reopening a result from the URL,
@@ -31,6 +31,10 @@ As of 2026-11-19. Read this first when resuming. How the system works: [ARCHITEC
   test. Title block, names table without a source column, Word export (`report_docx.py`, `POST /api/report/docx`, `--docx`).
   10 new offline tests. Section 1 of every role report is now a detailed executive summary and the package figure is the last
   figure, in a new last body section "Model organization" (2026-11-19, backend and templates done; the built UI is not rechecked for it).
+  After pilot feedback (2026-11-27): section 1 is two short paragraphs plus a Terms table, each body section opens with a shaded
+  "Key points" box, and the mechanical and systems engineer reports set equations apart, numbered, with a "where" list that explains
+  units and constants from the names file ([REPORT_SPEC.md](REPORT_SPEC.md) section 16). Backend, templates, Word and Markdown export
+  done and tested; the UI source is changed but `sysml_agents/web` is not rebuilt (no Node.js on the machine used; see to-do 15).
   **UI part in progress, checked later:** the whitepaper-style sheet, print rules and "Download Word" button
   are being built and are not verified. Until the UI is rebuilt, the built UI (`sysml_agents/web`) does not match version 3.
 - **Experience level:** removed everywhere on 2026-11-15. The Python side has one `READER_BASELINE` (`/api/explain` ignores a `level`
@@ -61,14 +65,12 @@ As of 2026-11-19. Read this first when resuming. How the system works: [ARCHITEC
 9. **Final report, first open costs model calls:** a report is requested when its tab first shows for an audience. Version 3 with notes off
    makes no call with a complete names file (one shared plain-name call per model without one); with notes on, 2 per audience.
    Items 7 and 8 describe the built version 1 UI and must be rechecked after the UI rebuild.
-10. **Quiz fit with the version 3 report (researcher decides):** re-checked 2026-11-19 against the executive-summary reports, see
-    "Quiz fit with the version 3 report (executive summary)" in [STUDY_PROTOCOL.md](STUDY_PROTOCOL.md) section 3. The totals are unchanged: of 30
-    questions, 29 are answerable from the report body, and systems engineer question 7 only from appendix table C, the names table and Figure 3.
-    Nothing got worse. Section 1 alone states 25 of the 30 answers (mechanical engineer 6 of 10, project manager 10 of 10, systems engineer
-    9 of 10), so a participant who reads only the executive summary can answer most of the quiz; this is recorded as limitation 7. Project manager
-    questions 1, 5 and 8 (the requirement-limit values) are answerable from the body and from section 1. `study_sets/` is unchanged. The
-    researcher decides whether to keep project manager questions 1, 5 and 8, then redraws with a new recorded seed if any question changes.
-
+10. **Quiz fit with the version 3 report:** re-checked 2026-11-27 against the pilot-feedback reports, see "Quiz fit with the version 3
+    report (executive summary)" in [STUDY_PROTOCOL.md](STUDY_PROTOCOL.md) section 3. All 30 questions are now answerable from the report body
+    (systems engineer question 7 moved from Appendix to Body: the systems engineer structure section now names each part's definition).
+    Section 1 alone states 5 of 30 answers (25 before), so limitation 7 is much weaker. Watch points: mechanical engineer question 4 (the
+    expression is shown typeset in the body, as written only in Figure 4 alt text and appendix table D) and question 1 (the "where" entry
+    "mass: mass of milk heated, kg"). `study_sets/` is unchanged; the researcher decides whether to keep project manager questions 1, 5 and 8.
 11. **Final Report version 3, checks for the researcher.** Open one .docx in Word and one printed PDF and confirm the layout (margins,
     table header shading, captions, logo, running header, footer). The UI build is pending verification. The footer total shows
     "of 1" in viewers that never recalculate the page-count field (Word recalculates). RQ1 notes need a run with the switch on
@@ -86,6 +88,12 @@ As of 2026-11-19. Read this first when resuming. How the system works: [ARCHITEC
 14. **CATIA reference model (optional, by hand):** A private build guide (kept outside the repo) describes how to rebuild the frother in
     CATIA Magic (Cameo) 2024x as a reference for the advisor and a possible external baseline for a follow-up study. It was written without
     running CATIA, and the model has not been built. It is not needed for the pilot.
+15. **Rebuild the UI for the 2026-11-27 report changes:** on a machine with Node.js run `cd sysml_agents/web_src && npm install && npm run build`
+    (adds `katex` and `@types/katex`, which updates `package-lock.json`), then check the Final report tab in a browser: the Terms table in
+    section 1, the shaded Key points boxes, the numbered equations (mechanical engineer and systems engineer) and the printed page.
+16. **Equation constants (researcher confirms):** `names/milk_frother.json` explains 3900 as the specific heat of milk. The meanings of 1
+    (volume ratio before frothing), 0.0004 (foam gained per whisk revolution) and 60 (seconds per minute) and all units are the
+    researcher's reading of the formulas; the model gives no source.
 
 ## Planned next (approved)
 
@@ -122,6 +130,14 @@ which is the bug fixed in the fourth session. With the pillars' own model as val
 were caught but the wrong Jug description was missed. Keep `claude-on-arc` as validator.
 
 ## Changelog
+
+- **2026-11-27 (Final Report: pilot feedback):** executive summary cut to two high-level paragraphs per role plus a Terms table (every term
+  the report uses; two-pass render, no model call). Shaded "Key points" box (one to four bullets of counts and gaps) at the start of every
+  body section. Display equations in the mechanical and systems engineer analysis sections: typeset, numbered at the right, cited as
+  "Eq. (n)", with a "where" list; new `equations` block in the names file for units and the meaning of numbers, checked into
+  `checks.equation_notes_violations`. Word export writes Office math and shaded key points; Markdown writes `$$ ... \tag{n} $$`.
+  Unused section 1 macros removed. The systems engineer's "model describes itself" sentence moved to Model organization. Samples
+  regenerated; 6 new offline tests. UI source updated (KaTeX), `web/` not rebuilt. REPORT_SPEC section 16.
 
 - **2026-11-19 (Final Report: executive summary, docs):** section 1 of all three role reports is now "Executive summary" (detailed prose: bottom
   line, findings for the role, what each later section covers, largest gaps; no sentence about the report or the file; parts named with their

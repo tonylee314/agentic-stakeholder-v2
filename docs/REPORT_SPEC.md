@@ -1,6 +1,6 @@
 # Final Report specification, version 3
 
-Status: version 2 was approved by the researcher with three trims (section 13). Version 3 (2026-11-16) is built in the backend: model-written notes are off by default, the report has a title block, and it exports to Word. The UI part of version 3 (whitepaper-style sheet, "Download Word" button) is in progress; see [STATUS.md](STATUS.md). On 2026-11-19 section 1 became a detailed executive summary and the package figure moved to a last body section, "Model organization" (section 15).
+Status: version 2 was approved by the researcher with three trims (section 13). Version 3 (2026-11-16) is built in the backend: model-written notes are off by default, the report has a title block, and it exports to Word. The UI part of version 3 (whitepaper-style sheet, "Download Word" button) is in progress; see [STATUS.md](STATUS.md). On 2026-11-19 section 1 became a detailed executive summary and the package figure moved to a last body section, "Model organization" (section 15). On 2026-11-27, after pilot feedback, section 1 became two short paragraphs plus a Terms table, body sections open with a "Key points" box, and the mechanical and systems engineer reports set equations apart, numbered, with a "where" list (section 16).
 Version 1 (tables per role, 2026-11-15) is replaced. Its parser helpers, notes post-processing chain and claim check stay, and run only when the notes switch is on (section 7).
 Sample output: [report_samples/](report_samples/) (one report per role for the milk frother, rendered by the code on the mock backend).
 Templates: [../sysml_agents/report_templates/](../sysml_agents/report_templates/). Sources for the structure: [ARTIFACT_EVIDENCE.md](ARTIFACT_EVIDENCE.md), last section.
@@ -83,7 +83,7 @@ An entity used as a satisfier also has `is_system` (true for the system of inter
 | `main_activity`, `steps` | the activity with most successions, and its steps | as above | Froth; 4 steps |
 | `interactions` | list | always empty: the parser files `message` under kind `flow`, so a message cannot be told from a flow | empty |
 | `behavior_links` | list of {`kind`, `from`, `to`} | `report._behavior_links` | empty |
-| `equations` | list of constraint and calculation definitions: entity plus `kind` ("constraint" or "calculation"), `expression` (as written), `constants` (numbers in it), `inputs`, `output` (entity or None), `used_in` (uses, with `owner`), `bound` (list of {`param`, `attribute`, `equation`}), `unbound` (input entities no design value feeds), `is_bound` (bool) | `report._equation`, relations `bind` | HeatingEnergy (constraint, 4 inputs, none bound) and FoamRatio (calculation, 2 inputs, result bound to foamRatio) |
+| `equations` | list of constraint and calculation definitions: entity plus `kind` ("constraint" or "calculation"), `expression` (as written), `constants` (numbers in it), `latex` and `unicode` (the typeset forms from `math_forms`, both empty when the expression cannot be read), `symbols` (each `in` and `out` parameter: entity plus `symbol`, `role` "input" or "output", `unit`, `unit_source` "researcher", "model" or ""), `constants_explained` ([{`value`, `meaning`}] from the names file), `constants_unexplained` (numbers the names file does not explain), `inputs`, `output` (entity or None), `used_in` (uses, with `owner`), `bound` (list of {`param`, `attribute`, `equation`}), `unbound` (input entities no design value feeds), `is_bound` (bool) | `report._equation`, relations `bind` | HeatingEnergy (constraint, 4 inputs, none bound) and FoamRatio (calculation, 2 inputs, result bound to foamRatio) |
 | `analysis_cases` | list of entity | elements kind `analysis def`, `analysis` | empty |
 | `limit_checks` | list: {`requirement` (entity), `limit` (entity plus `value`), `attribute` (entity or None), `expression`, `design_value`, `computable` (bool), `result` ("meets", "does not meet" or None), `reason` (None, "no_value", "not_number", "limit_not_number", "no_attribute")} | `report.limit_checks` | 3 rows, none computable; frothQuality tied to foamRatio by `frother.foamRatio >= minVolumeRatio`, reason no_value |
 | `gaps` | gaps for **this role** only: {`ref`, `rank` (1 to 7), `type` (v1 words), `entities`, `params` (rank 4, else empty), `count`, `total` (ranks 6, 7), `text_plain` (one sentence with plain names, built in Python as `plain (Technical)`), `why`} | `report.gap_list`, filtered by `roles` | pm: G1 to G8; mechanical: G1 to G6, G8, G9; se: G1 to G9 |
@@ -127,6 +127,7 @@ An entity used as a satisfier also has `is_system` (true for the system of inter
 | Guard rails on model labels | At most four words; letters, spaces, hyphens and apostrophes only (no numbers, no unit symbols, no unit words from a fixed list); not empty; no label shared by two elements, except a usage and the definition it is typed by (jug and Jug), or two usages typed by the same definition. A rejected label falls back to the rule label and is logged in `checks.labels_rejected`. The override file is checked with the same rules, plus "no such element in the model" for a key that matches nothing; a violation is reported in `checks.names_file_violations`, not silently fixed, and the label is still used. The unit words are a fixed list in `report_names.py`. |
 | Model call | Input: one line per element (`ref`, name, kind, doc, owner name). Output: `{"labels": [{"ref": "...", "label": "..."}]}`. First task line `TASK: labels`. At most 200 elements are asked about. The reply is cached with the other model calls. Mock reply in `mock.py` returns the rule labels. A failed call is logged in `checks.labels_error` and the rule labels are used. |
 | Shown to readers | The appendix table "Terms and plain names used in this report" lists every label used in the report with its technical name and kind. The source ("override", "model" or "rule") is not shown; it stays in `labels[].source` of the report JSON. |
+| Equation notes | The names file may hold an `equations` block, keyed by equation `ref`: `units` maps a parameter name to its unit, `constants` maps a number as written in the expression to what it stands for. The researcher writes it, because a model can give its equation parameters no units and its numbers no meaning (the frother writes `3900`, the specific heat of milk, as a bare number). Each item from it carries `researcher: true` in the equation block's `where` list of the report JSON; the page, Word and Markdown do not mark it. `report_names.load_equation_notes` reads it; `check_equation_notes` reports an unknown equation, a parameter the equation does not have and a number not in its expression in `checks.equation_notes_violations`. No model call. |
 | Research record | `trust.labels` counts the labels named in the report by source; RQ1 reports the count, the share from the model, and the labels the researcher corrected. |
 
 ## 5. Template language
@@ -158,10 +159,13 @@ Templates load them with `{% import "_macros.j2" as m with context %}`. Because 
 | `lead()`, `note(section_id)`, `questions(intro)` | the model notes with a note marker, or nothing | |
 | `table(id, title)` (call block), `table_ref(id)` | an appendix table marker and the Markdown table; "Appendix table C" | letters from `tracker.set_appendix([...])` |
 | `gap_action(rank, gaps, detail=False)` | one plain instruction per gap rank | |
-| `values_state()`, `limits(r)`, `trace(r)`, `end(port, part)`, `conn_line(c, typed)`, `flow_line(f)`, `open_port_line(o)`, `eq_line(e)`, `gap_clause(rank, gs)`, `open_points(gaps)` | the shared sentences of section 1 (the executive summary) | Built from facts only. What each one prints, and the `SHORT` and `LONG` limits after which a list becomes a count: [report_templates/README.md](../sysml_agents/report_templates/README.md), "Reorder sections", and the comment above the macros in `_macros.j2` |
+| `values_state()`, `gap_clause(rank, gs)`, `open_points(gaps)` | the shared sentences of section 1 (the executive summary) | Built from facts only. What each one prints, and the `SHORT` and `LONG` limits after which a list becomes a count: [report_templates/README.md](../sysml_agents/report_templates/README.md), "Reorder sections", and the comment above the macros in `_macros.j2` |
 | `gap_text(g)` | the plain sentence of a gap for an appendix table, and records the elements it names | keeps the Terms and plain names table complete |
 | `front(title, subtitle, prepared_for)` | the title block marker (5.4); call it once at the top of each role template, before the first section | texts are plain; `"` becomes `'`. Wording and defaults: [report_templates/README.md](../sysml_agents/report_templates/README.md), "Title block" |
 | `names_table()`, `about_table()` | the two shared closing tables | the names table has no source column; the About table has a model-notes row only when notes exist |
+| `terms_table()` | the Term and Meaning table at the end of section 1: every term the whole report uses (`all_terms`, section 5.5), with no appendix letter | the appendix names table keeps the same rows |
+| `eq_lead(e)`, `eq_ref(e)`, `equation(e)` | "The heating energy balance (HeatingEnergy) is a constraint, Eq. (1):"; "Eq. (1)"; the display equation marker and its "where" list | mechanical engineer and systems engineer analysis sections |
+| `keypoints()` (call block), `kp_structure()`, `kp_requirements()`, `kp_analysis()`, `kp_behavior()`, `kp_context()`, `kp_open()`, `kp_organization()` | the shaded "Key points" box at the start of a body section, and the shared bullets per section kind (counts and gaps only, one to four bullets) | a role template may add its own `- ...` lines inside the call; no box when the call gives no bullet |
 
 Section ids: `summary`, `context`, `requirements`, `structure`, `behavior`, `analysis`, `open_points`, `organization`, `appendix`. Body sections are numbered by the backend in the order they appear; the appendix is not numbered. `summary` ("Executive summary") is first and `organization` ("Model organization") is the last body section, right before `appendix`. Each template also lists its body ids in `order`, so that section 1 can point at later sections by number; the tests check that the list matches the section lines.
 
@@ -175,6 +179,7 @@ A plain Python object in the render context. Methods return `""` or a value.
 | `first_mention(id)` | true the first time an id is named in the current section; records the id |
 | `first_term(key)` | true the first time a term is used in the report; records the key (`term()` calls it for the record only) |
 | `figure_number(kind)` | the figure's number (1, 2, ...), assigned on first call |
+| `equation_number(id)` | the display equation's number (1, 2, ...), assigned on first call |
 | `set_appendix(ids)`, `table_letter(id)` | `""`; the letter of a table id in that list (A, B, ...); an unknown id raises an error |
 | `used_terms()`, `mentioned_labels()` | term keys used so far; label rows {`plain`, `name`, `kind_plain`, `source`} for ids named so far, in order of first mention. `name` adds the owner, as in "time (in HeatingEnergy)", when another element of the model has the same technical name. |
 
@@ -196,7 +201,9 @@ The template renders Markdown with marker lines. A marker is a whole line: `<!--
 | `<!--@note field="lead"-->`, `field="section.<id>"`, `field="questions"` | next paragraph or list (for questions, the intro line and the list that follows it, two blocks) | `model` (model-written note) |
 | `<!--@synthesis-->` | next paragraph | `synthesis` (validated synthesis text; the parser reads it, no template prints one) |
 | `<!--@figure kind="connections" n="4" caption="..." alt="..."-->` | figure | `parser` |
-| `<!--@table id="requirements" letter="A" title="..."-->` then one or more Markdown tables separated by a blank line | table | `parser` |
+| `<!--@table id="requirements" letter="A" title="..."-->` then one or more Markdown tables separated by a blank line | table (`letter` is empty for the `terms` table of section 1) | `parser` |
+| `<!--@equation n="1" latex="..." unicode="..." source="..."-->` then lines `- <symbol> :: <meaning>` | display equation; the lines become its `where` list, and a meaning ending in `*` sets `researcher` | `parser` |
+| `<!--@keypoints-->` then `- ` lines | key points box | `template` |
 
 Each section also carries `ids`: every entity id named in it through `n`, `nn`, `q`, `full` or `who` (from the tracker). The note scope check (section 7) uses the union of the body sections.
 
@@ -218,6 +225,8 @@ Figure 6 shows the five packages of the model and the number of elements in each
 ```
 
 ### 5.5 Render sequence
+
+Every render of a template runs it twice with no model call: the first run collects the SysML terms the whole report uses, the second passes them as `all_terms` so section 1 can list them all before later sections print them.
 
 1. `build_facts` with empty `notes`; render once (first pass). Its mentioned ids define what notes may cite, and `trust.labels` is set from the labels it named.
 2. Notes off (the default): this is the only pass. The title block comes from this render. No notes call and no claim check run; `trust.fact_check` is empty (zero counts, `fact_score` None) and `trust.notes_present` is false.
@@ -336,7 +345,10 @@ The reference appendix holds tables only; why a figure cannot go there is in sec
                            {"type": "list", "prov": "template|model", "items": ["..."], "field": "questions"},
                            {"type": "figure", "prov": "parser", "kind": "connections", "n": 4, "caption": "...", "alt": "..."},
                            {"type": "table", "prov": "parser", "id": "requirements", "letter": "A", "title": "...",
-                            "tables": [{"columns": ["..."], "rows": [["..."]]}]}]}],
+                            "tables": [{"columns": ["..."], "rows": [["..."]]}]},
+                           {"type": "equation", "prov": "parser", "n": 1, "latex": "...", "unicode": "...", "source": "as written",
+                            "where": [{"symbol": "3900", "meaning": "...", "researcher": true}]},
+                           {"type": "keypoints", "prov": "template", "items": ["..."]}]}],
   "figures": {"connections": {"kind": "connections", "n": 4, "caption": "...", "alt": "...", "available": true,
                            "spec": {"frame": {"type": "ibd", "element_kind": "Block", "context": "", "name": "milk frother", "title": "milk frother"},
                                     "about": "...", "nodes": ["diagram nodes with plain names"], "edges": ["diagram edges"], "legend": ["..."]}}},
@@ -344,13 +356,14 @@ The reference appendix holds tables only; why a figure cannot go there is in sec
   "provenance": [{"section": "...", "field": "...", "text": "...", "ids": ["..."], "claims": []}],
   "trust": {"...": "as facts.trust, plus statements: {template, static, model, synthesis, figure, table, parser_share}"},
   "checks": {"ungrounded_ids": [], "out_of_scope_ids": [], "pm_rule_removed": [], "numeric_flags": [], "truncated_fields": [],
-             "unmapped_claims": [], "labels_rejected": [], "names_file_violations": [], "paths_replaced": [], "notes_error": "", "template_error": ""},
+             "unmapped_claims": [], "labels_rejected": [], "names_file_violations": [], "paths_replaced": [], "notes_error": "", "template_error": "",
+             "equation_notes_violations": []},
   "usage": {"model_calls": 0, "cached": true},
   "markdown": "added by build_report"
 }
 ```
 
-`header.line` names the notes only when `trust.notes_present` is true. `header.title`, `subtitle` and `role_line` come from the template's `front` marker (section 5.4). A statement is one sentence of a text block, one list item, one table row or one figure. Parser share = (template, figure and table statements) / (all statements except static). `checks` also gets `labels_error` when the plain-name call failed. With notes off, `provenance` is empty and `trust.statements.model` is 0. `figures` holds all nine kinds; `n` is null for a kind the role's report does not place, and `caption` then is empty. `labels` and each section's `ids` list real model element ids only. Section `number` is null for the appendix. Role specificity (RQ1) keeps the v1 measure: Jaccard overlap of the entity ids named in two reports.
+`header.line` names the notes only when `trust.notes_present` is true. `header.title`, `subtitle` and `role_line` come from the template's `front` marker (section 5.4). A statement is one sentence of a text block, one list item, one key point, one table row or one figure; a display equation counts as one plus one per "where" item. Parser share = (template, figure and table statements) / (all statements except static). `checks` also gets `labels_error` when the plain-name call failed. With notes off, `provenance` is empty and `trust.statements.model` is 0. `figures` holds all nine kinds; `n` is null for a kind the role's report does not place, and `caption` then is empty. `labels` and each section's `ids` list real model element ids only. Section `number` is null for the appendix. Role specificity (RQ1) keeps the v1 measure: Jaccard overlap of the entity ids named in two reports.
 
 Markdown export (`to_markdown`):
 
@@ -362,7 +375,15 @@ Markdown export (`to_markdown`):
 <header line>
 
 ## <number>. <title>            body sections in template order
+> **Key points**                 the shaded box, as a block quote
+> - <key point>
 <paragraphs>
+$$
+<latex> \tag{<n>}               display equation (mechanical engineer, systems engineer)
+$$
+where
+- $<symbol>$: <meaning>
+### Terms used in this report    the Terms table of section 1, no letter
 *<note text>* (written by the model)           only with notes on
 *Figure <n>: <caption>.*
 - <list items>
@@ -384,6 +405,8 @@ The Markdown title is `header.title`, not the model name. Print uses the same or
 | Text | Times New Roman 10 pt; title 18 pt bold, centered |
 | Tables | grid tables with a shaded header row that repeats on each page |
 | Figures | picture, then a centered italic caption "Figure N: caption." Without a picture the caption alone appears |
+| Display equations | Office math (Cambria Math) on a centre tab stop, the number "(N)" at the right margin, then "where" and one bullet per symbol |
+| Key points | shaded paragraphs with a maroon left rule, so Word shows one box; bold "Key points" label, then bullets |
 | Header and footer | logo on page 1 (`sysml_agents/report_templates/assets/vt_logo.png`); running title and role on later pages; footer "Page X of Y" with live fields. The cached total is 1 until Word recalculates, so a viewer that never recalculates shows "of 1" |
 
 Endpoint: `POST /api/report/docx`, body `{"key", "role", "figures"?}` where `figures` maps a figure kind to a PNG data URL. At most 12 figures are read, each at most 5 MB decoded; anything that is not a PNG data URL is ignored. The response is the .docx (`<file stem>_<role>.docx`). The report is built exactly as for `POST /api/report` (same notes switch). The UI sends its light print PNGs. `python run_sysml.py report --docx` writes the file with captions only, no pictures.
@@ -393,7 +416,8 @@ Endpoint: `POST /api/report/docx`, body `{"key", "role", "figures"?}` where `fig
 | Dimension | Project manager | Mechanical engineer | Systems engineer |
 |---|---|---|---|
 | Section order | summary, requirements, context, structure, behavior, analysis, open points, model organization | summary, structure, requirements (by part), analysis, behavior, context, open points, model organization | summary, context, requirements, structure, behavior, analysis, open points, model organization |
-| Executive summary (section 1, no figure; about 510, 490 and 810 words for the milk frother) | bottom line, each requirement with its limit and links, design values, what the model lacks for planning, what each later section covers, largest gaps | parts with their definitions, connections and flows, design values, both equations and their inputs, what each later section covers, largest gaps | the model's own description, requirements and their links, actors, structure with port definitions, every mode transition and the steps, equations, the quality check count, what each later section covers, largest gaps |
+| Executive summary (section 1, no figure; two paragraphs, about 160, 170 and 205 words for the milk frother, then the Terms table) | main parts, requirement link and verification counts, design values, the planning data the model lacks; largest gaps and why the design cannot yet be checked | main parts, design values and units, ports connected, how many equations can be evaluated; largest gaps and the physical data still to supply | main parts, requirement link and verification counts, ports connected and typed, behavior counts, design values, parser warnings; quality check counts, largest gaps and where the edit list is |
+| Display equations | none | analysis section | analysis section |
 | Full depth | requirements | structure, analysis | all |
 | Short (two to four sentences) | context, structure, behavior, analysis, model organization | context, behavior (modes only), model organization | none |
 | Figures (the package figure is last) | trace, context, flows, steps, equations, package (6) | parts, connections, trace, equations, modes, context, package (7) | context, trace, parts, connections, steps, modes, equations, package (8) |
@@ -459,3 +483,14 @@ The researcher approved the samples with three trims, applied in the templates:
 - The project manager body is about 1,290 words (the test limit is 1,400 words, counted over the text blocks and lists of the body sections). The 900-word target of trim 3 (section 13) is dropped.
 - The quiz fit was re-checked on the new reports: [STUDY_PROTOCOL.md](STUDY_PROTOCOL.md) section 3, "Quiz fit with the version 3 report (executive summary)".
 - `spec_version` stays "2" in the code.
+
+## 16. Pilot feedback changes (2026-11-27)
+
+Participant comments that prompted this round: a systems engineer found the report repetitive and asked for it to be more concise (section 1 restated every later section); a mechanical engineer asked "Eqs not defined correctly. Random numbers? Where is the 3900 coming from?"; participants asked for bullet points that let them skim, and for equations set apart as in a conference paper.
+
+- **Section 1 is two short paragraphs**, then the Terms table. Paragraph one gives the state of the model from the role's view as counts; paragraph two gives the largest gaps and what has to happen next. The element-by-element sentences (each connection, flow, requirement, transition and equation) and the paragraph that pointed at every later section are gone; the body sections still state them. The milk frother sizes are about 160 (project manager), 170 (mechanical engineer) and 205 (systems engineer) words, tested at 210 or fewer. The systems engineer's "The model describes itself as ..." sentence moved to section 8, "Model organization".
+- **Terms table in section 1** (`terms_table()`): the first table of the appendix names table, Term and Meaning, for every term the report uses. It has no appendix letter. A two-pass render collects the terms (section 5.5).
+- **Key points**: every body section opens with a shaded box of one to four bullets of counts and gaps (`keypoints()` and the shared `kp_*` macros). The prose that follows is unchanged.
+- **Display equations** (mechanical engineer and systems engineer, analysis section): each equation stands on its own line, typeset (KaTeX in the app, Office math in Word, LaTeX in Markdown), numbered (1), (2) at the right, with a "where" list that gives each symbol's plain name and unit and what each number stands for. The prose cites "Eq. (1)". An expression the reader cannot parse is shown as written. The project manager report shows no equations.
+- **Equation notes in the names file** (section 4): the frother file explains 3900, 1, 0.0004 and 60 and gives the units of every equation parameter. A number with no note is listed as "a number the model does not explain". The meanings of 1, 0.0004 and 60 are the researcher's reading of the formula; the model gives no source.
+- The quiz fit record in [STUDY_PROTOCOL.md](STUDY_PROTOCOL.md) section 3 dates from 2026-11-19 and has not been re-checked against this version.

@@ -18,7 +18,7 @@
 
 {{ m.lead() }}
 
-{% if model.doc %}The model describes itself as {{ model.doc|sentence|quote }} {% endif %}
+{# Paragraph A: the state of the model as a whole, as counts. Detail lives in the body sections. #}
 {% if soi and top_parts %}
 The system of interest is the {{ m.n(soi) }}, which is made of {{ num(top_parts|length) }} main {{ m.term("part", words(top_parts|length, "part", "parts")) }}{% if top_parts|length <= m.LONG %}:
 {{ m.pp(top_parts, "the") }}{% endif %}.
@@ -32,138 +32,37 @@ It holds {{ num(counts.requirements) }} {{ m.term("requirement", words(counts.re
 {{ of(counts.requirements_with_design, counts.requirements) }} {{ words(counts.requirements_with_design, "is", "are") }} linked to a design element by a
 {{ m.term("satisfy link") }}, and {{ of(counts.requirements_verified, counts.requirements) }} {{ words(counts.requirements_verified, "has", "have") }} a
 {{ m.term("verification case") }}.
+{% else %}
+It holds no requirements.
 {% endif %}
-{% if counts.ports %}In all, {{ of(counts.ports_connected, counts.ports) }} {{ m.term("port", words(counts.ports, "port", "ports")) }} {{ words(counts.ports_connected, "is", "are") }} connected. {% endif %}
+{% if counts.ports %}In all, {{ of(counts.ports_connected, counts.ports) }} {{ m.term("port", words(counts.ports, "port", "ports")) }} {{ words(counts.ports_connected, "is", "are") }} connected{% if counts.ports_all %}, and {{ of(counts.ports_typed, counts.ports_all) }} {{ words(counts.ports_typed, "is", "are") }} typed{% endif %}. {% endif %}
+{% set moves = transitions|rejectattr("is_initial")|list %}
+{% if state_machines or activities %}
+The behavior has {% if state_machines %}{{ count(counts.modes, m.term("operating mode", "operating mode"), m.term("operating mode", "operating modes")) }} with {{ count(moves|length, "transition") }}{% endif %}{% if state_machines and activities %} and {% endif %}{% if activities %}{{ count(activities|length, "activity", "activities") }}{% endif %}{% if not counts.behavior_links %}; none of it is assigned to a part{% endif %}.
+{% else %}
+The model defines no activities or operating modes.
+{% endif %}
 {{ m.values_state() }}
 The parser read the model with {{ count(trust.parser_warnings, "warning") }}.
 
 
-{% if actors or use_cases %}
-{% if actors|length == 1 %}The model names one {{ m.term("actor") }}, the {{ m.n(actors[0]) }}, who takes part in {% elif actors %}The model names {{ num(actors|length) }} {{ m.term("actor", "actors") }}{% if actors|length <= m.SHORT %}, {{ m.nn(actors, "", "the") }}{% endif %}, who take part in {% else %}The model names no actor. It holds {% endif %}
-{{ num(use_cases|length) }} {{ m.term("use case", words(use_cases|length, "use case", "use cases")) }}{{ ": " ~ m.nn(use_cases) if use_cases and use_cases|length <= m.SHORT else "" }}.
-{% set subjects = use_cases|map(attribute="subject")|select|unique(attribute="id")|list %}
-{% if subjects|length == 1 %}{{ "Both use cases name" if use_cases|length == 2 else "Every use case names" if use_cases|length > 2 else "The use case names" }} the {{ m.n(subjects[0]) }} as {{ "its" if use_cases|length == 1 else "their" }} subject. {% endif %}
-{% set unlinked = use_cases|rejectattr("linked_behavior")|list %}
-{% if unlinked %}{% if unlinked|length == 2 and use_cases|length == 2 %}Neither use case is linked{% elif unlinked|length == use_cases|length %}No use case is linked{% else %}{{ of(unlinked|length, use_cases|length) }} use cases {{ words(unlinked|length, "is", "are") }} not linked{% endif %} to an action or an operating mode. {% endif %}
-{% else %}
-The model defines no actors or use cases, so it does not say who uses the system or for what.
-{% endif %}
-
-
-{% if requirements %}
-{% if requirements|length <= m.SHORT %}
-{% for r in requirements %}The {{ m.n(r, "requirement") }} {{ m.trace(r) }}. {% endfor %}
-{% endif %}
-The model records which verification case checks a requirement, not the result of that check.
-{% else %}
-The model holds no requirements, so there is nothing to trace.
-{% endif %}
-
-
-{% if soi and top_parts %}
-{% for p in top_parts if p.contains %}The {{ m.n(p) }} contains {% if p.contains|length <= m.LONG %}{{ m.pp(p.contains, "the") }}{% else %}{{ num(p.contains|length) }} inner parts{% endif %}. {% endfor %}
-{% if connections|length > m.SHORT %}
-The model joins the parts in {{ num(connections|length) }} {{ m.term("connection", "connections") }}, listed in {{ sec("structure") }}.
-{% else %}
-{% for c in connections %}{{ m.conn_line(c, true) }} {% endfor %}
-{% endif %}
-{% set conj = ports|selectattr("conjugated")|list %}
-{% if conj and conj|length <= 4 %}{{ m.nn(conj, "", "the")|cap }} {{ words(conj|length, "is", "are") }} {{ m.term("conjugated") }}. {% elif conj %}{{ num(conj|length)|cap }} of the ports are {{ m.term("conjugated") }}. {% endif %}
-{% if flows|length > m.SHORT %}
-The model has {{ num(flows|length) }} {{ m.term("flow", "flows") }} of items between parts.
-{% else %}
-{% for f in flows %}{{ m.flow_line(f) }} {% endfor %}
-{% endif %}
-{% if not connections and not flows %}
-The model defines no connections or flows between parts.
-{% endif %}
-{% if open_ports|length > 3 %}
-{{ num(open_ports|length)|cap }} ports are not connected to anything in the model.
-{% else %}
-{% for o in open_ports %}{{ m.open_port_line(o) }} {% endfor %}
-{% endif %}
-{% if counts.ports_all %}{{ of(counts.ports_typed, counts.ports_all) }} {{ words(counts.ports_all, "port is", "ports are") }} typed by a port definition. {% endif %}
-{% else %}
-The model defines no parts under a system of interest, so it has no structure to describe.
-{% endif %}
-
-
-{% if state_machines or activities %}
-{% for sm in state_machines %}
-{% set moves = sm.transitions|rejectattr("is_initial")|list %}
-The {{ m.n(sm) }} defines {{ num(sm.states|length) }} {{ m.term("operating mode", words(sm.states|length, "operating mode", "operating modes")) }}{% if sm.states|length <= m.LONG %}:
-{{ m.qq(sm.states) }}{% endif %}.{% if sm.initial %} It starts in {{ m.q(sm.initial) }}. {% endif %}
-{% if moves and moves|length <= m.LONG %}Its {{ count(moves|length, "transition") }} {{ words(moves|length, "runs", "run") }}: {% for t in moves %}from {{ m.q(t.from) }} to {{ m.q(t.to) }} {% if t.trigger %}on {{ m.n(t.trigger) }}{% else %}with no trigger{% endif %}{% if loop.revindex == 2 %}; and {% elif not loop.last %}; {% endif %}{% endfor %}. {% elif moves %}It has {{ count(moves|length, "transition") }}. {% endif %}
-{% endfor %}
-{% for a in activities %}
-The {{ m.n(a) }} lists {{ num(a.steps|length) }} {{ m.term("action", words(a.steps|length, "action", "actions")) }} in order{% if a.steps|length <= m.LONG %}: {{ m.nn(a.steps) }}{% elif a.steps %}, from {{ m.n(a.steps[0]) }} to {{ m.n(a.steps[-1]) }}{% endif %}.
-{% endfor %}
-{% if not counts.behavior_links %}
-The model assigns none of these steps or modes to a part.
-{% endif %}
-{% else %}
-The model defines no activities or operating modes.
-{% endif %}
-
-
-{% if equations %}
-The model contains {{ count(equations|length, "equation") }}.
-{% if equations|length <= 4 %}
-{% for e in equations %}{{ m.eq_line(e) }} {% endfor %}
-{% else %}
-{{ of(counts.equations_bound, counts.equations)|cap }} equations {{ words(counts.equations_bound, "is", "are") }} tied to a design value.
-{% endif %}
-{% else %}
-The model contains no equations.
-{% endif %}
-{% if not analysis_cases %}
-The model holds no analysis cases, so it records no simulation results or trade studies.
-{% endif %}
-
-
+{# Paragraph B: model quality, the largest gaps and where the edit list is. #}
 {% set passed = quality|selectattr("result", "equalto", "pass")|list %}
 {% set failed = quality|selectattr("result", "equalto", "fail")|list %}
-{% if actors or use_cases %}
-{{ sec("context")|cap }} says who uses the system and for what{% if open_ports %}, and names the {{ words(open_ports|length, "port", "ports") }} that {{ words(open_ports|length, "is", "are") }} not connected inside the model{% endif %}.
-{% else %}
-{{ sec("context")|cap }} finds that the model names no actors or use cases.
-{% endif %}
-{% if requirements %}
-{{ sec("requirements")|cap }} gives the statement, definition, limits and links of each requirement and the verification cases that check them.
-{% else %}
-The model holds no requirements, so {{ sec("requirements") }} has nothing to trace.
-{% endif %}
-{% if soi and top_parts %}
-{{ sec("structure")|cap }} lists the parts, the connections with their port definitions, the flows and the design values.
-{% else %}
-{{ sec("structure")|cap }} finds no parts under a system of interest.
-{% endif %}
-{% if state_machines or activities %}
-{{ sec("behavior")|cap }} gives {% if activities %}the steps in order{% endif %}{% if activities and state_machines %}, {% endif %}{% if state_machines %}every mode transition and whether the modes can be reached from the start{% endif %}.
-{% else %}
-{{ sec("behavior")|cap }} finds no activities or operating modes.
-{% endif %}
-{% if equations %}
-{{ sec("analysis")|cap }} covers the equations, how they tie to design values and whether any requirement limit can be checked.
-{% else %}
-{{ sec("analysis")|cap }} finds no equations.
-{% endif %}
-{{ sec("open_points")|cap }} gives the results of {{ count(quality|length, "model-quality check") }} ({{ "none pass" if not passed else num(passed|length) ~ " " ~ words(passed|length, "passes", "pass") }}, {{ "none fail" if not failed else num(failed|length) ~ " " ~ words(failed|length, "fails", "fail") }}), the model edits to make next and the data the model cannot hold.
-{% if packages %}
-{{ sec("organization")|cap }} shows the {{ num(packages|length) }} {{ words(packages|length, "package", "packages") }}, what each holds and the libraries the root package imports.
-{% else %}
-{{ sec("organization")|cap }} notes that the model defines no packages.
-{% endif %}
-The reference appendix holds the tables behind these sections, including the traceability matrix and the model-quality checklist.
-
-
+Of {{ count(quality|length, "model-quality check") }}, {{ num(passed|length) }} {{ words(passed|length, "passes", "pass") }} and {{ "none fail" if not failed else num(failed|length) ~ " " ~ words(failed|length, "fails", "fail") }}.
 {{ m.open_points(gaps) }}
+{{ sec("open_points")|cap }} gives the model edits that close them.
+
+
+{{ m.terms_table() }}
 
 
 {{ m.note("summary") }}
 
 
 {{ m.section("context", "Operational context and stakeholder needs") }}
+
+{% call m.keypoints() %}{{ m.kp_context() }}{% endcall %}
 
 {% if actors or use_cases %}
 {% if actors|length == 1 %}The model names one {{ m.term("actor") }}, the {{ m.n(actors[0]) }}, who takes part in {% elif actors %}The model names {{ num(actors|length) }} {{ m.term("actor", "actors") }}, {{ m.nn(actors, "", "the") }}, who take part in {% else %}The model names no actor. It holds {% endif %}
@@ -197,6 +96,8 @@ The model does not name stakeholders or concerns, and it does not mark any requi
 
 
 {{ m.section("requirements", "Requirements and traceability") }}
+
+{% call m.keypoints() %}{{ m.kp_requirements() }}{% endcall %}
 
 {% if requirements %}
 The model holds {{ num(counts.requirements) }} {{ m.term("requirement", words(counts.requirements, "requirement", "requirements")) }}.
@@ -253,6 +154,8 @@ The model holds no requirements, so there is nothing to trace.
 
 {{ m.section("structure", "System structure and interfaces") }}
 
+{% call m.keypoints() %}{{ m.kp_structure() }}{% endcall %}
+
 {% if soi and top_parts %}
 The {{ m.n(soi) }} is made of {{ num(top_parts|length) }} main {{ m.term("part", words(top_parts|length, "part", "parts")) }}:
 {{ m.pp(top_parts, "the") }}.
@@ -260,6 +163,11 @@ The {{ m.n(soi) }} is made of {{ num(top_parts|length) }} main {{ m.term("part",
 The {{ m.n(p) }} contains {{ m.pp(p.contains, "the") }}.
 {% endfor %}
 The part tree holds {{ count(parts|length, "part") }} in all, counting the {{ m.SYS }} itself.
+{# Every part's definition by its technical name, also where the plain label hides it ("controller" is a Controller). #}
+{% set typed = parts|rejectattr("is_system")|selectattr("definition")|list %}
+{% if typed and typed|length <= m.LONG %}
+By definition, {% for p in typed %}the {{ p.plain }} is {{ "an" if p.definition.name[:1] in "AEIOUaeiou" else "a" }} {{ p.definition.name }}{% if loop.revindex == 2 %} and {% elif not loop.last %}, {% endif %}{% endfor %}.
+{% endif %}
 Across parts, ports and items the model names {{ num(counts.design_attributes) }} design {{ m.term("attribute", words(counts.design_attributes, "attribute", "attributes")) }} and fills in
 {{ of(counts.design_values, counts.design_attributes) }}{% for a in attributes|selectattr("has_value") %}{{ ":" if loop.first else ";" }} the {{ m.n(a) }} is {{ m.value(a) }}{% endfor %}.
 {% if counts.attributes and not counts.attributes_with_units %}None of the {{ counts.attributes }} attributes in the model, including requirement limits and equation parameters, is typed with a unit. {% endif %}
@@ -303,6 +211,8 @@ The model defines no parts under a system of interest, so no structure figures a
 
 
 {{ m.section("behavior", "System behavior") }}
+
+{% call m.keypoints() %}{{ m.kp_behavior() }}{% endcall %}
 
 {% for a in activities %}
 The {{ m.n(a) }} is an activity of {{ num(a.steps|length) }} {{ m.term("action", words(a.steps|length, "action", "actions")) }} in sequence:
@@ -353,15 +263,21 @@ The model defines no messages between parts, so no {{ m.term("sequence diagram")
 
 {{ m.section("analysis", "Parametric analysis and trade studies") }}
 
+{% call m.keypoints() %}{{ m.kp_analysis() }}{% endcall %}
+
 {% if equations %}
-The model contains {{ count(equations|length, "equation") }}.
+The model contains {{ count(equations|length, "equation") }}{% if equations|length > 1 %}, numbered below{% endif %}.
+
 {% for e in equations %}
-The {{ m.n(e) }} is a {{ m.term(e.kind) }}: `{{ e.expression }}`.
-Its inputs are {{ m.nn(e.inputs) }}{% if e.output %}, and its result is the {{ m.n(e.output) }}{% endif %}.
+{{ m.eq_lead(e) }}
+
+{{ m.equation(e) }}
+
 {% endfor %}
+
 {% set used = equations|map(attribute="used_in")|sum(start=[]) %}
 {% if used %}
-The model uses them as {{ m.nn(used, "", "the") }} in the {{ m.nn(used|map(attribute="owner")|unique(attribute="id")|list) }}.
+The model uses {{ "it" if equations|length == 1 else "them" }} as {{ m.nn(used, "", "the") }} in the {{ m.nn(used|map(attribute="owner")|unique(attribute="id")|list) }}.
 {% endif %}
 
 {% set binds = equations|map(attribute="bound")|sum(start=[]) %}
@@ -379,8 +295,6 @@ None of the {{ num(n_inputs) }} equation inputs is bound.
 {% elif n_unbound %}
 {{ of(n_unbound, n_inputs)|cap }} equation inputs {{ words(n_unbound, "is", "are") }} not bound.
 {% endif %}
-{% set consts = equations|map(attribute="constants")|sum(start=[]) %}
-{% if consts %}Numbers inside the equations ({{ join_and(consts) }}) are shown as written. {% endif %}
 {% else %}
 {{ m.fixed() }}
 The model contains no equations.
@@ -416,6 +330,8 @@ The model holds no analysis cases, so it records no simulation results or trade 
 
 {{ m.section("open_points", "Open points and next steps") }}
 
+{% call m.keypoints() %}{{ m.kp_open() }}{% endcall %}
+
 {% set passed = quality|selectattr("result", "equalto", "pass")|list %}
 {% set failed = quality|selectattr("result", "equalto", "fail")|list %}
 {% set info = quality|selectattr("result", "equalto", "info")|list %}
@@ -446,7 +362,10 @@ These are gaps in the model, not a risk assessment.
 
 {{ m.section("organization", "Model organization") }}
 
+{% call m.keypoints() %}{{ m.kp_organization() }}{% endcall %}
+
 {% if packages %}
+{% if model.doc %}The model describes itself as {{ model.doc|sentence|quote }} {% endif %}
 Its root {{ m.term("package") }}, the {{ m.n(model) }}, holds {{ num(packages|length) }} {{ words(packages|length, "package", "packages") }}.
 {% for p in packages %}
 {% if loop.index0 % 3 == 0 %}

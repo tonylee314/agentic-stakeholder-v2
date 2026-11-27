@@ -43,6 +43,7 @@ MIN_COL = 700                              # twips
 MAX_WEIGHT = 80                            # characters; one very long cell does not squash the other columns
 
 W_NS = ('xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" '
+        'xmlns:m="http://schemas.openxmlformats.org/officeDocument/2006/math" '
         'xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" '
         'xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing"')
 A_NS = "http://schemas.openxmlformats.org/drawingml/2006/main"
@@ -199,6 +200,48 @@ def _centered(text, after, italic=False, bold=False) -> str:
     return _para(_run(text, bold=bold, italic=italic) if text else "", None, f'<w:spacing w:after="{after}"/><w:jc w:val="center"/>')
 
 
+def _equation(b) -> str:
+    """A display equation: Office math centred on a tab stop, its number at the right margin, then the "where" list.
+    Word sets letters in math runs in italics, as a paper does. An expression the reader could not parse stays as text."""
+    tabs = ('<w:keepNext/>'                                      # pPr children in schema order: keepNext, tabs, spacing
+            f'<w:tabs><w:tab w:val="center" w:pos="{CONTENT_WIDTH // 2}"/><w:tab w:val="right" w:pos="{CONTENT_WIDTH}"/></w:tabs>'
+            '<w:spacing w:before="120" w:after="120"/>')
+    text = b.get("unicode") or ""
+    if text:
+        math = ('<m:oMath><m:r><w:rPr><w:rFonts w:ascii="Cambria Math" w:hAnsi="Cambria Math"/></w:rPr>'
+                f'<m:t xml:space="preserve">{_esc(text)}</m:t></m:r></m:oMath>')
+    else:
+        math = (f'<w:r><w:rPr><w:rFonts w:ascii="Consolas" w:hAnsi="Consolas"/></w:rPr>'
+                f'<w:t xml:space="preserve">{_esc(b.get("source", ""))}</w:t></w:r>')
+    out = [_para('<w:r><w:tab/></w:r>' + math + '<w:r><w:tab/></w:r>' + _run(f"({b.get('n')})"), None, tabs)]
+    where = b.get("where") or []
+    if where:
+        out.append(_para(_run("where"), "BodyText", '<w:keepNext/><w:spacing w:after="40"/>'))
+        for i, w in enumerate(where):
+            sym = w["symbol"]
+            sym_run = (_run(sym) if re.fullmatch(r"[\d.]+", sym) else _run(sym, italic=True))
+            keep = "<w:keepNext/>" if i < len(where) - 1 else ""
+            out.append(_para(sym_run + _run(f": {w['meaning']}"), "ListParagraph",
+                             f'{keep}<w:numPr><w:ilvl w:val="0"/><w:numId w:val="100"/></w:numPr><w:spacing w:after="20"/>'))
+    return "".join(out)
+
+
+def _keypoints(items) -> str:
+    """The "Key points" box: shaded paragraphs with one left rule, so Word joins them into one box.
+    pPr children keep schema order: keepNext, numPr, pBdr, shd, spacing, ind."""
+    rule = ('<w:pBdr><w:left w:val="single" w:sz="18" w:space="6" w:color="861F41"/></w:pBdr>'
+            '<w:shd w:val="clear" w:color="auto" w:fill="EDEDED"/>')
+    out = [_para(_run("Key points", bold=True), None,
+                 '<w:keepNext/>' + rule + '<w:spacing w:before="60" w:after="40"/><w:ind w:left="170" w:right="170"/>')]
+    for i, it in enumerate(items):
+        last = i == len(items) - 1
+        out.append(_para(_run(it), "ListParagraph",
+                         ('' if last else '<w:keepNext/>') + '<w:numPr><w:ilvl w:val="0"/><w:numId w:val="100"/></w:numPr>'
+                         + rule + f'<w:spacing w:after="{"160" if last else "20"}"/>'
+                         + '<w:ind w:left="530" w:right="170" w:hanging="360"/>'))
+    return "".join(out)
+
+
 def _widths(columns, rows) -> list[int]:
     n = len(columns)
     weights = [max(4, min(MAX_WEIGHT, max([len(str(columns[c]))] + [len(str(r[c])) for r in rows if c < len(r)])))
@@ -264,8 +307,13 @@ class _Builder:
         model = b.get("prov") == "model"
         if t == "figure":
             return self.figure(b)
+        if t == "equation":
+            return _equation(b)
+        if t == "keypoints":
+            return _keypoints(b.get("items", []))
         if t == "table":
-            out = [_para(_run(f"Table {b.get('letter', '')}. {b.get('title', '')}"), "Heading2")]
+            title = f"Table {b['letter']}. {b.get('title', '')}" if b.get("letter") else b.get("title", "")
+            out = [_para(_run(title), "Heading2")]
             for tb in b.get("tables", []):
                 out.append(_table(tb["columns"], tb["rows"]))
             return "".join(out)

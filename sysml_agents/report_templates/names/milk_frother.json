@@ -88,5 +88,20 @@
     "Behavior::OverTemp": "overheating",
 
     "Traceability::FrothTest": "froth test"
+  },
+  "equations_about": "Set by the researcher, because the model file gives its equation parameters no units and its numbers no meaning. Keys are equation refs; 'units' maps a parameter name to its unit, 'constants' maps a number as written in the equation to what it stands for. The report JSON flags each item from here as set by the researcher (`researcher` in the equation's `where` list); the page does not mark it. Spec: docs/REPORT_SPEC.md section 4.",
+  "equations": {
+    "Parametrics::HeatingEnergy": {
+      "units": {"power": "W", "time": "s", "mass": "kg", "deltaT": "K"},
+      "constants": {"3900": "specific heat capacity of milk, in J/(kg·K)"}
+    },
+    "Parametrics::FoamRatio": {
+      "units": {"rpm": "rev/min", "time": "s", "ratio": "dimensionless (foam volume over milk volume)"},
+      "constants": {
+        "1": "the volume ratio before frothing (milk only, no foam)",
+        "0.0004": "foam gained per whisk revolution, an empirical coefficient",
+        "60": "seconds per minute, so rpm times time in seconds over 60 gives revolutions"
+      }
+    }
   }
 }

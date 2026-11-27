@@ -91,6 +91,48 @@ def load_override(stem: str, names_dir: str | None = None) -> dict:
     return {str(k): str(v) for k, v in (labels or {}).items()}
 
 
+def load_equation_notes(stem: str, names_dir: str | None = None) -> dict:
+    """{equation ref: {"constants": {number: meaning}, "units": {param name: unit}}} from the `equations` block of
+    names/<stem>.json, or {} when there is no file or no block. The researcher writes these; the model file does not
+    say what a number inside an equation stands for or which unit an untyped parameter has."""
+    path = os.path.join(names_dir or NAMES_DIR, f"{stem}.json")
+    if not os.path.isfile(path):
+        return {}
+    with open(path, encoding="utf-8") as f:
+        data = json.load(f)
+    block = data.get("equations") if isinstance(data, dict) else None
+    out = {}
+    for ref, entry in (block or {}).items():
+        if not isinstance(entry, dict):
+            continue
+        out[str(ref)] = {"constants": {str(k): str(v) for k, v in (entry.get("constants") or {}).items()},
+                         "units": {str(k): str(v) for k, v in (entry.get("units") or {}).items()}}
+    return out
+
+
+def check_equation_notes(index, notes: dict) -> list:
+    """Problems in the `equations` block: {ref, item, reason}. An unknown equation, a parameter the equation does not
+    have and a number that is not in its expression are reported, never silently dropped."""
+    from .report import _equation
+    from .report_facts import constants_in
+    by_ref = {_sid(index, e.id): e for e in index.elements.values() if e.kind in ("constraint def", "calc def")}
+    out = []
+    for ref, entry in notes.items():
+        d = by_ref.get(ref)
+        if d is None:
+            out.append({"ref": ref, "item": "", "reason": "no such equation in the model"})
+            continue
+        params = {index.elements[c].name for c in d.children if index.elements[c].kind == "attribute"}
+        consts = set(constants_in(_equation(index, d.id)))
+        for k in entry["units"]:
+            if k not in params:
+                out.append({"ref": ref, "item": k, "reason": "the equation has no parameter of this name"})
+        for k in entry["constants"]:
+            if k not in consts:
+                out.append({"ref": ref, "item": k, "reason": "this number is not in the equation"})
+    return out
+
+
 def check_override(index, override: dict) -> list:
     """Guard-rail violations of the override file: {ref, label, reason}. Unknown refs are reported too."""
     by_ref = {_sid(index, e.id): e.id for e in universe(index)}

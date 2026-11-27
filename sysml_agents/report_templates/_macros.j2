@@ -3,7 +3,7 @@
   A role template loads them with:   {% import "_macros.j2" as m with context %}
 
   Wording you may want to change in this file:
-    TERMS     the short definition of a SysML term, listed in the Terms table of the appendix (the text prints the term only)
+    TERMS     the short definition of a SysML term, listed in the Terms tables of section 1 and the appendix (the text prints the term only)
     CAPTIONS  the caption under each figure
   Lines that start with "<!--@" are markers. The backend reads them to split the report into blocks.
   Keep each marker on a line of its own and do not change its spelling.
@@ -167,13 +167,8 @@ the {{ n(x) }}{% if x.is_system %} as a whole{% endif %}
 {#- ============================================================ executive summary pieces -->
 
   Shared sentences for section 1 of the three role templates. Each one is built from facts only and reads well for any model.
+  Section 1 is high level (counts and the largest gaps); element-by-element sentences belong in the body sections.
   values_state()       how many design values are filled in, whether attributes carry units, whether a limit can be checked
-  limits(r)            "the minimum volume ratio (minVolumeRatio) at 2.0" for the limits of one requirement
-  trace(r)             what the model links to one requirement, as a predicate: "is linked by a satisfy link to ... and has ..."
-  conn_line(c, typed)  one connection, port to port, with what it carries (typed=True adds the port definition)
-  flow_line(f)         one flow of an item between two parts
-  open_port_line(o)    one port that connects to nothing
-  eq_line(e)           one equation: inputs, result, which inputs are tied to design values
   gap_clause(rank, gs), open_points(gaps)   the largest gaps, as statements, with the closing sentence about gaps
 -#}
 {%- macro values_state() -%}
@@ -185,54 +180,6 @@ It names no design values.
 {%- if counts.limit_checks_computable -%}
 {{ " " }}{{ of(counts.limit_checks_computable, counts.limit_checks)|cap }} requirement limits can be checked against a design value; the analysis section gives the results.
 {%- endif -%}
-{%- endmacro -%}
-
-{%- macro limits(r) -%}
-{%- for l in r.limits -%}
-the {{ n(l) }} at {{ l.value }}{{ " " ~ l.unit if l.unit else "" }}{% if loop.revindex == 2 %} and {% elif not loop.last %}, {% endif %}
-{%- endfor -%}
-{%- endmacro -%}
-
-{%- macro trace(r) -%}
-{%- if r.has_design and r.verified -%}
-is linked by a satisfy link to {{ who_list(r.satisfied_by) }} and has the verification case {{ nn(r.verified_by) }}
-{%- elif r.has_design -%}
-is linked by a satisfy link to {{ who_list(r.satisfied_by) }} but has no verification case
-{%- elif r.verified -%}
-has the verification case {{ nn(r.verified_by) }} but is linked to no design element
-{%- else -%}
-is linked to no design element and has no verification case
-{%- endif -%}
-{%- endmacro -%}
-
-{%- macro end(port, part) -%}
-{%- if port.id == part.id -%}the {{ pn(part) }}{%- else -%}the {{ n(port) }} of the {{ pn(part) }}{%- endif -%}
-{%- endmacro -%}
-
-{%- macro conn_line(c, typed=False) -%}
-{%- if c.named -%}The {{ n(c) }} joins{%- else -%}An unnamed connection joins{%- endif %} {{ end(c.from_port, c.from_part) }} to {{ end(c.to_port, c.to_part) }}
-{%- if typed and c.port_def.kind == "port def" -%}, using the {{ n(c.port_def) }}{% if c.carries %}, which carries {{ nn(c.carries) }}{% endif %}
-{%- elif c.carries %} and carries {{ nn(c.carries) }}{% endif -%}.
-{%- endmacro -%}
-
-{%- macro flow_line(f) -%}
-{{ n(f.item)|cap }} flows directly from the {{ pn(f.from_part) }} to the {{ pn(f.to_part) }}{% if f.carries %}, and the model gives it {{ count(f.carries|length, "attribute") }}, {{ nn(f.carries) }}{% endif %}.
-{%- endmacro -%}
-
-{%- macro open_port_line(o) -%}
-The {{ n(o) }} on the {{ pn(o.owner) }}{% if o.carries %}, which {{ "takes in" if o.carries[0].direction == "in" else "gives out" if o.carries[0].direction == "out" else "carries" }} {{ nn(o.carries) }},{% endif %} is not connected to anything in the model.
-{%- endmacro -%}
-
-{%- macro eq_line(e) -%}
-The {{ n(e) }} {% if e.inputs %}takes {{ nn(e.inputs) }} as {{ words(e.inputs|length, "its input", "inputs") }}{% else %}has no inputs{% endif %}{% if e.output %} and gives the {{ n(e.output) }}{% endif %}.
-{%- if e.inputs -%}
-{{ " " }}{% if e.unbound|length == e.inputs|length %}{{ "Its input is not" if e.inputs|length == 1 else "None of its inputs is" }} tied to a design value.
-{%- elif e.unbound %}{{ of(e.unbound|length, e.inputs|length)|cap }} inputs {{ words(e.unbound|length, "is", "are") }} not tied to a design value.
-{%- else %}{{ "Its input is" if e.inputs|length == 1 else "All its inputs are" }} tied to a design value.{% endif %}
-{%- endif -%}
-{%- for b in e.bound -%}
-{{ " " }}Its {{ n(b.param) }} is tied to the {{ n(b.attribute) }}, which {% if b.attribute.has_value %}is {{ value(b.attribute) }}{% else %}has no value in the model{% endif %}.
-{%- endfor -%}
 {%- endmacro -%}
 
 {%- macro gap_clause(rank, gs) -%}
@@ -367,13 +314,27 @@ Give the attributes units ({{ of(gs[0].total - gs[0].count, gs[0].total) }} {{ w
 
   The tables every role ends with: terms and plain names, and about this report.
 -#}
-{%- macro names_table() -%}
-{% call table("names", "Terms and plain names used in this report") %}
+{%- macro terms_rows(keys) -%}
 | Term | Meaning |
 |---|---|
-{% for key in tracker.used_terms() %}
+{% for key in keys %}
 | {{ key }} | {{ TERMS[key]|cell }} |
 {% endfor %}
+{%- endmacro -%}
+
+{#- terms_table(): the Term | Meaning table at the end of the executive summary. It lists every term the whole report
+    uses (`all_terms`, collected by a first render), so a reader can check a term before reading on. It has no
+    appendix letter; the appendix keeps its own copy in names_table(). -#}
+{%- macro terms_table() -%}
+{%- if all_terms -%}
+{{ "\n" }}<!--@table id="terms" letter="" title="Terms used in this report"-->
+{{ terms_rows(all_terms) }}
+{%- endif -%}
+{%- endmacro -%}
+
+{%- macro names_table() -%}
+{% call table("names", "Terms and plain names used in this report") %}
+{{ terms_rows(tracker.used_terms()) }}
 
 | Plain name | Technical name | Kind |
 |---|---|---|
@@ -397,4 +358,158 @@ Give the attributes units ({{ of(gs[0].total - gs[0].count, gs[0].total) }} {{ w
 | Text written by the model | {{ count(trust.note_count, "note") }}, marked "written by the model"; fact check: {% if trust.fact_check.error %}unavailable{% else %}{{ of(trust.fact_check.supported, trust.fact_check.total) }} claims supported{% endif %} |
 {% endif %}
 {% endcall %}
+{%- endmacro -%}
+
+
+{#- ================================================================ equations -->
+
+  equation(e)   sets the equation apart on its own line with its number at the right, as in a paper, then the list
+                of what each symbol and number stands for. The ME and SE templates use it in the analysis section.
+  eq_ref(e)     "Eq. (1)". Numbers follow the order equations are first placed or referred to.
+  A unit the researcher set in names/<model>.json, or a meaning of a number, ends in "*".
+-#}
+{%- macro eq_ref(e) -%}
+Eq. ({{ tracker.equation_number(e.id) }})
+{%- endmacro -%}
+
+{#- eq_lead(e): the sentence that introduces a display equation, ending in a colon. -#}
+{%- macro eq_lead(e) -%}
+The {{ n(e) }} is a {{ term(e.kind) }}{% if e.kind == "calculation" and e.output %} that gives the {{ n(e.output) }}{% endif %}, {{ eq_ref(e) }}:
+{%- endmacro -%}
+
+{%- macro equation(e) -%}
+{{ "\n" }}<!--@equation n="{{ tracker.equation_number(e.id) }}" latex="{{ e.latex|attr }}" unicode="{{ e.unicode|attr }}" source="{{ e.expression|attr }}"-->
+{% for x in e.symbols %}
+{%- set _ = tracker.first_mention(x.id) %}
+- {{ x.symbol }} :: {{ x.plain }}{{ " (result)" if x.role == "output" else "" }}, {{ x.unit if x.unit else "unit not stated" }}{{ "*" if x.unit_source == "researcher" else "" }}
+{% endfor %}
+{% for c in e.constants_explained %}
+- {{ c.value }} :: {{ c.meaning }}*
+{% endfor %}
+{% for c in e.constants_unexplained %}
+- {{ c }} :: a number the model does not explain
+{% endfor %}
+{{ "\n" }}
+{%- endmacro -%}
+{#- =============================================================== key points -->
+
+  {% call m.keypoints() %}- one fact{{ "\n" }}- another{% endcall %}
+  The shaded "Key points" box at the start of a body section: two to four short bullets, counts and gaps only.
+  Write each bullet as a line that starts with "- ". The box is left out when the call gives no bullet.
+-#}
+{%- macro keypoints() -%}
+{%- set body = caller() -%}
+{%- if body.strip() -%}
+{{ "\n" }}<!--@keypoints-->
+{{ body.strip() }}
+{{ "\n" }}
+{%- endif -%}
+{%- endmacro -%}
+
+
+{#- Key-point bullets per section kind, shared by the three roles. Use them inside keypoints():
+      {% call m.keypoints() %}{{ m.kp_structure() }}{% endcall %}
+    A role template may add its own "- ..." lines inside the same call. Counts and gaps only, no element detail. -#}
+{%- macro kp_structure() -%}
+{% if soi and top_parts %}
+- {{ num(top_parts|length)|cap }} main {{ words(top_parts|length, "part", "parts") }}, {{ count(parts|length, "part") }} in all.
+{% else %}
+- No parts under a system of interest.
+{% endif %}
+{% if counts.ports %}
+- {{ of(counts.ports_connected, counts.ports) }} ports connected{% if open_ports %}; {{ num(open_ports|length) }} open{% endif %}.
+{% endif %}
+{% if counts.design_attributes %}
+- {{ of(counts.design_values, counts.design_attributes) }} design values filled in{% if counts.attributes and not counts.attributes_with_units %}; no attribute has a unit{% endif %}.
+{% endif %}
+{%- endmacro -%}
+
+{%- macro kp_requirements() -%}
+{% if requirements %}
+{% set with_limits = requirements|selectattr("limits")|list %}
+- {{ num(counts.requirements)|cap }} {{ words(counts.requirements, "requirement", "requirements") }}; {{ of(counts.requirements_with_design, counts.requirements) }} linked to a design element.
+- {{ of(counts.requirements_verified, counts.requirements) }} {{ words(counts.requirements_verified, "has", "have") }} a verification case.
+{% if with_limits %}
+- {{ of(with_limits|length, counts.requirements) }} state a limit; {{ "none" if not counts.limit_checks_computable else of(counts.limit_checks_computable, counts.limit_checks) }} can be checked against the design.
+{% endif %}
+{% else %}
+- No requirements in the model.
+{% endif %}
+{%- endmacro -%}
+
+{%- macro kp_analysis() -%}
+{% if equations %}
+{% set ready = equations|selectattr("inputs")|rejectattr("unbound")|list %}
+{% set n_inputs = equations|map(attribute="inputs")|map("length")|sum %}
+{% set n_unbound = equations|map(attribute="unbound")|map("length")|sum %}
+- {{ num(equations|length)|cap }} {{ words(equations|length, "equation", "equations") }}; {{ "none" if not ready else of(ready|length, equations|length) }} can be evaluated from design values.
+{% if n_unbound %}
+{% if n_unbound == n_inputs %}
+- None of the {{ num(n_inputs) }} equation inputs is tied to a design value.
+{% else %}
+- {{ of(n_unbound, n_inputs) }} equation inputs not tied to a design value.
+{% endif %}
+{% endif %}
+{% else %}
+- No equations in the model.
+{% endif %}
+{% if limit_checks %}
+{% if not counts.limit_checks_computable %}
+- No requirement limit can be checked against a design value.
+{% else %}
+- {{ of(counts.limit_checks_computable, counts.limit_checks) }} requirement limits can be checked against a design value.
+{% endif %}
+{% endif %}
+{% if not analysis_cases %}
+- No analysis cases, simulation results or trade studies.
+{% endif %}
+{%- endmacro -%}
+
+{%- macro kp_behavior() -%}
+{% set moves = transitions|rejectattr("is_initial")|list %}
+{% if state_machines %}
+- {{ count(counts.modes, "operating mode")|cap }} and {{ count(moves|length, "transition") }}; {{ "all" if counts.modes_reachable == counts.modes else of(counts.modes_reachable, counts.modes) }} reachable from the start.
+{% endif %}
+{% if steps %}
+- {{ count(steps|length, "step")|cap }} in the main activity.
+{% endif %}
+{% if (state_machines or steps) and not counts.behavior_links %}
+- No step or mode is assigned to a part.
+{% endif %}
+{% if not state_machines and not steps %}
+- No steps or operating modes in the model.
+{% endif %}
+{%- endmacro -%}
+
+{%- macro kp_context() -%}
+{% set unlinked = use_cases|rejectattr("linked_behavior")|list %}
+- {{ count(actors|length, "actor")|cap }} and {{ count(use_cases|length, "use case") }}.
+{% if unlinked and unlinked|length == use_cases|length %}
+- No use case is linked to an action or a mode.
+{% elif unlinked %}
+- {{ of(unlinked|length, use_cases|length) }} use cases not linked to an action or a mode.
+{% endif %}
+{% if open_ports %}
+- {{ count(open_ports|length, "port")|cap }} not connected inside the model.
+{% endif %}
+{% if not stakeholders %}
+- No stakeholders or needs recorded apart from the requirements.
+{% endif %}
+{%- endmacro -%}
+
+{%- macro kp_open() -%}
+{% for rank, gs in (gaps|groupby("rank")|list)[:3] %}
+- {{ gap_clause(rank, gs)|cap }}.
+{% else %}
+- No model gaps of the kinds the parser checks.
+{% endfor %}
+{%- endmacro -%}
+
+{%- macro kp_organization() -%}
+{% if packages %}
+- {{ count(packages|length, "package")|cap }}{% if imports %}; the root imports {{ count(imports|length, "library", "libraries") }}{% endif %}.
+- {{ of(counts.documented, counts.key_elements) }} key elements have a description.
+{% else %}
+- No packages.
+{% endif %}
 {%- endmacro -%}

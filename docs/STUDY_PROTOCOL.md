@@ -324,7 +324,7 @@ For each participant and each administration (before, after):
 
 ### Quiz fit with the version 3 report (executive summary)
 
-The version 3 report is a summary, so not every fact the quiz asks for is in its body. Since 2026-11-19 section 1 of every role report is a detailed executive summary, and the package paragraph and package figure sit in a last body section, "Model organization" (section 8). This section records, for each of the 30 questions in `study_sets/final_quiz.json`, where the participant can find the fact in their role's report. It was re-checked on 2026-11-19 against the three regenerated samples in `docs/report_samples/` (mock backend; the samples hold no model-written text) by searching each sample for the names, values and sentences each question needs, and against the figure captions, alternative text and drawn labels in the report JSON (built offline in a temporary folder on the mock backend, the same build as `python run_sysml.py report examples/milk_frother.sysml --role all --mock`). The UI was not opened, so figures were judged from the data they draw, not from the screen. `evalset.py` and the model file still match the hashes in `final_quiz.json`. The previous check (2026-11-16, version 2 report) found the same totals; this one records the new section and figure numbers and adds the "Section 1" column.
+The version 3 report is a summary, so not every fact the quiz asks for is in its body. This section records, for each of the 30 questions in `study_sets/final_quiz.json`, where the participant can find the fact in their role's report. It was last re-checked on 2026-11-27, after the pilot-feedback changes (REPORT_SPEC.md section 16: a two-paragraph executive summary with a Terms table, Key points boxes, display equations with a "where" list, and a sentence in the systems engineer's structure section that names each part's definition). The check used the reports built offline on the mock backend (`python run_sysml.py report examples/milk_frother.sysml --role all --mock`; no model-written text) and searched each report's body text, key points, equation blocks and figure alternative text for the names, values and sentences each question needs. The quiz was redrawn into a temporary folder from `make_final_quiz.py` with the model and `evalset.py` hashes recorded in `final_quiz.json`; the 30 questions matched the descriptions below one for one. The UI was not opened for the check. Earlier checks: 2026-11-16 (version 2 report) and 2026-11-19 (detailed executive summary).
 
 Questions are named by their number in `study_sets/GOOGLE_FORMS_QUIZ.md` and a short description. This section does not repeat the answer key.
 
@@ -345,37 +345,37 @@ Report sections: 1 executive summary, 2 structure, 3 requirements, 4 analysis, 5
 
 | Q | Asks about | Fit | Where | Section 1 | Names |
 |---|---|---|---|---|---|
-| 1 | Mass of the system as a whole | Body | Section 7, the paragraph on physical data (mass properties); appendix table G; section 2 (how many design values are filled in) | No: it says only that 1 of 11 design values is filled in | The system appears as "milk frother (MilkFrother)". Section 4 names "mass of milk heated (mass)" as an equation input, which a careless reader could take for a value. |
-| 2 | Mass of the controller | Body | Section 7 and appendix table G, as for question 1; appendix table A lists the controller's one attribute | No: it names the controller but not its mass | "controller" has no bracket (plain label equals the name). |
-| 3 | Which listed port is not connected | Body | Sections 1, 2, 6 and 7; Figure 2 and Figure 6 alt text; appendix table B | Yes: it names the mains power inlet (mainsIn) as not connected | Options are written definition.port. The body gives each port as "plain name (port name)" on "plain part name (usage name)". The definition names are in appendix table A (and in the body for PowerBase). |
-| 4 | Value of a calculation's result | Body | Section 4 (the equation paragraph prints the expression as written); Figure 4 alt text; appendix table D | No: it names the formula, its inputs and its result, but prints no expression | "FoamRatio.ratio" matches "foam ratio formula (FoamRatio)" and "calculated foam ratio (ratio)". |
-| 5 | Parts directly inside the system | Body | Sections 1 and 2; Figure 1; appendix table A | Yes: "four main parts" | Options use usage names; the body gives each as "plain name (usage name)". The controller is inside the power base, not the system. |
-| 6 | Port connected to a given port | Body | Sections 1 and 2; Figure 2; appendix table B | Yes | "base.driveOut" matches "drive outlet (driveOut)" on "power base (base)". |
-| 7 | Part that declares a given port | Body | Sections 1 and 2; appendix table A | Yes: "heat inlet (heatIn) of the jug" | Options are definition names. "MagneticWhisk" is now printed in the body ("whisk (defined as MagneticWhisk)"); "Jug", "Lid" and "Controller" match the plain labels. |
-| 8 | Part that declares a given port | Body | Sections 1 and 2; appendix table A | Yes: "heat outlet (coilOut) of the power base" | As question 7: "PowerBase" is now printed in the body ("power base (base, defined as PowerBase)"). |
-| 9 | Value of a design attribute | Body | Sections 1 and 2 (the design values paragraph); appendix table A | Yes: jug capacity 0.3, no unit | "Jug.capacity" matches "jug capacity (capacity)". |
-| 10 | Type that crosses a named interface | Body | Section 2, the connections paragraph: the sentence that names the interface also names the port type that crosses it ("which carries a heat port (HeatPort)"); Figure 2 alt text. The drawn connection is labelled with the interface name only, so the figure alone does not show the type. | No: it says the interface carries heat flow (heatFlow), an attribute, not the port definition | The type is a port definition, written "plain name (Technical)" on its first mention in section 2. |
+| 1 | Mass of the system as a whole | Body | Section 7, the paragraph on physical data (mass properties); appendix table G; section 2 (how many design values are filled in) | No | The system appears as "milk frother (MilkFrother)". Section 4 lists "mass: mass of milk heated, kg" in the "where" list of Eq. (1), an equation input with a unit set by the researcher and no value, which a careless reader could take for a mass of the system. |
+| 2 | Mass of the controller | Body | Section 7 and appendix table G, as for question 1; appendix table A lists the controller's one attribute | No | "controller" has no bracket (plain label equals the name). |
+| 3 | Which listed port is not connected | Body | Sections 1, 2, 6 and 7; Figure 2 and Figure 6 alt text; appendix table B | Yes: the largest gaps name the mains power inlet (mainsIn) as not connected | Options are written definition.port. The body gives each port as "plain name (port name)" on "plain part name (usage name)". The definition names are in appendix table A (and in the body for PowerBase). |
+| 4 | Value of a calculation's result | Body | Section 4: Eq. (2) is set apart and typeset (`*` shows as a centred dot and `/ 60` as a fraction bar); Figure 4 alt text and appendix table D give the expression exactly as written | No | "FoamRatio.ratio" matches "foam ratio formula (FoamRatio)" and "calculated foam ratio (ratio)". The option is written as in the file; the typeset equation has the same terms in the same order, and it is the only option that is an expression. |
+| 5 | Parts directly inside the system | Body | Sections 1 and 2; Figure 1; appendix table A | Yes: "four main parts" with their names | Options use usage names; the body gives each as "plain name (usage name)". The controller is inside the power base, not the system. |
+| 6 | Port connected to a given port | Body | Section 2; Figure 2; appendix table B | No | "base.driveOut" matches "drive outlet (driveOut)" on "power base (base)". |
+| 7 | Part that declares a given port | Body | Section 2; appendix table A | No | Options are definition names. "MagneticWhisk" is now printed in the body ("whisk (defined as MagneticWhisk)"); "Jug", "Lid" and "Controller" match the plain labels. |
+| 8 | Part that declares a given port | Body | Section 2; appendix table A | No | As question 7: "PowerBase" is now printed in the body ("power base (base, defined as PowerBase)"). |
+| 9 | Value of a design attribute | Body | Section 2 (the design values paragraph); appendix table A | No | "Jug.capacity" matches "jug capacity (capacity)". |
+| 10 | Type that crosses a named interface | Body | Section 2, the connections paragraph: the sentence that names the interface also names the port type that crosses it ("which carries a heat port (HeatPort)"); Figure 2 alt text. The drawn connection is labelled with the interface name only, so the figure alone does not show the type. | No | The type is a port definition, written "plain name (Technical)" on its first mention in section 2. |
 
-Result: 10 Body, 0 Figure, 0 Appendix, 0 Not. Section 1 states 6 of the 10 (questions 3, 5, 6, 7, 8 and 9).
+Result: 10 Body, 0 Figure, 0 Appendix, 0 Not. Section 1 states 2 of the 10 (questions 3 and 5).
 
 #### Project manager
 
-Report sections: 1 executive summary, 2 requirements, 3 context, 4 structure, 5 behavior, 6 analysis, 7 open points, 8 model organization. Figures: 1 requirements, 2 context, 3 flows (what passes between the parts), 4 steps, 5 equations, 6 package. Appendix tables A to E. The project manager report quotes each requirement's sentence, states the limit the model sets for it, and lists it in the Limit column of appendix table A. Section 1 repeats this for every requirement.
+Report sections: 1 executive summary, 2 requirements, 3 context, 4 structure, 5 behavior, 6 analysis, 7 open points, 8 model organization. Figures: 1 requirements, 2 context, 3 flows (what passes between the parts), 4 steps, 5 equations, 6 package. Appendix tables A to E. The project manager report quotes each requirement's sentence, states the limit the model sets for it, and lists it in the Limit column of appendix table A. Since 2026-11-27 section 1 gives counts only, not each requirement.
 
 | Q | Asks about | Fit | Where | Section 1 | Names |
 |---|---|---|---|---|---|
-| 1 | Limit value of the cycle time requirement | Body | Sections 1 and 2 ("It sets the maximum cycle time (maxCycleTime) at 120.0"; "Its limit, the ..."); appendix table A, column Limit | Yes | "CycleTimeReq.maxCycleTime" matches "maximum cycle time (maxCycleTime)". The options carry no units; the quoted sentence gives "120 s". |
-| 2 | How many requirements have no verification case | Body | Sections 1 and 2 ("1 of 4" with a verification case, so the count needs one subtraction; the per-requirement sentences also name the three without one); Figure 1; appendix table A | Yes | The question says "verification case", as the report does. |
-| 3 | Which verification case checks a named requirement | Body | Sections 1 and 2; Figure 1; appendix table A | Yes | "cleanability" matches "ease of cleaning requirement (cleanability)". |
-| 4 | Status of the cycle time requirement | Body | Sections 1 and 2; Figure 1; appendix table A | Yes | "cycleTime" matches "cycle time requirement (cycleTime)". The report says "linked by a satisfy link" or "assigned to"; the question says "satisfy". |
-| 5 | Limit value of the surface temperature requirement | Body | As question 1. | Yes | "SurfaceTempReq.maxSurfaceTemp" matches "maximum surface temperature (maxSurfaceTemp)". |
-| 6 | Mass of the controller | Body | Sections 1 and 7 (the sentence on planning data names mass properties); appendix table C | Yes: "no stated mass properties or margins" | "Controller" is never named in this report; the answer rests on the general sentence about mass properties. Appendix table C says mass is "partly" present as an equation input, which can make a reader hesitate. |
-| 7 | Status of the froth quality requirement | Body | Sections 1 and 2; Figure 1; appendix table A | Yes | "frothQuality" matches "froth quality requirement (frothQuality)". |
-| 8 | Limit value of the froth quality requirement | Body | As question 1. | Yes | "FrothQualityReq.minVolumeRatio" matches "minimum volume ratio (minVolumeRatio)". The quoted sentence gives the limit in words; the report also prints 2.0. |
-| 9 | Which requirement a given part satisfies | Body | Sections 1 and 2 ("linked by a satisfy link to the lid"; "assigns it to the lid"); Figure 1; appendix table A | Yes | "Lid" matches "lid". |
-| 10 | How many requirements are both satisfied and verified | Body | Sections 1 and 2 (counts and the froth quality sentences); Figure 1; appendix table A | Yes | Derived from the two counts and the per-requirement sentences. |
+| 1 | Limit value of the cycle time requirement | Body | Section 2 ("Its limit, the maximum cycle time (maxCycleTime), is 120.0."); appendix table A, column Limit | No | "CycleTimeReq.maxCycleTime" matches "maximum cycle time (maxCycleTime)". The options carry no units; the quoted sentence gives "120 s". |
+| 2 | How many requirements have no verification case | Body | Sections 1 and 2 ("1 of 4" with a verification case, so the count needs one subtraction; the per-requirement sentences also name the three without one); Figure 1; appendix table A | Yes: "1 of 4 has a verification case" (one subtraction) | The question says "verification case", as the report does. |
+| 3 | Which verification case checks a named requirement | Body | Section 2; Figure 1; appendix table A | No | "cleanability" matches "ease of cleaning requirement (cleanability)". |
+| 4 | Status of the cycle time requirement | Body | Section 2; Figure 1; appendix table A | Partly: the largest gaps say no verification case checks it, not whether it is satisfied | "cycleTime" matches "cycle time requirement (cycleTime)". The report says "linked by a satisfy link" or "assigned to"; the question says "satisfy". |
+| 5 | Limit value of the surface temperature requirement | Body | As question 1. | No | "SurfaceTempReq.maxSurfaceTemp" matches "maximum surface temperature (maxSurfaceTemp)". |
+| 6 | Mass of the controller | Body | Section 7 (the sentence on planning data names mass properties); appendix table C | No | "Controller" is never named in this report; the answer rests on the general sentence about mass properties. Appendix table C says mass is "partly" present as an equation input, which can make a reader hesitate. |
+| 7 | Status of the froth quality requirement | Body | Section 2; Figure 1; appendix table A | No | "frothQuality" matches "froth quality requirement (frothQuality)". |
+| 8 | Limit value of the froth quality requirement | Body | As question 1. | No | "FrothQualityReq.minVolumeRatio" matches "minimum volume ratio (minVolumeRatio)". The quoted sentence gives the limit in words; the report also prints 2.0. |
+| 9 | Which requirement a given part satisfies | Body | Section 2 ("linked by a satisfy link to the lid"; "assigns it to the lid"); Figure 1; appendix table A | No | "Lid" matches "lid". |
+| 10 | How many requirements are both satisfied and verified | Body | Section 2 (counts and the froth quality sentences); Figure 1; appendix table A | No | Derived from the two counts and the per-requirement sentences. |
 
-Result: 10 Body, 0 Figure, 0 Appendix, 0 Not. Section 1 states all 10.
+Result: 10 Body, 0 Figure, 0 Appendix, 0 Not. Section 1 states 1 of the 10 (question 2), and question 4 in part.
 
 #### Systems engineer
 
@@ -383,30 +383,32 @@ Report sections: 1 executive summary, 2 context, 3 requirements, 4 structure, 5 
 
 | Q | Asks about | Fit | Where | Section 1 | Names |
 |---|---|---|---|---|---|
-| 1 | Part that declares a given port | Body | Sections 1 and 4 (the paragraph on ports and connections); Figure 4; appendix table B | Yes | Options are definition names. "PowerBase" and "MagneticWhisk" are now printed in the body ("defined as"); "Lid" and "Controller" match the plain labels and are in appendix table C. |
-| 2 | Parts directly inside the system | Body | Sections 1 and 4; Figure 3; appendix table C | Yes | The usage names in the options match "plain name (usage name)" in the body. |
-| 3 | Type that crosses a connection | Body | Sections 1 and 4 (the connection sentence names the port definition in brackets: "using the torque port (TorquePort)"); Figure 4 alt text; appendix table B | Yes | Every option name is printed in brackets in the report. |
-| 4 | Event that triggers a given transition | Body | Sections 1 and 5; Figure 6; appendix table E | Yes: section 1 lists all five transitions | Each option is a trigger event printed as "plain name (Technical)" in section 5; 'heating' and 'off' are quoted as in the question; "FrotherStates" matches "frother mode (FrotherStates)". |
-| 5 | Part that declares a given port | Body | Sections 1 and 4; appendix table B | Yes | As question 1. |
-| 6 | Action that follows a given action | Body | Sections 1 and 5 (the steps in order); Figure 5 | Yes | "heatAndSpin" matches "heat and spin (heatAndSpin)"; "Froth" matches "frothing procedure (Froth)". |
-| 7 | Definition (type) of a named part | Appendix | Appendix table C, column "Defined as", and the names table (table I); Figure 3 draws the controller's definition with a composition link from the power base. Sections 1 and 4 say the power base contains the controller but never name the controller's definition. | No | A part and its definition often share a plain label (jug and the jug definition, controller and the controller definition), so the report cannot tell them apart in words; only the technical names differ, and they are printed only in the appendix. |
-| 8 | States a given state can go to next | Body | Sections 1 and 5; Figure 6; appendix table E | Yes | Mode names are quoted as in the question. |
-| 9 | Port connected to a given port | Body | Sections 1 and 4; Figure 4; appendix table B | Yes | "jug.heatIn" matches "heat inlet (heatIn)" on "the jug". |
-| 10 | Element that satisfies a given requirement | Body | Sections 1 and 3; Figure 2; appendix table A | Yes | "cycleTime" matches "cycle time requirement (cycleTime)". The same name is also an attribute of the system ("frother cycle time"); the names table separates them with "(in Requirements)" and "(in MilkFrother)". |
+| 1 | Part that declares a given port | Body | Sections 1 and 4 (the paragraph on ports and connections); Figure 4; appendix table B | Yes: the largest gaps name the mains power inlet on the power base (base, defined as PowerBase) | Options are definition names. "PowerBase" and "MagneticWhisk" are now printed in the body ("defined as"); "Lid" and "Controller" match the plain labels and are in appendix table C. |
+| 2 | Parts directly inside the system | Body | Sections 1 and 4; Figure 3; appendix table C | Yes: "four main parts" with their names | The usage names in the options match "plain name (usage name)" in the body. |
+| 3 | Type that crosses a connection | Body | Section 4 (the connection sentence names the port definition in brackets: "using the torque port (TorquePort)"); Figure 4 alt text; appendix table B | No | Every option name is printed in brackets in the report. |
+| 4 | Event that triggers a given transition | Body | Section 5; Figure 6; appendix table E | No | Each option is a trigger event printed as "plain name (Technical)" in section 5; 'heating' and 'off' are quoted as in the question; "FrotherStates" matches "frother mode (FrotherStates)". |
+| 5 | Part that declares a given port | Body | Section 4; appendix table B | No | As question 1. |
+| 6 | Action that follows a given action | Body | Section 5 (the steps in order); Figure 5 | No | "heatAndSpin" matches "heat and spin (heatAndSpin)"; "Froth" matches "frothing procedure (Froth)". |
+| 7 | Definition (type) of a named part | Body | Section 4: "By definition, the power base is a PowerBase, the controller is a Controller, ..." (new 2026-11-27); appendix table C and the names table; Figure 3 | No | The definition is printed by its technical name, so the option matches it word for word. |
+| 8 | States a given state can go to next | Body | Section 5; Figure 6; appendix table E | No | Mode names are quoted as in the question. |
+| 9 | Port connected to a given port | Body | Section 4; Figure 4; appendix table B | No | "jug.heatIn" matches "heat inlet (heatIn)" on "the jug". |
+| 10 | Element that satisfies a given requirement | Body | Section 3; Figure 2; appendix table A | No | "cycleTime" matches "cycle time requirement (cycleTime)". The same name is also an attribute of the system ("frother cycle time"); the names table separates them with "(in Requirements)" and "(in MilkFrother)". |
 
-Result: 9 Body, 0 Figure, 1 Appendix (question 7, also Figure 3), 0 Not. Section 1 states 9 of the 10 (all but question 7).
+Result: 10 Body, 0 Figure, 0 Appendix, 0 Not. Section 1 states 2 of the 10 (questions 1 and 2).
 
 #### Conclusion
 
 | Role | Body | Figure | Appendix | Not | Stated in section 1 |
 |---|---|---|---|---|---|
-| Mechanical engineer | 10 | 0 | 0 | 0 | 6 of 10 |
-| Project manager | 10 | 0 | 0 | 0 | 10 of 10 |
-| Systems engineer | 9 | 0 | 1 (question 7) | 0 | 9 of 10 |
+| Mechanical engineer | 10 | 0 | 0 | 0 | 2 of 10 |
+| Project manager | 10 | 0 | 0 | 0 | 1 of 10 (and 1 in part) |
+| Systems engineer | 10 | 0 | 0 | 0 | 2 of 10 |
 
-Twenty-nine of 30 questions are answerable from the report body, as in the version 2 check. No question got worse and none changed category. One depends on the appendix or a figure (systems engineer 7), so a participant who skips that part cannot answer it. Plain names with the technical name in brackets work for usage, port, attribute, requirement, mode and trigger names. Definition names offered as options are now partly in the body (`PowerBase`, `MagneticWhisk`, `MilkFrother`); `Jug`, `Lid` and `Controller` are still only in the appendix.
+All 30 questions are answerable from the report body. Systems engineer question 7 moved from Appendix to Body on 2026-11-27, because the structure section now names every part's definition by its technical name. No question got worse.
 
-Section 1 alone states 25 of the 30 answers. The five it does not state are mechanical engineer 1, 2, 4 and 10 (mass of the system, mass of the controller, the expression of a calculation, the port type of an interface) and systems engineer 7. A participant who reads only the executive summary can therefore answer most of the quiz, so a gain after the report exposure may come from reading one section. Limitation 7 in section 11 covers this.
+Section 1 alone now states 5 of the 30 answers (it stated 25 on 2026-11-19). A participant must read the body sections to answer the quiz, so a gain after the report exposure can no longer come from the executive summary alone; limitation 7 in section 11 is much weaker.
+
+Watch points: mechanical engineer question 4 asks for the expression as written, and the report body now shows it typeset (the written form is in the Figure 4 alternative text and appendix table D). Mechanical engineer question 1 can be misread from the "where" list entry "mass: mass of milk heated, kg", which carries a unit but no value.
 
 The check says nothing about whether the participant reads the figures or the appendix in 8 minutes. The facilitator may not point to them (section 2).
 
@@ -415,7 +417,7 @@ The check says nothing about whether the participant reads the figures or the ap
 | Question | Recommendation |
 |---|---|
 | Project manager 1, 5, 8 (requirement-limit values) | Answerable from the report body since 2026-11-16 (the report states each limit), and now also in section 1. The researcher decides whether to keep them; the options carry no units. If any is replaced, the candidates are `req_count:35d152ab`, `req_count:e2461d98`, `req_count:be9398ce`, `abstain:47889e03` and `abstain:62b62e90`, checked against the no-giveaway rule. |
-| Systems engineer 7 (definition of a part) | Answerable, but only from appendix table C, the names table or Figure 3. Keep, and note in the data which participants opened the appendix. The other `type_of` items conflict with question 2, and the one that does not conflict (the analysis part) is not typed anywhere in the report. |
+| Systems engineer 7 (definition of a part) | Answerable from the body since 2026-11-27 (section 4 names each part's definition). Keep. |
 
 Decision for the researcher: the quiz files are unchanged. Record the decision here and, if a question is replaced, redraw with a new recorded seed (section 3, "How the quiz is drawn", step 4).
 

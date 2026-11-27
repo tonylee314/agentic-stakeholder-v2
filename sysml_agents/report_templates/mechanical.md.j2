@@ -18,6 +18,7 @@
 
 {{ m.lead() }}
 
+{# Paragraph A: the hardware and the engineering data, as counts. Detail lives in the body sections. #}
 {% if soi and top_parts %}
 The model describes the {{ m.n(soi) }}, which is made of {{ num(top_parts|length) }} main {{ m.term("part", words(top_parts|length, "part", "parts")) }}{% if top_parts|length <= m.LONG %}:
 {{ m.pp(top_parts, "the") }}{% endif %}.
@@ -28,102 +29,35 @@ The model does not point to one system of interest and defines no parts under on
 {% endif %}
 {{ m.values_state() }}
 {% if counts.ports %}In all, {{ of(counts.ports_connected, counts.ports) }} {{ m.term("port", words(counts.ports, "port", "ports")) }} {{ words(counts.ports_connected, "is", "are") }} connected. {% endif %}
-
-
-{% if soi and top_parts %}
-{% for p in top_parts if p.contains %}The {{ m.n(p) }} contains {% if p.contains|length <= m.LONG %}{{ m.pp(p.contains, "the") }}{% else %}{{ num(p.contains|length) }} inner parts{% endif %}. {% endfor %}
-{% set bare = top_parts|rejectattr("contains")|list %}
-{% if bare and bare|length <= m.SHORT %}{{ m.nn(bare, "", "the")|cap }} {{ words(bare|length, "contains", "contain") }} no inner {{ words(bare|length, "part", "parts") }}. {% elif bare %}{{ num(bare|length)|cap }} of the main parts contain no inner parts. {% endif %}
-{% endif %}
-{% if connections|length > m.SHORT %}
-The model joins the parts in {{ num(connections|length) }} {{ m.term("connection", "connections") }}, listed in {{ sec("structure") }}.
-{% else %}
-{% for c in connections %}{{ m.conn_line(c) }} {% endfor %}
-{% endif %}
-{% if flows|length > m.SHORT %}
-The model has {{ num(flows|length) }} {{ m.term("flow", "flows") }} of items between parts.
-{% else %}
-{% for f in flows %}{{ m.flow_line(f) }} {% endfor %}
-{% endif %}
-{% if not connections and not flows and soi and top_parts %}
-The model defines no connections or flows between parts.
-{% endif %}
-{% if open_ports|length > 3 %}
-{{ num(open_ports|length)|cap }} ports are not connected to anything in the model.
-{% else %}
-{% for o in open_ports %}{{ m.open_port_line(o) }} {% endfor %}
-{% endif %}
-{% set carried = (connections|map(attribute="carries")|sum(start=[])) + (flows|map(attribute="carries")|sum(start=[])) %}
-{% if carried and not carried|selectattr("value")|list %}None of the quantities carried between the parts has a value in the model. {% endif %}
-
-
-{% set valued = attributes|selectattr("has_value")|list %}
-{% if counts.design_attributes %}
-The model names {{ num(counts.design_attributes) }} design {{ m.term("attribute", words(counts.design_attributes, "attribute", "attributes")) }} on its parts, ports and items.
-{% if valued|length == 1 %}
-Only the {{ m.n(valued[0]) }} has a value: {{ m.value(valued[0]) }}.
-{% elif valued|length > m.SHORT %}
-{{ num(valued|length)|cap }} of them have a value.
-{% elif valued %}
-The values given are {% for a in valued %}the {{ m.n(a) }}, {{ m.value(a) }}{{ "; " if not loop.last else "" }}{% endfor %}.
-{% else %}
-None of them has a value.
-{% endif %}
-{% if valued and valued|length < counts.design_attributes %}The other {{ num(counts.design_attributes - valued|length) }} {{ words(counts.design_attributes - valued|length, "is", "are") }} named but empty. {% endif %}
-{% endif %}
-
-
+{% set ready = equations|selectattr("inputs")|rejectattr("unbound")|list %}
 {% if equations %}
-The model contains {{ count(equations|length, "equation") }}.
-{% if equations|length <= 4 %}
-{% for e in equations %}{{ m.eq_line(e) }} {% endfor %}
-{% else %}
-{{ of(counts.equations_bound, counts.equations)|cap }} equations {{ words(counts.equations_bound, "is", "are") }} tied to a design value.
-{% endif %}
+The model contains {{ count(equations|length, "equation") }}{% if not ready %}, but none can be evaluated yet: no equation has all its inputs tied to design values{% elif ready|length < equations|length %}; {{ of(ready|length, equations|length) }} can be evaluated from design values{% else %}, and {{ "it" if equations|length == 1 else "all" }} can be evaluated from design values{% endif %}. {{ sec("analysis")|cap }} sets them out.
 {% else %}
 The model contains no equations.
 {% endif %}
 
 
-{% set with_limits = requirements|selectattr("limits")|list %}
-{% set free_reqs = requirements|rejectattr("has_design")|list %}
-{{ sec("structure")|cap }} describes the parts, their inner parts, the connections and flows between them and the design values.
-{% if requirements %}
-{{ sec("requirements")|cap }} groups the {{ num(counts.requirements) }} {{ words(counts.requirements, "requirement", "requirements") }} by the part {{ words(counts.requirements, "it applies", "they apply") }} to{% if with_limits %} and gives their limits{% endif %}{% if free_reqs %}, and it names the {{ num(free_reqs|length) }} that {{ words(free_reqs|length, "is", "are") }} assigned to no part{% endif %}.
-{% else %}
-The model holds no requirements, so {{ sec("requirements") }} has no limits to give.
-{% endif %}
-{% if equations %}
-{{ sec("analysis")|cap }} covers the {{ num(equations|length) }} {{ words(equations|length, "equation", "equations") }} and whether any requirement limit can be checked against a design value.
-{% else %}
-{{ sec("analysis")|cap }} finds no equations.
-{% endif %}
-{% if state_machines %}
-{{ sec("behavior")|cap }} gives the {{ num(counts.modes) }} operating {{ words(counts.modes, "mode", "modes") }} and what switches between {{ words(counts.modes, "it", "them") }}.
-{% else %}
-{{ sec("behavior")|cap }} finds no operating modes.
-{% endif %}
-{% if actors or use_cases %}
-{{ sec("context")|cap }} says who uses the system and for what: {{ count(actors|length, "actor") }} and {{ count(use_cases|length, "use case") }}.
-{% else %}
-{{ sec("context")|cap }} finds that the model names no actors or use cases.
-{% endif %}
-{{ sec("open_points")|cap }} lists the open points and the physical data the model lacks.
-{% if packages %}
-{{ sec("organization")|cap }} shows how the model is organized into {{ num(packages|length) }} {{ words(packages|length, "package", "packages") }}.
-{% else %}
-{{ sec("organization")|cap }} notes that the model defines no packages.
-{% endif %}
-The reference appendix holds the tables behind these sections.
-
-
+{# Paragraph B: the largest gaps and the physical data the engineer has to supply next. #}
 {{ m.open_points(gaps) }}
+{% set n_empty = counts.design_attributes - counts.design_values %}
+{% set n_unbound = equations|map(attribute="unbound")|map("length")|sum %}
+{% set need = ([("values for the " ~ num(n_empty) ~ " empty design " ~ words(n_empty, "value", "values"))] if n_empty > 0 else [])
+            + (["units on the attributes"] if counts.attributes and counts.attributes_with_units < counts.attributes else [])
+            + (["design values tied to the equation inputs"] if n_unbound else []) %}
+{% if need %}
+Before the design can be checked, the model needs {{ join_and(need) }}; {{ sec("open_points") }} lists the edits.
+{% endif %}
+
+
+{{ m.terms_table() }}
 
 
 {{ m.note("summary") }}
 
 
 {{ m.section("structure", "System structure and interfaces") }}
+
+{% call m.keypoints() %}{{ m.kp_structure() }}{% endcall %}
 
 {% if soi and top_parts %}
 The {{ m.n(soi) }} is made of {{ num(top_parts|length) }} main {{ m.term("part", words(top_parts|length, "part", "parts")) }}:
@@ -198,6 +132,8 @@ The model defines no parts under a system of interest, so no structure figures a
 
 {{ m.section("requirements", "Requirements on each part") }}
 
+{% call m.keypoints() %}{{ m.kp_requirements() }}{% endcall %}
+
 {% if requirements %}
 {% set sys_reqs = requirements|selectattr("has_design")|selectattr("satisfied_by.0.is_system")|list %}
 {% set part_reqs = requirements|selectattr("has_design")|rejectattr("satisfied_by.0.is_system")|list %}
@@ -250,20 +186,21 @@ The model holds no requirements, so no limits apply to the parts.
 
 {{ m.section("analysis", "Parametric analysis and trade studies") }}
 
+{% call m.keypoints() %}{{ m.kp_analysis() }}{% endcall %}
+
 {% if equations %}
-The model contains {{ count(equations|length, "equation") }}.
+The model contains {{ count(equations|length, "equation") }}{% if equations|length > 1 %}, numbered below{% endif %}.
+
 {% for e in equations %}
-The {{ m.n(e) }} is a {{ m.term(e.kind) }}: `{{ e.expression }}`.
-Its inputs are {{ m.nn(e.inputs) }}{% if e.output %}, and its result is the {{ m.n(e.output) }}{% endif %}.
+{{ m.eq_lead(e) }}
+
+{{ m.equation(e) }}
+
 {% endfor %}
+
 {% set used = equations|map(attribute="used_in")|sum(start=[]) %}
 {% if used %}
-The model uses them as {{ m.nn(used, "", "the") }} in the {{ m.nn(used|map(attribute="owner")|unique(attribute="id")|list) }}.
-{% endif %}
-{% set consts = equations|map(attribute="constants")|sum(start=[]) %}
-{% if consts %}
-{{ m.fixed() }}
-Numbers inside the equations ({{ join_and(consts) }}) are shown as written; the model does not say what they stand for.
+The model uses {{ "it" if equations|length == 1 else "them" }} as {{ m.nn(used, "", "the") }} in the {{ m.nn(used|map(attribute="owner")|unique(attribute="id")|list) }}.
 {% endif %}
 
 {% set binds = equations|map(attribute="bound")|sum(start=[]) %}
@@ -316,6 +253,8 @@ The model holds no analysis cases, so it records no simulation results or trade 
 
 {{ m.section("behavior", "System behavior") }}
 
+{% call m.keypoints() %}{{ m.kp_behavior() }}{% endcall %}
+
 {% if state_machines %}
 {% for sm in state_machines %}
 The {{ m.n(sm) }} defines {{ num(sm.states|length) }} {{ m.term("operating mode", words(sm.states|length, "operating mode", "operating modes")) }}:
@@ -350,6 +289,8 @@ The model defines no operating modes, so it does not say how the hardware is swi
 
 {{ m.section("context", "Operational context and stakeholder needs") }}
 
+{% call m.keypoints() %}{{ m.kp_context() }}{% endcall %}
+
 {% if actors or use_cases %}
 {% if actors|length == 1 %}The model names one {{ m.term("actor") }}, the {{ m.n(actors[0]) }}, who takes part in {% elif actors %}The model names {{ num(actors|length) }} {{ m.term("actor", "actors") }}, who take part in {% else %}The model names no actor. It holds {% endif %}
 {{ num(use_cases|length) }} {{ m.term("use case", words(use_cases|length, "use case", "use cases")) }}{{ ": " ~ m.nn(use_cases) if use_cases else "" }}.
@@ -372,6 +313,8 @@ it connects to outside the {{ m.SYS }}.
 
 
 {{ m.section("open_points", "Open points and next steps") }}
+
+{% call m.keypoints() %}{{ m.kp_open() }}{% endcall %}
 
 {% if gaps %}
 Points to raise with the systems engineer, in the order of the model's gap ranking:
@@ -396,6 +339,8 @@ The parser found no model gaps of the kinds this report tracks.
 
 
 {{ m.section("organization", "Model organization") }}
+
+{% call m.keypoints() %}{{ m.kp_organization() }}{% endcall %}
 
 {% if packages %}
 The model is organized into {{ num(packages|length) }} {{ m.term("package", words(packages|length, "package", "packages")) }}:

@@ -297,6 +297,20 @@
 .sheet .report-figure img { max-width: 100%; }
 .sheet figcaption { margin-top: 4pt; font-style: italic; text-align: center; font-size: 10pt; }
 .report-figure-link { font-family: var(--font-sans); text-align: center; margin-top: 2pt; }
+/* Key points: a shaded box with a maroon rule at the start of a body section, so a reader can skim. */
+.sheet .report-keypoints { margin: 0 0 10pt; padding: 6pt 9pt 2pt; background: var(--sheet-fill); border-left: 3pt solid var(--primary); break-inside: avoid; page-break-inside: avoid; }
+.sheet .report-keypoints-label { margin: 0 0 3pt; font-weight: 700; }
+.sheet .report-keypoints ul { margin: 0 0 4pt; }
+/* Display equations: centred on their own line, the number flush right, as in a conference paper. */
+.sheet .report-equation { margin: 6pt 0 10pt; break-inside: avoid; page-break-inside: avoid; }
+.sheet .report-equation-row { display: grid; grid-template-columns: 3em minmax(0, 1fr) 3em; align-items: center; }
+.sheet .report-equation-math { grid-column: 2; text-align: center; overflow-x: auto; overflow-y: hidden; }
+.sheet .report-equation-math .katex-display { margin: 0; }
+.sheet .report-equation-math .katex { font-size: 1.15em; }
+.sheet .report-equation-n { grid-column: 3; text-align: right; }
+.sheet .report-equation-where p { margin: 4pt 0 2pt; }
+.sheet .report-equation-where ul { list-style: disc; padding-left: 1.5em; margin-bottom: 0; }
+.sheet .report-equation-where li { margin-bottom: 2pt; }
 
 /* ---- Print and "save as PDF": only the Final report, black on white ---- */
 @page { size: 8.5in 11in; margin: 1in 0.75in; }
@@ -320,6 +334,7 @@
   #report-print .sheet { zoom: 1 !important; max-width: none !important; padding: 0 !important; border: 0 !important; background: #fff !important; --sheet-line: #000; --sheet-fill: #EDEDED; overflow: visible; }
   .sheet-title .sheet-logo { background: none !important; padding: 0 !important; max-width: none !important; }
   #report-print .sheet th { background: #EDEDED !important; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  #report-print .report-keypoints { background: #EDEDED !important; border-left-color: #000 !important; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
   /* Headings stay with the paragraph after them; paragraphs do not leave one or two lines alone */
   #report-print h2, #report-print h3, #report-print h4 { break-after: avoid; page-break-after: avoid; }
   #report-print p, #report-print li { orphans: 3; widows: 3; }

@@ -797,6 +797,8 @@ def _compact_report(index, sections) -> str:
                 lines += [f"- {i}" for i in b["items"]]
             elif b["type"] == "figure":
                 lines.append(f"[Figure {b['n']}: {b['caption']}]")
+            elif b["type"] == "equation":
+                lines.append(f"[Eq. ({b['n']}): {b['source']}]")
         text = "\n".join(lines)
         text = text if len(text) <= _SECTION_CAP else text[:_SECTION_CAP] + "\n...(section truncated)"
         out.append(text + "\n|| ids: " + ", ".join(_sid(index, i) for i in s["ids"][:30]))
@@ -981,6 +983,10 @@ def _count_statements(sections) -> dict:
                 n["figure"] += 1
             elif b["type"] == "table":
                 n["table"] += sum(len(t["rows"]) for t in b["tables"])
+            elif b["type"] == "equation":
+                n["template"] += 1 + len(b["where"])
+            elif b["type"] == "keypoints":
+                n["template"] += len(b["items"])
             else:
                 n[b["prov"]] += len(b["items"]) if b["type"] == "list" else len(_sentences(b["text"]))
     parser = n["template"] + n["figure"] + n["table"]
@@ -1037,7 +1043,7 @@ def build_report(client, vclient, cfg, vcfg, index, final: dict, role: str, temp
     beyond the plain names. A model failure leaves the report complete without notes; a template error returns no
     body and says where it is."""
     from .report_facts import build_facts
-    from .report_names import count_sources, resolve_labels
+    from .report_names import check_equation_notes, count_sources, load_equation_notes, resolve_labels
     from .report_render import TemplateError, parse_front, parse_report, render
 
     if with_notes is None:
@@ -1049,9 +1055,11 @@ def build_report(client, vclient, cfg, vcfg, index, final: dict, role: str, temp
     calls0, cached0 = sum(c.n_calls for c in clients), sum(c.n_cached for c in clients)
     checks = {"ungrounded_ids": [], "out_of_scope_ids": [], "pm_rule_removed": [], "numeric_flags": [],
               "truncated_fields": [], "unmapped_claims": [], "labels_rejected": [], "names_file_violations": [],
-              "paths_replaced": [], "notes_error": "", "template_error": ""}
+              "paths_replaced": [], "notes_error": "", "template_error": "", "equation_notes_violations": []}
     stem = os.path.splitext(os.path.basename((final or {}).get("filename") or ""))[0]
     labels, lchecks = resolve_labels(index, stem, client, cfg, names_dir)
+    eq_notes = load_equation_notes(stem, names_dir) if stem else {}
+    checks["equation_notes_violations"] = check_equation_notes(index, eq_notes)
     checks["labels_rejected"], checks["names_file_violations"] = lchecks["labels_rejected"], lchecks["names_file_violations"]
     if lchecks["labels_error"]:
         checks["labels_error"] = lchecks["labels_error"]
@@ -1073,7 +1081,7 @@ def build_report(client, vclient, cfg, vcfg, index, final: dict, role: str, temp
         return _assemble(role, persona, final, index, facts, [], None, checks,
                          {**trust, "statements": _count_statements([])}, [], usage())
 
-    facts = build_facts(index, final, role, labels, None, trust)
+    facts = build_facts(index, final, role, labels, None, trust, eq_notes)
     try:
         text1, tracker1 = render(facts, role, template_dir)
         sections1 = parse_report(text1, tracker1)
@@ -1135,7 +1143,7 @@ def build_report(client, vclient, cfg, vcfg, index, final: dict, role: str, temp
     trust["notes_present"], trust["note_count"] = bool(model_blocks), len(model_blocks)
 
     # ---- the second render ---------------------------------------------------------------------
-    facts = build_facts(index, final, role, labels, notes, trust)
+    facts = build_facts(index, final, role, labels, notes, trust, eq_notes)
     try:
         text2, tracker2 = render(facts, role, template_dir)
         sections = parse_report(text2, tracker2)
@@ -1161,6 +1169,12 @@ def _md_table(t) -> list:
     return out + ["| " + " | ".join(_cell(c) for c in r) + " |" for r in t["rows"]] + [""]
 
 
+def _where_sym(sym) -> str:
+    """A symbol of a display equation as LaTeX: numbers as written, names in italics."""
+    import re as _re
+    return sym if _re.fullmatch(r"[\d.]+", sym) else "\\mathit{" + sym.replace("_", "\\_") + "}"
+
+
 def to_markdown(report: dict) -> str:
     """Title block (title, subtitle, role line, meta line), the header line, then the sections in order."""
     from .report_render import default_front
@@ -1177,8 +1191,16 @@ def to_markdown(report: dict) -> str:
         for b in s["blocks"]:
             if b["type"] == "figure":
                 lines += [f"*Figure {b['n']}: {b['caption']}.*", ""]
+            elif b["type"] == "equation":
+                body = b["latex"] or "\\texttt{" + b["source"] + "}"
+                lines += ["$$", f"{body} \\tag{{{b['n']}}}", "$$", ""]
+                if b["where"]:
+                    lines += ["where", ""] + [f"- ${_where_sym(w['symbol'])}$: {w['meaning']}"
+                                             for w in b["where"]] + [""]
+            elif b["type"] == "keypoints":
+                lines += ["> **Key points**", ">"] + [f"> - {i}" for i in b["items"]] + [""]
             elif b["type"] == "table":
-                lines += [f"### Table {b['letter']}. {b['title']}", ""]
+                lines += [f"### Table {b['letter']}. {b['title']}" if b["letter"] else f"### {b['title']}", ""]
                 for t in b["tables"]:
                     lines += _md_table(t)
             elif b["type"] == "list":

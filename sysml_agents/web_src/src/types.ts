@@ -209,8 +209,15 @@ export interface TextBlock { type: "text"; prov: Prov; text: string; field?: str
 export interface ListBlock { type: "list"; prov: Prov; items: string[]; field?: string }
 export interface FigureBlock { type: "figure"; prov: "parser"; kind: string; n: number; caption: string; alt: string }
 export interface ReportTable { columns: string[]; rows: string[][] }
+/** `letter` is empty for the Terms table in the executive summary, which is not an appendix table. */
 export interface TableBlock { type: "table"; prov: "parser"; id: string; letter: string; title: string; tables: ReportTable[] }
-export type ReportBlock = TextBlock | ListBlock | FigureBlock | TableBlock
+/** One symbol or number of a display equation; `researcher` marks a unit or meaning set in names/<model>.json, not in the model. */
+export interface EquationWhere { symbol: string; meaning: string; researcher: boolean }
+/** A display equation (ME and SE analysis sections). `latex` is empty when the expression could not be read; show `source` then. */
+export interface EquationBlock { type: "equation"; prov: "parser"; n: number; latex: string; unicode: string; source: string; where: EquationWhere[] }
+/** The shaded "Key points" box at the start of a body section. */
+export interface KeyPointsBlock { type: "keypoints"; prov: "template"; items: string[] }
+export type ReportBlock = TextBlock | ListBlock | FigureBlock | TableBlock | EquationBlock | KeyPointsBlock
 export interface ReportSection {
   id: string
   /** Null for the appendix, which is not numbered. */

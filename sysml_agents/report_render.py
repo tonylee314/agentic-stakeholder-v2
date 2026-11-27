@@ -92,6 +92,7 @@ class Tracker:
         self.section_ids = OrderedDict()
         self.order, self.terms = [], []
         self.figures, self.appendix = OrderedDict(), []
+        self.equations = OrderedDict()
 
     def start_section(self, sid):
         self.section, self.seen = sid, set()
@@ -115,6 +116,10 @@ class Tracker:
 
     def figure_number(self, kind):
         return self.figures.setdefault(kind, len(self.figures) + 1)
+
+    def equation_number(self, eid):
+        """(1), (2) ... for display equations, in the order they are first placed or referred to."""
+        return self.equations.setdefault(eid, len(self.equations) + 1)
 
     def set_appendix(self, ids):
         self.appendix = list(ids)
@@ -167,16 +172,24 @@ def _locate(e):
     return file, line
 
 
-def render(facts, role, template_dir=None):
-    """(intermediate text, tracker). Raises TemplateError."""
+def _render_once(facts, role, template_dir, all_terms):
     tracker = Tracker(facts["entities"])
     try:
-        text = make_env(template_dir).get_template(TEMPLATE_FILES[role]).render(**facts, tracker=tracker)
+        text = make_env(template_dir).get_template(TEMPLATE_FILES[role]).render(**facts, tracker=tracker,
+                                                                                 all_terms=all_terms)
     except Exception as e:                                           # noqa: BLE001 - reported with file and line
         file, line = _locate(e)
         msg = getattr(e, "message", None) or str(e)
         raise TemplateError(msg, os.path.basename(file or TEMPLATE_FILES.get(role, "")), line) from e
     return text, tracker
+
+
+def render(facts, role, template_dir=None):
+    """(intermediate text, tracker). Raises TemplateError. Two passes, no model call: the first collects every SysML
+    term the whole report uses, so the executive summary can list them all (`all_terms`) before the later sections
+    print them."""
+    _, first = _render_once(facts, role, template_dir, [])
+    return _render_once(facts, role, template_dir, first.used_terms())
 
 
 # ---- the intermediate format -----------------------------------------------------------------------------------
@@ -242,8 +255,18 @@ def parse_report(text, tracker) -> list:
                     st["pending"] = {"prov": "model", "field": "questions", "list_only": True}
         if st["items"]:
             p = take()
-            add({"type": "list", "prov": p["prov"], **({"field": p["field"]} if p["field"] else {}),
-                 "items": [re.sub(r" {2,}", " ", i).strip() for i in st["items"]]})
+            items = [re.sub(r" {2,}", " ", i).strip() for i in st["items"]]
+            if p.get("where") is not None:                         # the symbols of the display equation above
+                for i in items:
+                    sym, _, meaning = i.partition(" :: ")
+                    star = meaning.endswith("*")
+                    p["where"]["where"].append({"symbol": sym.strip(), "meaning": meaning.rstrip("*").strip(),
+                                                "researcher": star})
+            elif p.get("keypoints"):
+                add({"type": "keypoints", "prov": "template", "items": items})
+            else:
+                add({"type": "list", "prov": p["prov"], **({"field": p["field"]} if p["field"] else {}),
+                     "items": items})
             st["items"] = []
         if st["tables"] is not None:
             if st["tgroup"]:
@@ -277,6 +300,14 @@ def parse_report(text, tracker) -> list:
             elif kind == "figure":
                 add({"type": "figure", "prov": "parser", "kind": attrs.get("kind", ""), "n": int(attrs.get("n", 0)),
                      "caption": attrs.get("caption", ""), "alt": attrs.get("alt", "")})
+            elif kind == "equation":
+                eq = {"type": "equation", "prov": "parser", "n": int(attrs.get("n", 0) or 0),
+                      "latex": attrs.get("latex", ""), "unicode": attrs.get("unicode", ""),
+                      "source": attrs.get("source", ""), "where": []}
+                add(eq)
+                st["pending"] = {"prov": "parser", "field": "", "where": eq}
+            elif kind == "keypoints":
+                st["pending"] = {"prov": "template", "field": "", "keypoints": True}
             elif kind == "table":
                 st["tables"], st["tgroup"] = [], []
                 st["tmeta"] = {"type": "table", "prov": "parser", "id": attrs.get("id", ""),
