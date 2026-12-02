@@ -69,7 +69,7 @@ function Workspace({ final, guide, sideHidden, setSideHidden }: { final: Final; 
         style={{ "--side-w": `${sideW}px` } as CSSProperties}>
         <Card className="print-card min-w-0 gap-0 overflow-visible py-0">
           <Tabs value={mainTab} onValueChange={(v) => goTab(String(v))}>
-            <TabsList data-no-print variant="line" className="h-auto group-data-horizontal/tabs:h-auto w-full flex-wrap justify-start gap-y-2 border-b px-2 pb-2 pt-2" aria-label="Model views">
+            <TabsList data-no-print variant="line" className="sticky top-14 z-20 h-auto group-data-horizontal/tabs:h-auto w-full flex-wrap justify-start gap-y-2 rounded-none border-b bg-card/95 px-2 pb-2 pt-2 backdrop-blur" aria-label="Model views">
               {TABS.map((t) => (
                 <TabsTrigger key={t.key} value={t.key} className={cn("h-auto flex-none px-4 py-2.5", t.final && "tab-final")}>
                   {t.name}
